@@ -4135,20 +4135,6 @@
     {
       "Game": "FH6",
       "Map": null,
-      "Name": "Nukabira Trail",
-      "Type": null,
-      "X": -4105.89,
-      "Y": 337.96024,
-      "Z": -4817.4487,
-      "Length": 5949.2905,
-      "Laps": 3,
-      "Racers": 7,
-      "Found": "2026-10-31T14:04:50.7011399-04:00",
-      "Time": 254.9
-    },
-    {
-      "Game": "FH6",
-      "Map": null,
       "Name": "Oka Cross Country Circuit",
       "Type": null,
       "X": -1422.16,
@@ -4523,6 +4509,20 @@
         125.05207,
         2340.9402
       ]
+    },
+    {
+      "Game": "FH6",
+      "Map": null,
+      "Name": "Taiyaki Scramble",
+      "Type": null,
+      "X": -4105.89,
+      "Y": 337.96024,
+      "Z": -4817.4487,
+      "Length": 5949.2905,
+      "Laps": 3,
+      "Racers": 7,
+      "Found": "2026-10-31T14:04:50.7011399-04:00",
+      "Time": 254.9
     },
     {
       "Game": "FH6",

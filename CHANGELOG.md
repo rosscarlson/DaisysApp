@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.23.1f** (local)
+- **SimEffects → Analysis**: Taiyaki Scramble recognised in FH6 at its own grid (a lap race; the app had it as Nukabira
+  Trail's grid and road, so Taiyaki Scramble races were kept as Nukabira Trail). Those races go on Taiyaki Scramble;
+  Nukabira Trail is off the list until it's driven.
+
 **4.23.1e** (local)
 - **SimEffects → Analysis**: City Docks Cross Country Circuit recognised in FH6 at its own grid (a lap race; the app
   had its grid and road as Taiyaki Scramble's, so City Docks races were kept as Taiyaki Scramble, and Edogawa Cross

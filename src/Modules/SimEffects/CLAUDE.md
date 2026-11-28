@@ -2,6 +2,14 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.23.1f: Taiyaki Scramble (LAN, 2026-11-28)
+
+- Edogawa XC driven (13:16, 2 laps): recognised. Taiyaki Scramble driven (13:25, 2 laps, 7 racers): kept as Nukabira
+  Trail (its grid, -4106,-4817). That grid's 3 races (11-23 21:00, 11-25 14:27 labelled Taiyaki then, today) drive one
+  3.6 km loop: Taiyaki. Tracks.json/Routes.json: the Nukabira entry (Found 14:04:50) renamed Taiyaki Scramble; harness:
+  nothing moves (the track is renamed by Found). Nukabira Trail's real start unknown: add it when driven. The 10-31
+  labels (Nukabira → Taiyaki → City Docks → Edogawa) were each one off: suspect other 10-31 neighbours too.
+
 ## 4.23.1e: City Docks XC (LAN, 2026-11-28)
 
 - The user drove City Docks XC (13:01, 2 laps solo, 241 s) from its marker: kept as Taiyaki Scramble (0 m from that
