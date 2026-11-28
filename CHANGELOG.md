@@ -3,6 +3,15 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.23.1b** (local)
+- **SimEffects → Analysis**: a Forza Horizon race's track is decided at the finish by the road it drove (the roads of
+  67 of FH6's tracks, from the rig's races): a race taken for a track at its start whose road it hardly drove goes on
+  the one whose road it did (The Goliath, kept as Legend Island Trail 61 m away); tracks on one road (Shimanoyama
+  Circuit and Sprint) are still told apart by their laps. Once, races kept before are put right from their logs (the
+  rig: The Goliath's, a Nukabira Trail and an Irokawa Circuit race). Edo Circuit 3 laps and Highway Circuit 2, as
+  their events with others. A race left with no whole lap (a sprint not finished) can't be shared by hand either; a
+  circuit left after a whole lap is, its whole laps in the leaderboards.
+
 **4.23.1a** (local)
 - **Local releases have a letter**: a build from the LAN is 4.23.1a, 4.23.1b, 4.23.1c… (the next letter picked by
   `build.ps1 -Lan`), shown in the title bar, Settings and the update banner, so a local release is told from a GitHub

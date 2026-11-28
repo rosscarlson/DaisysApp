@@ -2,6 +2,25 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.23.1b: tracks by road (LAN, 2026-11-28)
+
+- Asked: fix FH6 recognition for good from GAMER11's data (the user races only there); no renaming by users; a lap
+  race's whole laps on the leaderboards even left, a sprint not finished never.
+- Data: the rig's Analysis* and 698 logs copied by a rig session (`%LOCALAPPDATA%\Temp\da-rig\rig.py run`, prompt3) to
+  `Z:\Temp\rig-2026-11-28`. Scripts `%LOCALAPPDATA%\Temp\fh6paths.py` (paths), `fh6ref.py` (each track's latest race with
+  others, else solo; Goliath from the server), `fh6routes.py` (Routes.json + the rule replayed: 4 of 99 races move).
+- `TrackRoutes` (Routes.json: 67 FH6 roads, 20 m cells, ±2 cells): `Better` = own road <50%, another ≥90% (finished:
+  min of on-road and road-driven), ties (3%) by file laps then Time. `LapTracker.ByRoute` before Twin/ByTime;
+  `OffRoute` stops Twin/ByTime leaving a road that matched. `Unfinished` too (on-road share only).
+  `LapStore.Rerouted` once (`RoutesMended`): the rig's 258 races → 3 moved (12:42 Goliath, 14:27 Taiyaki → Nukabira,
+  17:35 Nangan → Irokawa). Harness: `%LOCALAPPDATA%\Temp\routeharness` (`rh.exe <dir>`).
+- No road (left out): Cherry Field Trail / Horizon Stadium Scramble and Shimanoyama Charge / Shinjuku Gyoen XC (the
+  rig's races drove the same road for both: one label is wrong; ask the user which), and 12 with no log (Airfield
+  Trail, Daikoku Chase, Hirosaki, Hokubu Circuit/Trail, Legend Island, Narai-Juku, Rainbow Bridge, Shirakawa,
+  Sotoyama, Sunflower Charge/Scramble). Tracks.json: Edo 3 laps (Time 300.4), Highway 2 (its events).
+- `SessionShares.Share`: no whole lap → "No whole lap" (by hand too). Tested in DaisysDevX: Trail stays, Goliath →
+  The Goliath by road, Edo 3 laps stays. Not done: live display still the start's guess until the finish.
+
 ## 4.22.0: FH6 from the rig (2026-11-26)
 
 - The user drove every FH6 track on GAMER11 and asked for its data to be everyone's. Tracks.json from the rig's

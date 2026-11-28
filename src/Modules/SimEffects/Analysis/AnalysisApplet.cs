@@ -125,6 +125,20 @@ public sealed class AnalysisApplet : IApplet
                 settings.Save();
             }));
         }
+        // (since 4.23.1b, once) the races kept on a track whose road they didn't drive
+        if (!settings.RoutesMended)
+        {
+            var finished = store.Races.ToList();
+            var left = store.Unfinished.ToList();
+            var tracks = settings.Tracks.ToList();
+            var ui = Dispatcher.CurrentDispatcher;
+            Task.Run(() => LapStore.Rerouted(finished, left, tracks)).ContinueWith(t => ui.BeginInvoke(() =>
+            {
+                if (t.IsCompletedSuccessfully) store.MoveSessions(t.Result);
+                settings.RoutesMended = true;
+                settings.Save();
+            }));
+        }
         // (since 4.18.0) "daisysapp://session/…", a website's Open in Daisy's App
         OpenFiles.Links["session"] = uri => Sessions.SessionLinks.Open(uri, view.RaceAnalysis);
         // (since SimEffects Analysis 0.3.0) the ForzaLeaderBoard account as a card on a product's Settings

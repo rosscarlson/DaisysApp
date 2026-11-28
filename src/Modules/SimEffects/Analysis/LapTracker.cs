@@ -177,6 +177,45 @@ public sealed class LapStore
         Changed?.Invoke();
     }
 
+    /// <summary>(since 4.23.1b, once; off the UI thread) Each race kept (finished or left) whose log's road is another of
+    /// <paramref name="tracks"/>' (<see cref="TrackRoutes.Better"/>): its log → the track it was on (The Goliath's race
+    /// kept as Legend Island Trail's, before the roads were known).</summary>
+    internal static Dictionary<string, string> Rerouted(IEnumerable<RaceRecord> finished, IEnumerable<RaceRecord> left, IReadOnlyList<Track> tracks)
+    {
+        var moved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (race, whole) in finished.Select(r => (r, true)).Concat(left.Select(r => (r, false))).Where(x => x.Item1.Session != null && x.Item1.Game.StartsWith("FH", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (tracks.FirstOrDefault(t => t.Id == race.Track) is not { Key: null } own || TrackRoutes.Of(own) == null) continue;
+            string file = System.IO.Path.Combine(SessionLog.Folder, race.Session!);
+            if (!File.Exists(file) || TrackRoutes.Read(file) is not { Points.Count: > 0 } path) continue;
+            var (sx, sz) = path.Points[0];
+            var others = tracks.Where(t => t.Game == own.Game && t.Key == null && t.Map == own.Map && t.Length > 0
+                && MathF.Sqrt((t.X - sx) * (t.X - sx) + (t.Z - sz) * (t.Z - sz)) <= LapTracker.EntryReach);
+            if (TrackRoutes.Better(own, others, path, race.Laps, race.Time, whole) is not { } better) continue;
+            moved[race.Session!] = better.Track.Id;
+            Logging.Log.Here.Info($"Analysis: {race.Session} drove {better.Track.Name}'s road ({better.Score:P0}), not {own.Name}'s ({better.OwnScore:P0})");
+        }
+        return moved;
+    }
+
+    /// <summary>(since 4.23.1b) The laps and races of these logs moved to the tracks they were on (log → track); saved.</summary>
+    public void MoveSessions(IReadOnlyDictionary<string, string> moved)
+    {
+        int n = 0;
+        foreach (var l in laps) if (l.Session != null && moved.TryGetValue(l.Session, out var to) && l.Track != to) { l.Track = to; n++; }
+        foreach (var r in races.Concat(unfinished)) if (r.Session != null && moved.TryGetValue(r.Session, out var to) && r.Track != to) { r.Track = to; n++; }
+        if (n == 0) return;
+        Logging.Log.Here.Info($"Analysis: {n} laps and races moved to the tracks whose roads they drove");
+        try
+        {
+            File.WriteAllLines(Path, laps.Select(l => JsonSerializer.Serialize(l)));
+            File.WriteAllLines(RacesPath, races.Select(r => JsonSerializer.Serialize(r)));
+            File.WriteAllLines(UnfinishedPath, unfinished.Select(r => JsonSerializer.Serialize(r)));
+        }
+        catch (Exception ex) { Logging.Log.Here.Warn("Analysis: saving the laps", ex); }
+        Changed?.Invoke();
+    }
+
     /// <summary>(since 4.21.2) Forza's games: their last lap's time is the tracker's own when the data stops at the line.</summary>
     private static readonly HashSet<string> Forza = new(StringComparer.OrdinalIgnoreCase) { "FH4", "FH5", "FH6", "FM7", "FM8" };
 
@@ -297,6 +336,8 @@ public sealed class LapTracker
     /// <summary>(since 3.30.3) The frame furthest into this lap: a finish is judged on it, as Forza sends a few frames
     /// after the finish (the next race loading) with the clock as it was and the distance back near 0.</summary>
     private readonly TelemetryFrame furthest = new();
+    /// <summary>(since 4.23.1b) The road this race drove, for <see cref="ByRoute"/>.</summary>
+    private readonly TrackRoutes.Path path = new();
     private float furthestDriven;
     /// <summary>(since 4.21.10) <see cref="FrameStep"/> when <see cref="furthest"/> was seen: the frames after the finish
     /// (back with the clock as it was) emptied the ring before the finish was judged, and the frame wasn't added.</summary>
@@ -531,6 +572,8 @@ public sealed class LapTracker
             raceAt = DateTime.Now;
             madeHere = false;
             startX = f.PosX; startY = f.PosY; startZ = f.PosZ;
+            path.Clear();
+            path.Add(f.PosX, f.PosZ);
             lapStartDistance = raceStartDistance = f.Distance;
             lastLap = f.LapNumber;
             racers = 0;
@@ -622,6 +665,7 @@ public sealed class LapTracker
             f.CopyTo(furthest);
             furthestStep = FrameStep;
         }
+        path.Add(f.PosX, f.PosZ);
         racers = Math.Max(racers, f.RacePosition);
         // (since 3.28.1) the place it started in (its first) and is in, for the race's result
         if (f.RacePosition > 0)
@@ -771,7 +815,12 @@ public sealed class LapTracker
             Logging.Log.Here.Info($"Analysis: race not kept ({(!Recording ? "not recording" : Track == null ? "no track" : "no time")})");
             return;
         }
-        if ((Twin(laps) ?? ByTime(laps, time)) is { } twin)
+        if (ByRoute(laps, time, true) is { } routed)
+        {
+            store.Retrack(Track.Id, routed.Id, raceAt);
+            Track = routed;
+        }
+        else if ((Twin(laps) ?? ByTime(laps, time)) is { } twin && !OffRoute(twin))
         {
             Logging.Log.Here.Info($"Analysis: {laps} laps in {Blocks.LapTime(time)}: {settings.TrackName(twin.Id)}, not {settings.TrackName(Track.Id)} (the same start)");
             store.Retrack(Track.Id, twin.Id, raceAt);
@@ -785,6 +834,28 @@ public sealed class LapTracker
         };
         Logging.Log.Here.Info($"Analysis: race on {settings.TrackName(Track.Id)} finished in {Blocks.LapTime(time)}, started {race.Start}, finished {race.Finish} of {race.Racers}");
         store.Add(race);
+    }
+
+    /// <summary>(since 4.23.1b) The track whose road this race drove (<see cref="TrackRoutes.Better"/>), when it isn't
+    /// the one it was taken for at its start: of the app's tracks starting within <see cref="EntryReach"/> (The Goliath,
+    /// kept as Legend Island Trail 61 m away). <paramref name="whole"/>: the race was driven to its finish.</summary>
+    private Track? ByRoute(int laps, float time, bool whole)
+    {
+        if (!Known || Track is not { Key: null } t) return null;
+        var others = settings.Tracks.Where(o => OnMap(o, game, t.Map) && o.Length > 0 && Flat(o.X - startX, o.Z - startZ) <= EntryReach);
+        if (TrackRoutes.Better(t, others, path, laps, time, whole) is not { } better) return null;
+        Logging.Log.Here.Info($"Analysis: the road driven is {settings.TrackName(better.Track.Id)}'s ({better.Score:P0}), not {settings.TrackName(t.Id)}'s ({better.OwnScore:P0})");
+        return better.Track;
+    }
+
+    /// <summary>(since 4.23.1b) Both roads known, this race drove the start's track's and not <paramref name="other"/>'s:
+    /// laps or time don't make it that one (The Goliath has as many laps as Legend Island Trail).</summary>
+    private bool OffRoute(Track other)
+    {
+        if (Track is not { } t || TrackRoutes.Of(t) is not { } own || TrackRoutes.Of(other) is not { } theirs || path.Points.Count < 10) return false;
+        bool off = own.Score(path, true) >= TrackRoutes.Match && theirs.Score(path, true) < TrackRoutes.Match;
+        if (off) Logging.Log.Here.Info($"Analysis: not {settings.TrackName(other.Id)} by its laps or time: the road driven is {settings.TrackName(t.Id)}'s");
+        return off;
     }
 
     /// <summary>(since 4.21.15) How far apart the starts of two of the app's tracks can be for them to be one grid.</summary>
@@ -917,6 +988,12 @@ public sealed class LapTracker
             Logging.Log.Here.Info($"Analysis: race left before its finish ({laps} laps, {time:0.0} s): its session deleted");
             if (Drop?.Invoke(raceAt) is { } dropped) Left?.Invoke(dropped);
             return;
+        }
+        // (since 4.23.1b) its whole laps on the track whose road it drove
+        if (Track != null && ByRoute(laps, time, false) is { } routed)
+        {
+            store.Retrack(Track.Id, routed.Id, raceAt);
+            Track = routed;
         }
         var race = new RaceRecord
         {

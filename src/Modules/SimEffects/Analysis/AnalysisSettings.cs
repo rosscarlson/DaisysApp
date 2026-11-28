@@ -57,6 +57,9 @@ public sealed class AnalysisSettings
     /// <summary>(since 4.21.10) The sprints kept without the finish's frame were mended (<see cref="LapStore.ShortLaps"/>).</summary>
     public bool SprintFramesMended { get; set; }
 
+    /// <summary>(since 4.23.1b) The races kept were put on the tracks whose roads they drove (<see cref="LapStore.Rerouted"/>).</summary>
+    public bool RoutesMended { get; set; }
+
     /// <summary>(since 4.21.12) Tracks the app's file took off whose laps and races go on another (old id → new id;
     /// <see cref="KnownTracks.Merge"/>): moved, then emptied, when the laps are read.</summary>
     public Dictionary<string, string> TracksMoved { get; set; } = new();

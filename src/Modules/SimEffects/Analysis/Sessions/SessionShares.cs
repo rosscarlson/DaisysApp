@@ -398,6 +398,13 @@ internal static class ShareQueue
             Logging.Log.App.Info($"Analysis: {item.Key} not shared: its race still running");
             return T("Race still running");
         }
+        // (since 4.23.1b) a race left with no whole lap (a sprint not finished) isn't shared, by hand either: a circuit left
+        // after a lap is, its whole laps in the leaderboards
+        if (SessionShares.Of(item.Key) == null && !item.Imported && item.Laps == 0 && !(item.Best > 0))
+        {
+            Logging.Log.App.Info($"Analysis: {item.Key} not shared: no whole lap");
+            return T("No whole lap");
+        }
         going[item.Key] = 0;
         failed.Remove(item.Key);
         Logging.Log.App.Info($"Analysis: sharing {item.Key} (\"{title}\", video {RaceVideos.Of(item.Key)?.YouTube ?? "none"}, {(SessionShares.Of(item.Key) != null ? "shared before: its details sent again" : "new")})");
