@@ -2,6 +2,13 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.23.1g: Nukabira Trail (LAN, 2026-11-28)
+
+- 13:34–13:58 recognised: Horizon Stadium Scramble, Chiheisen, Hirosaki, Sotoyama, Sunflower Scramble, Cherry Field
+  Trail. Nukabira Trail (14:01, 7.9 km point to point, 3105,6334) kept as Mt. Haruna: its grid and road (11-23 20:53
+  race, labelled wrongly, the user says). Mt. Haruna entry (Found 10-30 22:19:24) renamed Nukabira Trail; Mt. Haruna's
+  real start (nearby) unknown: next drive. Harness: nothing moves.
+
 ## 4.23.1f: Taiyaki Scramble (LAN, 2026-11-28)
 
 - Edogawa XC driven (13:16, 2 laps): recognised. Taiyaki Scramble driven (13:25, 2 laps, 7 racers): kept as Nukabira
