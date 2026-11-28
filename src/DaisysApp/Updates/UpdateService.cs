@@ -16,6 +16,8 @@ public sealed record UpdateInfo(Version Version, string Tag, string ReleaseUrl, 
     public DateTime Published { get; init; }
     /// <summary>A LAN build (since 4.23.0), not a GitHub release.</summary>
     public LanCandidate? Lan { get; init; }
+    /// <summary>The version as shown: a LAN build's with its letter (4.23.1a), a release's numbers.</summary>
+    public string Shown => Lan?.Build.Name ?? UpdateService.Display(Version);
 }
 
 /// <summary>
@@ -52,7 +54,28 @@ public static class UpdateService
     public static Version CurrentVersion { get; } = ParseVersion(
         Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion) ?? new Version(0, 0, 0);
 
+    /// <summary>This copy's version as shown: with its letter when it's a LAN build's (4.23.1a; since 4.23.1a), else
+    /// the numbers. The letter is in the program's informational version (build.ps1 -Lan).</summary>
+    public static string CurrentLabel { get; } = Label(
+        Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion) ?? Display(CurrentVersion);
+
     private static readonly HttpClient Http = CreateClient();
+
+    /// <summary>"4.23.1a" or "4.23.1" as given, null if it's neither.</summary>
+    public static string? Label(string? text) =>
+        text != null && System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^\d+\.\d+\.\d+[a-z]?$") ? text.Trim() : null;
+
+    /// <summary>
+    /// Whether version <paramref name="a"/> comes after <paramref name="b"/> (negative before, 0 the same): the numbers,
+    /// then the letter LAN builds carry (4.23.1 &lt; 4.23.1a &lt; 4.23.1b &lt; 4.23.2): a LAN build is the release it's
+    /// numbered as plus local changes, and a GitHub release always takes a new number.
+    /// </summary>
+    public static int Compare(string a, string b)
+    {
+        int byNumber = (ParseVersion(a) ?? new Version(0, 0, 0)).CompareTo(ParseVersion(b) ?? new Version(0, 0, 0));
+        return byNumber != 0 ? byNumber : Letter(a).CompareTo(Letter(b));
+        static char Letter(string v) => v.Length > 0 && char.IsAsciiLetterLower(v[^1]) ? v[^1] : ' ';
+    }
 
     public static string Display(Version v) => $"{v.Major}.{v.Minor}.{Math.Max(v.Build, 0)}";
 
@@ -65,6 +88,7 @@ public static class UpdateService
         text = text.Trim().TrimStart('v', 'V');
         int cut = text.IndexOfAny(['-', '+', ' ']);
         if (cut >= 0) text = text[..cut];
+        text = text.TrimEnd('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z'); // a LAN build's letter
         if (!Version.TryParse(text, out var v)) return null;
         return new Version(v.Major, v.Minor, Math.Max(v.Build, 0));
     }
@@ -85,7 +109,7 @@ public static class UpdateService
         var lan = await lanCheck is { } found ? LanUpdates.Info(found) : null;
         if (lan == null && failed != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failed);
         if (lan == null || github == null) return lan ?? github;
-        if (lan.Version != github.Version) return lan.Version > github.Version ? lan : github;
+        if (Compare(lan.Shown, github.Shown) is var order && order != 0) return order > 0 ? lan : github;
         return lan.Published > github.Published ? lan : github;
     }
 
@@ -111,7 +135,7 @@ public static class UpdateService
         }
         string tag = root.GetProperty("tag_name").GetString() ?? "";
         var version = TagVersion(tag);
-        if (version == null || version <= CurrentVersion) return null;
+        if (version == null || Compare(Display(version), CurrentLabel) <= 0) return null;
 
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
@@ -320,10 +344,10 @@ public static class UpdateService
             Directory.CreateDirectory(UpdatesFolder);
             WriteStatus("checking", 0, null, null);
             var update = CheckAsync(staged: true).GetAwaiter().GetResult();
-            if (update == null) { WriteStatus("uptodate", 1, Display(CurrentVersion), null); return 0; }
+            if (update == null) { WriteStatus("uptodate", 1, CurrentLabel, null); return 0; }
             if (update.Lan is { } lan)
             {
-                string lanVersion = Display(update.Version);
+                string lanVersion = update.Shown;
                 return LanUpdates.Install(lan, (stage, f) => WriteStatus(stage, f, lanVersion, null));
             }
             // only GitHub's own download links for this repository

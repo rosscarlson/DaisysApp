@@ -16,7 +16,10 @@
           .\build.ps1 -Version 0.2.0  # override (the release workflow passes the tag)
           .\build.ps1 -Full           # the wrapper, Module-*.zip and Modules-*.json as well
           .\build.ps1 -Lan            # no installer: a LAN build on the share (\\PLEX\Array\Temp\build) that the
-                                      # update check offers beside GitHub's (LanUpdates.cs); -Share another folder
+                                      # update check offers beside GitHub's (LanUpdates.cs); -Share another folder.
+                                      # Its version is the next letter after the number (4.23.1a, 4.23.1b…: the
+                                      # share's last of that number + 1); -Version 4.23.1c sets it. Only LAN builds
+                                      # have letters; GitHub's releases are numbers only
           .\build.ps1 -Product SimEffectsAnalysis   # a product (version from its product.json)
           .\build.ps1 -Product 'D:\...\SimEffects Analysis'   # a product kept in its own repository (its folder)
 #>
@@ -46,6 +49,24 @@ if (-not $Version) {
     $Version = [regex]::Match((Get-Content (Join-Path $root 'src\Directory.Build.props') -Raw), '<Version>(.+?)</Version>').Groups[1].Value
 }
 
+# a LAN build's letter (since 4.23.1a): the program says 4.23.1a, every assembly 4.23.1
+$letter = ''
+if ($Version -match '^(\d+\.\d+\.\d+)([a-z])$') { $Version = $Matches[1]; $letter = $Matches[2] }
+if ($letter -and -not $Lan) { throw "A version with a letter ($Version$letter) is a LAN build's only: -Lan" }
+if ($Lan -and -not $letter) {
+    # the next after the share's builds of this number (the newest three are kept, so the last is there)
+    $letter = 'a'
+    foreach ($m in Get-ChildItem $Share -Filter manifest.json -Recurse -Depth 1 -ErrorAction SilentlyContinue) {
+        $b = Get-Content $m.FullName -Raw | ConvertFrom-Json
+        $v = if ($b.Label) { $b.Label } else { $b.Version }
+        if ($v -match "^$([regex]::Escape($Version))([a-z])$" -and [char]$Matches[1] -ge [char]$letter) { $letter = [string][char]([int][char]$Matches[1] + 1) }
+    }
+    if ([int][char]$letter -gt [int][char]'z') { throw "$Version has had 26 LAN builds: bump the version" }
+}
+$label = "$Version$letter"
+# (the program's informational version carries the letter: UpdateService.CurrentLabel)
+$labelled = @(if ($letter) { "-p:InformationalVersion=$label" })
+
 $artifacts = Join-Path $root 'artifacts'
 $publish = Join-Path $artifacts $(if ($prod) { "publish-$($prod.Name)" } else { 'publish' })
 $built = Join-Path $artifacts 'modules'
@@ -68,7 +89,7 @@ $named = if ($prod) { @("-p:ApplicationIcon=$prodIcon", "-p:Product=$($prod.Titl
 # (ContinuousIntegrationBuild: the same code builds the same bytes wherever it's built, for LAN builds)
 dotnet publish $proj -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:DebugType=none -p:ContinuousIntegrationBuild=true -p:Version=$Version @named -o $publish
+    -p:DebugType=none -p:ContinuousIntegrationBuild=true -p:Version=$Version @named @labelled -o $publish
 if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 if ($prod) {
     # the program under the product's name (AppPaths takes its name from it), its title and tag prefix (app.json:
@@ -160,7 +181,7 @@ if ($Lan) {
     $done = Join-Path $artifacts 'lan-build.txt'
     $failed = Join-Path $artifacts 'lan-build.error.txt'
     foreach ($f in $done, $failed) { if (Test-Path $f) { Remove-Item $f } }
-    $p = Start-Process (Join-Path $publish 'DaisysApp.exe') -Wait -PassThru -ArgumentList @('--lan-pack', "`"$publish`"", "`"$Share`"", $Version, $commit, "`"$commits`"", "`"$key`"")
+    $p = Start-Process (Join-Path $publish 'DaisysApp.exe') -Wait -PassThru -ArgumentList @('--lan-pack', "`"$publish`"", "`"$Share`"", $label, $commit, "`"$commits`"", "`"$key`"")
     if ($p.ExitCode -or -not (Test-Path $done)) {
         throw "The LAN build failed: $(if (Test-Path $failed) { Get-Content $failed -Raw } else { "exit code $($p.ExitCode)" })"
     }

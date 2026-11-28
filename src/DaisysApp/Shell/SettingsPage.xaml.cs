@@ -59,7 +59,7 @@ public partial class SettingsPage : UserControl
             ToolsButton.Visibility = Visibility.Visible;
         }
 
-        VersionText.Text = F("{0} version {1}", AppPaths.DisplayName, UpdateService.Display(UpdateService.CurrentVersion));
+        VersionText.Text = F("{0} version {1}", AppPaths.DisplayName, UpdateService.CurrentLabel);
         if (AppPaths.Product != null)
         {
             // (since SimEffects Analysis 0.2.1) a product's General: no Save / Load, Modules, Daisy's Server, Audio or Storage

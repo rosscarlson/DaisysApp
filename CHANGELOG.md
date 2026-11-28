@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.23.1a** (local)
+- **Local releases have a letter**: a build from the LAN is 4.23.1a, 4.23.1b, 4.23.1c… (the next letter picked by
+  `build.ps1 -Lan`), shown in the title bar, Settings and the update banner, so a local release is told from a GitHub
+  one (numbers only). 4.23.1 < 4.23.1a < 4.23.1b < 4.23.2.
+
 **4.23.1**
 - The first LAN build (from the share, not GitHub): the test of 4.23.0's updates from the LAN.
 

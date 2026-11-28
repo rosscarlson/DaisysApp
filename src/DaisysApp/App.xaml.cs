@@ -41,7 +41,7 @@ public partial class App : Application
     private static void LogStartup(AppSettings settings, string[] args)
     {
         var log = Log.App;
-        log.Info($"{AppPaths.DisplayName} {Updates.UpdateService.Display(Updates.UpdateService.CurrentVersion)} starting" +
+        log.Info($"{AppPaths.DisplayName} {Updates.UpdateService.CurrentLabel} starting" +
                  $" (process {Environment.ProcessId}{(args.Length > 0 ? ", arguments " + string.Join(" ", args) : "")})");
         log.Info($"Windows {Environment.OSVersion.Version} {System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}, " +
                  $".NET {Environment.Version}, {Environment.ProcessorCount} logical processors, " +
@@ -164,7 +164,7 @@ public partial class App : Application
         Log.DebugEnabled = settings.DebugLogging;
         Log.Prune();
         LogStartup(settings, e.Args);
-        ErrorLog.StartSession(Updates.UpdateService.Display(Updates.UpdateService.CurrentVersion));
+        ErrorLog.StartSession(Updates.UpdateService.CurrentLabel);
         sessionStarted = true;
         // drawn without the graphics card: Settings → General → Appearance, or "--software" for this run (BlankWindowCheck)
         bool softwareThisTime = e.Args.Contains("--software", StringComparer.OrdinalIgnoreCase);

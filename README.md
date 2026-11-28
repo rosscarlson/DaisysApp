@@ -1,6 +1,6 @@
 # Daisy's App
 
-**Version 4.23.1** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
+**Version 4.23.1a** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
 
 A multitool app for Windows: one window of small tools, each on its own tab: hardware monitoring, audio levels and
 EQ, window and screen tools, recording, network monitoring, file tools, controller mapping and racing, and AI coding
@@ -433,18 +433,30 @@ dotnet build DaisysApp.sln   # the app and every module (modules land in src\Dai
 .\build.ps1 -Full            # and Wrapper-Setup-…, Module-<name>-….zip, Modules-….json
 ```
 
-To release: bump `<Version>` in `src/Directory.Build.props` (and the version at the top of this file), add the
-release to [CHANGELOG.md](CHANGELOG.md), commit,
-then tag and push, e.g. `git tag v0.6.3; git push origin v0.6.3`. **Between releases** (since 4.23.0), for your own PCs:
-bump the version, commit (locally is enough), and `.\build.ps1 -Lan`: no installer; the app's files go to
-`\\PLEX\Array\Temp\build\<version>-<time>-<commit>\` with their signed list, and `current.json` names it (the newest
-three are kept). It refuses a build without the commit of the one on the share (two sessions at once; `-Force` to
-override), and needs the signing key (above). The modules are built with the minor version only (4.23.0 for every
-4.23.x) and every build is deterministic, so a module that hasn't changed is the same file and isn't copied; the
-program (about 140 MB, with Core inside) carries the whole version, so it always is. The Release workflow builds the installers on GitHub
-and publishes the release (Daisy's App's installer only) that installed copies update from; the wrapper and its
-modules are added only when asked: run the Release workflow by hand on the tag with **full** on
-(`gh workflow run release.yml --ref v0.6.3 -f full=true`). CI builds every push to `main`.
+There are two kinds of release (since 4.23.1a). **Which one the user means:** "GitHub release", "for a friend" or
+"publish" → a GitHub release; "local release", "LAN", "push to my PCs", or just "release" → a local one.
+
+- **A local release** (the user's own PCs: PLEX, GAMER11, Yoga): the version with a letter, **4.23.1a**, then 4.23.1b,
+  4.23.1c… in alphabetical order, one per local release. Add its line to [CHANGELOG.md](CHANGELOG.md) under the
+  version with its letter, commit (pushing to `main` with no tag is fine: it makes no release), and
+  `.\build.ps1 -Lan`: it picks the next letter after the share's last build of `<Version>` in
+  `src/Directory.Build.props` (which stays numbers: 4.23.1); `-Version 4.23.1c` sets it. No installer: the app's files
+  go to `\\PLEX\Array\Temp\build\<version>-<time>-<commit>\` with their signed list, and `current.json` names it
+  (the newest three are kept); every PC's Update button offers it (see [Updates](#updates)). It refuses a build without
+  the commit of the one on the share (two sessions at once; `-Force` to override), and needs the signing key. The
+  letter is only in the program's version and the build's list (its `Label`; `Version` stays numbers, which 4.23.0
+  and 4.23.1 read); the assemblies carry numbers. Order: 4.23.1 &lt; 4.23.1a &lt; 4.23.1b &lt; 4.23.2. The modules are
+  built with the minor version only (4.23.0 for every 4.23.x) and every build is deterministic, so a module that
+  hasn't changed is the same file and isn't copied; the program (about 140 MB, with Core inside) always is.
+- **A GitHub release** (numbers only, never a letter; a new number above any local release's, e.g. 4.23.2 after
+  4.23.1c): bump `<Version>` in `src/Directory.Build.props` (and the version at the top of this file), add the release
+  to [CHANGELOG.md](CHANGELOG.md), commit, then tag and push, e.g. `git tag v4.23.2; git push origin v4.23.2`. The
+  Release workflow builds the installer on GitHub and publishes the release (Daisy's App's installer only) that
+  installed copies update from; the wrapper and its modules are added only when asked: run the Release workflow by
+  hand on the tag with **full** on (`gh workflow run release.yml --ref v4.23.2 -f full=true`). The next local release
+  after it is 4.23.2a.
+
+CI builds every push to `main`.
 
 ## Third-party
 

@@ -36,7 +36,9 @@ public partial class MainWindow : Window
         noticeTimer.Tick += (_, _) => FadeNotice();
         Step("built");
         var v = UpdateService.CurrentVersion;
-        Title = $"{AppPaths.DisplayName} v{v.Major}.{v.Minor}" + (v.Build > 0 ? $".{v.Build}" : ""); // e.g. "Daisy's App v0.4"
+        // (a LAN build's letter after it: v4.23.1a)
+        Title = $"{AppPaths.DisplayName} v{v.Major}.{v.Minor}" + (v.Build > 0 || UpdateService.CurrentLabel != UpdateService.Display(v) ? $".{v.Build}" : "")
+            + (UpdateService.CurrentLabel is { Length: > 0 } label && char.IsAsciiLetterLower(label[^1]) ? label[^1].ToString() : ""); // e.g. "Daisy's App v0.4"
         // modules' status bubbles after the title (ForzaWheel running, a Joy2Key profile in use)
         _ = new TitleBadgeStrip(this);
         // modules' notifications: from the tray icon, or a notice in the window without one
@@ -445,15 +447,15 @@ public partial class MainWindow : Window
         try
         {
             var update = await UpdateService.CheckAsync();
-            Log.App.Info(update != null ? $"Update check: {UpdateService.Display(update.Version)} is available ({update.AssetName})" : $"Update check ({(manual ? "manual" : "automatic")}): up to date");
+            Log.App.Info(update != null ? $"Update check: {update.Shown} is available ({update.AssetName})" : $"Update check ({(manual ? "manual" : "automatic")}): up to date");
             if (update != null)
             {
                 ShowUpdateAvailable(update);
                 if (!IsVisible)
-                    tray?.ShowBalloon(F("{0} {1} is available", AppPaths.DisplayName, UpdateService.Display(update.Version)),
+                    tray?.ShowBalloon(F("{0} {1} is available", AppPaths.DisplayName, update.Shown),
                         T("Click here to open the app and install the update."));
             }
-            else if (manual) ShowNotice(F("You're up to date (version {0}).", UpdateService.Display(UpdateService.CurrentVersion)), NoticeKind.Info);
+            else if (manual) ShowNotice(F("You're up to date (version {0}).", UpdateService.CurrentLabel), NoticeKind.Info);
         }
         catch (Exception ex)
         {
@@ -509,11 +511,11 @@ public partial class MainWindow : Window
         if (update == null)
         {
             Log.App.Info("Quick update: up to date");
-            ShowNotice(F("You're up to date (version {0}).", UpdateService.Display(UpdateService.CurrentVersion)), NoticeKind.Info);
+            ShowNotice(F("You're up to date (version {0}).", UpdateService.CurrentLabel), NoticeKind.Info);
             SetUpdateBusy(false);
             return;
         }
-        string version = UpdateService.Display(update.Version);
+        string version = update.Shown;
         Log.App.Info($"Quick update to {version}");
         settings.QuickUpdateTo = version;
         settings.Save();
@@ -565,7 +567,7 @@ public partial class MainWindow : Window
                 case "checking": ShowNotice(F("Getting version {0}…", version), NoticeKind.Progress); break;
                 case "downloading": ShowNotice(F("Downloading version {0}… {1:P0}", version, s.Progress), NoticeKind.Progress); break;
                 case "uptodate":
-                    ShowNotice(F("You're up to date (version {0}).", UpdateService.Display(UpdateService.CurrentVersion)), NoticeKind.Info);
+                    ShowNotice(F("You're up to date (version {0}).", UpdateService.CurrentLabel), NoticeKind.Info);
                     settings.QuickUpdateTo = null;
                     settings.Save();
                     return true;
@@ -583,7 +585,7 @@ public partial class MainWindow : Window
     /// <summary>Without the task: downloaded here, then the installer with no window (Windows asks for admin approval once).</summary>
     private async Task UpdateWithPromptAsync(UpdateInfo update)
     {
-        string version = UpdateService.Display(update.Version);
+        string version = update.Shown;
         if (update.Lan != null)
         {
             // a LAN build without the task: this program's own updater (--install-update), with the admin prompt
@@ -629,7 +631,7 @@ public partial class MainWindow : Window
     {
         if (settings.QuickUpdateTo is not { } to) return false;
         settings.QuickUpdateTo = null;
-        string now = UpdateService.Display(UpdateService.CurrentVersion);
+        string now = UpdateService.CurrentLabel;
         if (to != now)
         {
             Log.App.Warn($"Quick update to {to} didn't happen (this is {now})");
@@ -647,9 +649,9 @@ public partial class MainWindow : Window
         StopFade();
         pendingUpdate = update;
         BannerText.Text = note ?? (update.Lan is { } lan
-                ? F("Version {0} is available on the LAN ({1}, {2}). Running version {3}.", UpdateService.Display(update.Version),
-                    P(lan.Changed.Count, "{0} file", "{0} files"), Shared.Sizes.Bytes(lan.Bytes), UpdateService.Display(UpdateService.CurrentVersion))
-                : F("Version {0} is available. Running version {1}.", UpdateService.Display(update.Version), UpdateService.Display(UpdateService.CurrentVersion)))
+                ? F("Version {0} is available on the LAN ({1}, {2}). Running version {3}.", update.Shown,
+                    P(lan.Changed.Count, "{0} file", "{0} files"), Shared.Sizes.Bytes(lan.Bytes), UpdateService.CurrentLabel)
+                : F("Version {0} is available. Running version {1}.", update.Shown, UpdateService.CurrentLabel))
             + (update.Behind > 0 ? " " + F("({0} Behind)", update.Behind) : "");
         BannerIcon.Visibility = Visibility.Visible;
         UpdateInstallButton.Visibility = UpdateNotesButton.Visibility = Visibility.Visible;

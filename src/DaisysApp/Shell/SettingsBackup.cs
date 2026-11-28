@@ -69,7 +69,7 @@ internal static class SettingsBackup
         {
             ["format"] = Marker,
             ["app"] = AppPaths.DisplayName,
-            ["version"] = Updates.UpdateService.Display(Updates.UpdateService.CurrentVersion),
+            ["version"] = Updates.UpdateService.CurrentLabel,
             ["computer"] = Environment.MachineName,
             ["saved"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
             ["files"] = files,

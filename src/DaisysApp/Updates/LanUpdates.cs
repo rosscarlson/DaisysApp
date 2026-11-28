@@ -13,8 +13,14 @@ public sealed record LanFile(string Path, long Size, string Sha256);
 /// <summary>A commit in a LAN build since the last release: its short hash and subject.</summary>
 public sealed record LanCommit(string Hash, string Subject);
 
-/// <summary>A LAN build's manifest (manifest.json; installed as build.json beside the program).</summary>
-public sealed record LanBuild(string Id, string Version, DateTime Built, string? Commit, List<LanCommit> Commits, List<LanFile> Files);
+/// <summary>A LAN build's manifest (manifest.json; installed as build.json beside the program). <paramref name="Version"/>
+/// is its numbers (4.23.1), what 4.23.0–4.23.1 read; <paramref name="Label"/> (since 4.23.1a) the version with its letter.</summary>
+public sealed record LanBuild(string Id, string Version, DateTime Built, string? Commit, List<LanCommit> Commits, List<LanFile> Files, string? Label = null)
+{
+    /// <summary>The version as shown and compared: 4.23.1a (4.23.1 for a build from before letters).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Name => Label ?? Version;
+}
 
 /// <summary>A LAN build newer than this one: where it is, and the files that differ from the installed ones.</summary>
 public sealed record LanCandidate(LanBuild Build, string Folder, List<LanFile> Changed)
@@ -62,7 +68,7 @@ public static class LanUpdates
         {
             if (!File.Exists(InstalledFile)) return null;
             var build = JsonSerializer.Deserialize<LanBuild>(File.ReadAllText(InstalledFile));
-            return build != null && UpdateService.ParseVersion(build.Version) == UpdateService.CurrentVersion ? build : null;
+            return build != null && UpdateService.Compare(build.Name, UpdateService.CurrentLabel) == 0 ? build : null;
         }
         catch { return null; }
     }
@@ -107,7 +113,7 @@ public static class LanUpdates
             return null;
         }
         var build = JsonSerializer.Deserialize<LanBuild>(manifest);
-        if (build == null || UpdateService.ParseVersion(build.Version) == null || build.Files.Any(f => Target(f.Path) == null)) return null;
+        if (build == null || UpdateService.Label(build.Name) == null || build.Files.Any(f => Target(f.Path) == null)) return null;
         return build;
     }
 
@@ -122,12 +128,11 @@ public static class LanUpdates
     /// <summary>The build if it's newer than this one, with the files that differ (size, then SHA-256); null if not.</summary>
     private static LanCandidate? Candidate(LanBuild build, string files)
     {
-        var version = UpdateService.ParseVersion(build.Version)!;
         var installed = Installed();
         if (installed?.Id == build.Id) return null;
-        // a newer version, or this version built later than the LAN build installed (a release of it has none: up to date)
-        bool newer = version > UpdateService.CurrentVersion ||
-                     (version == UpdateService.CurrentVersion && installed != null && build.Built > installed.Built);
+        // a newer version (4.23.1b after 4.23.1a), or this one built later than the LAN build installed (a release has none: up to date)
+        int order = UpdateService.Compare(build.Name, UpdateService.CurrentLabel);
+        bool newer = order > 0 || (order == 0 && installed != null && build.Built > installed.Built);
         if (!newer) return null;
         var changed = build.Files.Where(f => !Same(Target(f.Path)!, f)).ToList();
         if (changed.Count == 0) return null;
@@ -168,7 +173,7 @@ public static class LanUpdates
         string dir = Path.Combine(Path.GetTempPath(), AppPaths.ShortName + "-Update");
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "LAN build " + lan.Build.Id + ".txt");
-        var text = new StringBuilder($"{AppPaths.DisplayName} {lan.Build.Version}, LAN build {lan.Build.Id}, built {lan.Build.Built.ToLocalTime():g}\r\n");
+        var text = new StringBuilder($"{AppPaths.DisplayName} {lan.Build.Name}, LAN build {lan.Build.Id}, built {lan.Build.Built.ToLocalTime():g}\r\n");
         text.Append($"{lan.Changed.Count} files ({Sizes.Bytes(lan.Bytes)}) to update\r\n\r\n");
         foreach (var c in lan.Build.Commits) text.Append($"{c.Hash}  {c.Subject}\r\n");
         File.WriteAllText(path, text.ToString());
@@ -222,7 +227,7 @@ public static class LanUpdates
     /// </summary>
     public static int Install(LanCandidate lan, Action<string, double> status)
     {
-        string version = UpdateService.Display(UpdateService.ParseVersion(lan.Build.Version)!);
+        string version = lan.Build.Name;
         CleanOld();
         string stage = Path.Combine(AppFolder, "updates", "lan");
         if (Directory.Exists(stage)) Directory.Delete(stage, true);
@@ -354,14 +359,15 @@ public static class LanUpdates
     /// the published files copied to &lt;share&gt;\&lt;id&gt;\app, their manifest written and signed, current.json pointed at
     /// it (last, so a client never sees half a build), and all but the newest three builds deleted. Returns the id.
     /// </summary>
-    public static string Pack(string published, string share, string version, string commit, string commitsFile, string keyFile)
+    public static string Pack(string published, string share, string label, string commit, string commitsFile, string keyFile)
     {
         var commits = File.ReadAllLines(commitsFile).Where(l => l.Trim().Length > 0)
             .Select(l => l.Split(' ', 2)).Select(p => new LanCommit(p[0], p.Length > 1 ? p[1] : "")).ToList();
         using var key = ECDsa.Create();
         key.ImportFromPem(File.ReadAllText(keyFile));
         var built = DateTime.UtcNow;
-        string id = $"{version}-{built:yyyyMMdd-HHmmss}-{commit[..Math.Min(7, commit.Length)]}";
+        string version = UpdateService.Display(UpdateService.ParseVersion(label)!);
+        string id = $"{label}-{built:yyyyMMdd-HHmmss}-{commit[..Math.Min(7, commit.Length)]}";
         string dir = Path.Combine(share, id), app = Path.Combine(dir, "app");
         Directory.CreateDirectory(app);
         var files = new List<LanFile>();
@@ -374,7 +380,7 @@ public static class LanUpdates
             File.Copy(path, to, true);
             files.Add(new LanFile(rel, new FileInfo(path).Length, Sha256(path)));
         }
-        byte[] manifest = JsonSerializer.SerializeToUtf8Bytes(new LanBuild(id, version, built, commit, commits, files), Json);
+        byte[] manifest = JsonSerializer.SerializeToUtf8Bytes(new LanBuild(id, version, built, commit, commits, files, label == version ? null : label), Json);
         File.WriteAllBytes(Path.Combine(dir, "manifest.json"), manifest);
         File.WriteAllText(Path.Combine(dir, "manifest.sig"), Convert.ToBase64String(key.SignData(manifest, HashAlgorithmName.SHA256)));
 
