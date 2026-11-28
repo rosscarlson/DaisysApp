@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.23.1d** (local)
+- **SimEffects → Analysis**: Shimanoyama Sprint recognised in FH6 at its own grid in the south-west (a point-to-point
+  race; since 4.21.15 the app had it on Shimanoyama Circuit's grid, so the Sprint wasn't kept and the Circuit was kept
+  as the Sprint); its road added. Races kept are checked against the roads again whenever they change: the Circuit's
+  races kept as the Sprint go back on the Circuit.
+
 **4.23.1c** (local)
 - **SimEffects → Analysis**: a lap race's number of laps isn't taken as fixed: an event's laps change with its kind
   (a seasonal event's) or the driver's choice. Tracks starting together are no longer told apart by their laps or race

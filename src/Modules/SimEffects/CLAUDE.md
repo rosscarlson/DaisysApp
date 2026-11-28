@@ -2,6 +2,15 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.23.1d: Shimanoyama Sprint (LAN, 2026-11-28)
+
+- The user drove the Sprint (12:31, -6347,-3753 → -4902,-1225, point to point, not kept: no track there) and the
+  Circuit (12:35, 3 laps, kept as the Sprint: both on the Circuit's grid since 4.21.15, whose "Sprint" was a 2-lap
+  Circuit race). Tracks.json: Sprint at its grid, Laps 1, no Entry/Time; Routes.json: its road from 12:31.
+  `RoutesChecked` = `TrackRoutes.Stamp` (Routes.json hash) re-runs `Rerouted` when the roads change (was a bool once).
+  Harness on the rig's data (`rigtest-d`): the 21:47 and 12:35 races → Circuit, nothing else. The 12:31 Sprint race
+  isn't kept anywhere (its log stays). Next: City Docks XC / Edogawa XC driven, then their roads.
+
 ## 4.23.1c: laps aren't a count (LAN, 2026-11-28)
 
 - The user: Highway Circuit's 2 laps was a seasonal event; laps change with the event kind or the driver, so never

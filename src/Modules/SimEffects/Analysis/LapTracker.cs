@@ -177,7 +177,7 @@ public sealed class LapStore
         Changed?.Invoke();
     }
 
-    /// <summary>(since 4.23.1b, once; off the UI thread) Each race kept (finished or left) whose log's road is another of
+    /// <summary>(since 4.23.1b; off the UI thread; since 4.23.1d each time the roads change) Each race kept (finished or left) whose log's road is another of
     /// <paramref name="tracks"/>' (<see cref="TrackRoutes.Better"/>): its log → the track it was on (The Goliath's race
     /// kept as Legend Island Trail's, before the roads were known).</summary>
     internal static Dictionary<string, string> Rerouted(IEnumerable<RaceRecord> finished, IEnumerable<RaceRecord> left, IReadOnlyList<Track> tracks)

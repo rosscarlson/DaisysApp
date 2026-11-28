@@ -69,6 +69,16 @@ internal static class TrackRoutes
     private const int CellSize = 20, Reach = 2;
 
     private static readonly Lazy<List<FileRoute>> file = new(Read);
+
+    /// <summary>(since 4.23.1d) The roads' file, as a short hash: the races kept are checked against them again when it
+    /// changes (<see cref="AnalysisSettings.RoutesChecked"/>).</summary>
+    public static string Stamp => stamp.Value;
+
+    private static readonly Lazy<string> stamp = new(() =>
+    {
+        using var stream = typeof(TrackRoutes).Assembly.GetManifestResourceStream("DaisysApp.SimEffects.Routes.json");
+        return stream == null ? "" : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream))[..12];
+    });
     private static readonly Dictionary<FileRoute, Route> made = new();
 
     private static List<FileRoute> Read()

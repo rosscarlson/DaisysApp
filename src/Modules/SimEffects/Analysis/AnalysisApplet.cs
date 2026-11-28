@@ -125,8 +125,8 @@ public sealed class AnalysisApplet : IApplet
                 settings.Save();
             }));
         }
-        // (since 4.23.1b, once) the races kept on a track whose road they didn't drive
-        if (!settings.RoutesMended)
+        // (since 4.23.1b) the races kept on a track whose road they didn't drive (since 4.23.1d each time the roads change)
+        if (settings.RoutesChecked != TrackRoutes.Stamp)
         {
             var finished = store.Races.ToList();
             var left = store.Unfinished.ToList();
@@ -135,7 +135,7 @@ public sealed class AnalysisApplet : IApplet
             Task.Run(() => LapStore.Rerouted(finished, left, tracks)).ContinueWith(t => ui.BeginInvoke(() =>
             {
                 if (t.IsCompletedSuccessfully) store.MoveSessions(t.Result);
-                settings.RoutesMended = true;
+                settings.RoutesChecked = TrackRoutes.Stamp;
                 settings.Save();
             }));
         }
