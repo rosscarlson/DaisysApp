@@ -2,6 +2,15 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.23.1e: City Docks XC (LAN, 2026-11-28)
+
+- The user drove City Docks XC (13:01, 2 laps solo, 241 s) from its marker: kept as Taiyaki Scramble (0 m from that
+  grid, road 100%). So 11-25's labels were one off: 14:37 "Taiyaki" = City Docks, 14:43 "City Docks" = Edogawa (its
+  grid and road). Tracks.json: City Docks = the old Taiyaki entry (Found 14:05:42, 430,-5278, Laps 2), old City Docks
+  (Found 14:07:20) and Taiyaki taken out; Routes.json: same (66 roads). Merge moves the old City Docks track to
+  Edogawa (`TracksMoved`, at its grid); harness: nothing else moves. Taiyaki Scramble's real start unknown (the user:
+  nowhere near): add it when driven. The 13:01 upload went to the server as Taiyaki Scramble: the server agent.
+
 ## 4.23.1d: Shimanoyama Sprint (LAN, 2026-11-28)
 
 - The user drove the Sprint (12:31, -6347,-3753 → -4902,-1225, point to point, not kept: no track there) and the

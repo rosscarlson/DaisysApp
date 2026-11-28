@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.23.1e** (local)
+- **SimEffects → Analysis**: City Docks Cross Country Circuit recognised in FH6 at its own grid (a lap race; the app
+  had its grid and road as Taiyaki Scramble's, so City Docks races were kept as Taiyaki Scramble, and Edogawa Cross
+  Country Circuit's grid as City Docks'). The races kept as Taiyaki Scramble go on City Docks, the one kept as City
+  Docks on Edogawa. Taiyaki Scramble is off the list until it's driven (its start isn't known).
+
 **4.23.1d** (local)
 - **SimEffects → Analysis**: Shimanoyama Sprint recognised in FH6 at its own grid in the south-west (a point-to-point
   race; since 4.21.15 the app had it on Shimanoyama Circuit's grid, so the Sprint wasn't kept and the Circuit was kept
