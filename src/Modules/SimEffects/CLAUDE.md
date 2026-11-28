@@ -2,6 +2,13 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.23.1h: Mt. Haruna (LAN, 2026-11-28)
+
+- Mt. Haruna (14:44, 2 racers, 6.6 km point to point, 3552,6088) kept as Norikura Skyline: that grid's 3 races
+  (11-12, 11-23, today) drive one road. The old labels were the app's start guesses, not the user's. Norikura Skyline
+  entry (Found 10-31 13:47:42) renamed Mt. Haruna; Norikura Skyline's real start unknown. Harness: nothing moves.
+  Pattern: Tracks.json's 10-30/10-31 names often sit on a neighbour's grid; only a drive from the event says which.
+
 ## 4.23.1g: Nukabira Trail (LAN, 2026-11-28)
 
 - 13:34–13:58 recognised: Horizon Stadium Scramble, Chiheisen, Hirosaki, Sotoyama, Sunflower Scramble, Cherry Field

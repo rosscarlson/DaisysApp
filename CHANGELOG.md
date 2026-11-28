@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.23.1h** (local)
+- **SimEffects → Analysis**: Mt. Haruna recognised in FH6 at its own grid (point to point, against one car; the app
+  had it as Norikura Skyline's grid and road, so Mt. Haruna races were kept as Norikura Skyline). Those races go on Mt.
+  Haruna; Norikura Skyline is off the list until it's driven.
+
 **4.23.1g** (local)
 - **SimEffects → Analysis**: Nukabira Trail recognised in FH6 at its own grid (point to point; the app had it as Mt.
   Haruna's grid and road, so Nukabira Trail races were kept as Mt. Haruna). Those races go on Nukabira Trail; Mt. Haruna

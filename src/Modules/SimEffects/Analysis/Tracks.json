@@ -4029,6 +4029,20 @@
     {
       "Game": "FH6",
       "Map": null,
+      "Name": "Mt. Haruna",
+      "Type": null,
+      "X": 3556.92,
+      "Y": 635.39813,
+      "Z": 6088.85,
+      "Length": 5961.344,
+      "Laps": 1,
+      "Racers": 2,
+      "Found": "2026-10-31T13:47:42.4113312-04:00",
+      "Time": 220.0
+    },
+    {
+      "Game": "FH6",
+      "Map": null,
       "Name": "Nachi Run",
       "Type": null,
       "X": -918.35,
@@ -4098,20 +4112,6 @@
       "Racers": 8,
       "Found": "2026-10-31T17:57:30.3856637-04:00",
       "Time": 129.9
-    },
-    {
-      "Game": "FH6",
-      "Map": null,
-      "Name": "Norikura Skyline",
-      "Type": null,
-      "X": 3556.92,
-      "Y": 635.39813,
-      "Z": 6088.85,
-      "Length": 5961.344,
-      "Laps": 1,
-      "Racers": 2,
-      "Found": "2026-10-31T13:47:42.4113312-04:00",
-      "Time": 220.0
     },
     {
       "Game": "FH6",
