@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.23.1i** (local)
+- **SimEffects → Analysis**: Norikura Skyline recognised in FH6 at its own grid in the north (a point-to-point race;
+  since 4.23.1h it had no start, so its races weren't kept), its road added.
+
 **4.23.1h** (local)
 - **SimEffects → Analysis**: Mt. Haruna recognised in FH6 at its own grid (point to point, against one car; the app
   had it as Norikura Skyline's grid and road, so Mt. Haruna races were kept as Norikura Skyline). Those races go on Mt.

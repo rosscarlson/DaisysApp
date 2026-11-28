@@ -2,6 +2,12 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.23.1i: Norikura Skyline (LAN, 2026-11-28)
+
+- Driven 15:24 (sprint, 144 s, -50,7151 → -161,4948, 5.7 km): not kept, no track there. Tracks.json: new entry
+  (Found = the race's start, Laps 1, Racers 0); Routes.json: its road (361 points, one per 20 m cell). No stored road
+  matched it. Harness: nothing moves.
+
 ## 4.23.1h: Mt. Haruna (LAN, 2026-11-28)
 
 - Mt. Haruna (14:44, 2 racers, 6.6 km point to point, 3552,6088) kept as Norikura Skyline: that grid's 3 races

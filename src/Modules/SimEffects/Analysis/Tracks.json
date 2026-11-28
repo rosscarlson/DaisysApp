@@ -4116,6 +4116,19 @@
     {
       "Game": "FH6",
       "Map": null,
+      "Name": "Norikura Skyline",
+      "Type": null,
+      "X": -49.8,
+      "Y": 562.0,
+      "Z": 7150.6,
+      "Length": 5946.9,
+      "Laps": 1,
+      "Racers": 0,
+      "Found": "2026-11-28T15:24:40.109-05:00"
+    },
+    {
+      "Game": "FH6",
+      "Map": null,
       "Name": "Nukabira Trail",
       "Type": null,
       "X": 3083.6396,
