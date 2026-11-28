@@ -73,6 +73,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 #if AppShortName == "DaisysApp"
 [InstallDelete]
+; a LAN build's record (since 4.23.0): a release installed over one is that release
+Type: files; Name: "{app}\build.json"
 ; (Daisy's App's own history: the wrapper has none)
 ; 0.8 kept only translations in modules\AudioLevel; since 0.9 that module is modules\AudioLeveler
 Type: filesandordirs; Name: "{app}\modules\AudioLevel"

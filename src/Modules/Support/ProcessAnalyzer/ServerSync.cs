@@ -71,7 +71,7 @@ internal sealed class ServerSync : IDisposable
                 channel = c;
                 opened = Environment.TickCount64;
                 if (ProcessDb.Db.Server != Identity) ProcessDb.Db.SetVersion(Identity, 0);
-                c.Post(new JsonObject { ["op"] = "join", ["version"] = ProcessDb.Db.Version, ["app"] = typeof(ServerSync).Assembly.GetName().Version?.ToString() });
+                c.Post(new JsonObject { ["op"] = "join", ["version"] = ProcessDb.Db.Version, ["app"] = (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(ServerSync).Assembly).GetName().Version?.ToString() });
                 Set(F("Connected to {0}", c.Server));
                 while (await c.ReadAsync(ct) is { } m) Handle(c, m);
                 Set(F("Daisy's Server: {0}", (c.Ended.Length > 0 ? c.Ended : T("closed")).TrimEnd('.')));

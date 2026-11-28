@@ -1,6 +1,6 @@
 # Daisy's App
 
-**Version 4.22.0** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
+**Version 4.23.0** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
 
 A multitool app for Windows: one window of small tools, each on its own tab: hardware monitoring, audio levels and
 EQ, window and screen tools, recording, network monitoring, file tools, controller mapping and racing, and AI coding
@@ -261,6 +261,18 @@ used); with other languages' files present it also reports what each is missing 
 
 ## Updates
 
+**LAN builds** (since 4.23.0): between releases, a build can go to the share instead of GitHub
+(`.\build.ps1 -Lan`, see [Build and release](#build-and-release)). The update check reads the share
+(`\\PLEX\Array\Temp\build`) beside GitHub and offers whichever is newer (the higher version; the same version: the
+one made last), with the same banner and **Update** button: *Version … is available on the LAN (2 files, 138 MB)*,
+**What's new** listing its commits. Installing one copies only the files that differ from yours (to
+`%LOCALAPPDATA%\DaisysApp\lan-update`); the Update task checks them against the build's signed list, closes the app,
+swaps them in (the old ones kept as `*.old` until next time, and put back if one fails) and starts it again, in a few
+seconds. A build's list is signed with a key kept only on the PCs that build (`%APPDATA%\DaisysApp-Build\lan-update-key.pem`),
+so a file put on the share by anyone else is never installed. A PC that can't reach the share (a friend's) just gets
+GitHub's releases; a release installed over a LAN build is that release. (`Updates/LanUpdates.cs`;
+`DAISYSAPP_LAN_BUILDS` points a copy at another folder, to test.)
+
 On launch (if enabled) and from **Check for updates** (Settings → General, or the tray menu) the app reads the latest
 [GitHub release](https://github.com/rosscarlson/DaisysApp/releases). When it's newer, a banner offers **What's new**
 and **Install update**; nothing installs until you click. The installer is downloaded, checked against the SHA-256
@@ -423,7 +435,13 @@ dotnet build DaisysApp.sln   # the app and every module (modules land in src\Dai
 
 To release: bump `<Version>` in `src/Directory.Build.props` (and the version at the top of this file), add the
 release to [CHANGELOG.md](CHANGELOG.md), commit,
-then tag and push, e.g. `git tag v0.6.3; git push origin v0.6.3`. The Release workflow builds the installers on GitHub
+then tag and push, e.g. `git tag v0.6.3; git push origin v0.6.3`. **Between releases** (since 4.23.0), for your own PCs:
+bump the version, commit (locally is enough), and `.\build.ps1 -Lan`: no installer; the app's files go to
+`\\PLEX\Array\Temp\build\<version>-<time>-<commit>\` with their signed list, and `current.json` names it (the newest
+three are kept). It refuses a build without the commit of the one on the share (two sessions at once; `-Force` to
+override), and needs the signing key (above). The modules are built with the minor version only (4.23.0 for every
+4.23.x) and every build is deterministic, so a module that hasn't changed is the same file and isn't copied; the
+program (about 140 MB, with Core inside) carries the whole version, so it always is. The Release workflow builds the installers on GitHub
 and publishes the release (Daisy's App's installer only) that installed copies update from; the wrapper and its
 modules are added only when asked: run the Release workflow by hand on the tag with **full** on
 (`gh workflow run release.yml --ref v0.6.3 -f full=true`). CI builds every push to `main`.

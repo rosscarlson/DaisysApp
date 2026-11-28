@@ -15,10 +15,12 @@
   Usage:  .\build.ps1                 # version from src\Directory.Build.props
           .\build.ps1 -Version 0.2.0  # override (the release workflow passes the tag)
           .\build.ps1 -Full           # the wrapper, Module-*.zip and Modules-*.json as well
+          .\build.ps1 -Lan            # no installer: a LAN build on the share (\\PLEX\Array\Temp\build) that the
+                                      # update check offers beside GitHub's (LanUpdates.cs); -Share another folder
           .\build.ps1 -Product SimEffectsAnalysis   # a product (version from its product.json)
           .\build.ps1 -Product 'D:\...\SimEffects Analysis'   # a product kept in its own repository (its folder)
 #>
-param([string]$Version, [switch]$Full, [string]$Product)
+param([string]$Version, [switch]$Full, [string]$Product, [switch]$Lan, [string]$Share = '\\PLEX\Array\Temp\build', [switch]$Force)
 $ErrorActionPreference = 'Stop'
 
 $root = $PSScriptRoot
@@ -33,7 +35,7 @@ $proj = Join-Path $root 'src\DaisysApp\DaisysApp.csproj'
 # a product: its name, title, version, icon, installer AppId, modules and layout (its folder's product.json)
 $prod = $null
 if ($Product) {
-    if ($Full) { throw '-Full and -Product: one or the other' }
+    if ($Full -or $Lan) { throw '-Full or -Lan, or -Product: one or the other' }
     # (since SimEffects Analysis 0.2.2 a product can live in its own repository: its folder's path)
     $prodDir = if (Test-Path (Join-Path $Product 'product.json')) { (Resolve-Path $Product).Path } else { Join-Path $root "products\$Product" }
     $prod = Get-Content (Join-Path $prodDir 'product.json') -Raw | ConvertFrom-Json
@@ -63,9 +65,10 @@ function Listed([string]$name, [string]$what) {
 # ---- Daisy's App (or a product): self-contained
 # (a product's icon and name in the program's file details, which Task Manager shows)
 $named = if ($prod) { @("-p:ApplicationIcon=$prodIcon", "-p:Product=$($prod.Title)", "-p:AssemblyTitle=$($prod.Title)") } else { @() }
+# (ContinuousIntegrationBuild: the same code builds the same bytes wherever it's built, for LAN builds)
 dotnet publish $proj -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:DebugType=none -p:Version=$Version @named -o $publish
+    -p:DebugType=none -p:ContinuousIntegrationBuild=true -p:Version=$Version @named -o $publish
 if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 if ($prod) {
     # the program under the product's name (AppPaths takes its name from it), its title and tag prefix (app.json:
@@ -88,16 +91,19 @@ if ($Full) {
 
 # ---- the modules: every one built once, into artifacts\modules\<name>
 # What the app already carries (DaisysApp.Core and its packages): a module's copies of these are left out.
-dotnet build $proj -c Release -p:Version=$Version | Out-Null
+dotnet build $proj -c Release -p:ContinuousIntegrationBuild=true -p:Version=$Version | Out-Null
 if ($LASTEXITCODE) { throw 'dotnet build of the app failed' }
 $appHas = Get-ChildItem (Join-Path $root 'src\DaisysApp\bin\Release\net8.0-windows') -Filter *.dll | ForEach-Object Name
 
 $names = @()
+# (since 4.23.0) the modules carry the minor version only (4.23.0 for every 4.23.x), so a module that hasn't changed
+# is the same file in a patch and a LAN build copies only what has; the program carries the whole version
+$moduleVersion = ([version]$Version).ToString(2) + '.0'
 foreach ($module in Get-ChildItem (Join-Path $root 'src\Modules') -Filter *.csproj -Recurse) {
     $name = $module.Directory.Name
     if ($prod -and $prod.Modules -notcontains $name) { continue }
     if (-not ($list | Where-Object { $_.Name -eq $name })) { Write-Warning "$name isn't in src\Modules\modules.json: it goes in both" }
-    dotnet build $module.FullName -c Release -p:Version=$Version -p:DebugType=none "-p:ModulesOut=$built"
+    dotnet build $module.FullName -c Release -p:Version=$moduleVersion -p:DebugType=none -p:ContinuousIntegrationBuild=true "-p:ModulesOut=$built"
     if ($LASTEXITCODE) { throw "dotnet build of $name failed" }
     $dir = Join-Path $built $name
     Get-ChildItem $dir -File | Where-Object { $appHas -contains $_.Name -or $_.Name -like '*.runtimeconfig.json' -or $_.Extension -eq '.pdb' } |
@@ -132,6 +138,34 @@ if ($p.ExitCode -or -not (Test-Path $catalog)) {
     throw "Writing the list of modules failed: $why"
 }
 Get-Item $catalog
+}
+
+# ---- a LAN build: the files on the share, signed (the key: %APPDATA%\DaisysApp-Build\lan-update-key.pem), no installer
+if ($Lan) {
+    $key = Join-Path $env:APPDATA 'DaisysApp-Build\lan-update-key.pem'
+    if (-not (Test-Path $key)) { throw "No LAN build key at $key (it's on PLEX: copy it from there)" }
+    $commit = (git -C $root rev-parse --short=10 HEAD).Trim()
+    if (git -C $root status --porcelain --untracked-files=no) { $commit += '-dirty' }
+    # (two sessions at once: a build made without the last one's commit would take its fixes off every PC)
+    $current = Join-Path $Share 'current.json'
+    if (-not $Force -and (Test-Path $current)) {
+        $last = Get-Content (Join-Path $Share "$((Get-Content $current -Raw | ConvertFrom-Json).Id)\manifest.json") -Raw | ConvertFrom-Json
+        $lastCommit = ($last.Commit -replace '-dirty$', '')
+        git -C $root merge-base --is-ancestor $lastCommit HEAD 2>$null
+        if ($LASTEXITCODE) { throw "The share's build $($last.Id) has commit $lastCommit, which this one hasn't: merge it first (or -Force)" }
+    }
+    $tag = (git -C $root describe --tags --abbrev=0 --match 'v*' HEAD).Trim()
+    $commits = Join-Path $artifacts 'lan-commits.txt'
+    Set-Content $commits -Encoding utf8 -Value @(git -C $root log --format='%h %s' "$tag..HEAD")
+    $done = Join-Path $artifacts 'lan-build.txt'
+    $failed = Join-Path $artifacts 'lan-build.error.txt'
+    foreach ($f in $done, $failed) { if (Test-Path $f) { Remove-Item $f } }
+    $p = Start-Process (Join-Path $publish 'DaisysApp.exe') -Wait -PassThru -ArgumentList @('--lan-pack', "`"$publish`"", "`"$Share`"", $Version, $commit, "`"$commits`"", "`"$key`"")
+    if ($p.ExitCode -or -not (Test-Path $done)) {
+        throw "The LAN build failed: $(if (Test-Path $failed) { Get-Content $failed -Raw } else { "exit code $($p.ExitCode)" })"
+    }
+    "LAN build $(Get-Content $done) is on $Share"
+    return
 }
 
 # ---- the installers

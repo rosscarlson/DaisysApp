@@ -158,7 +158,7 @@ internal static class EventReport
         sb.Append("<h2>").Append(H(T("Watched"))).Append("</h2><table>");
         foreach (var t in settings.Targets.Where(t => t.Address.Trim().Length > 0))
             sb.Append("<tr><td>").Append(H(t.Display)).Append("</td><td>").Append(H(t.What)).Append("</td></tr>");
-        sb.Append("</table><p class=\"small\">").Append(H(F("Made by Daisy's App {0}, {1}", typeof(EventReport).Assembly.GetName().Version?.ToString(3) ?? "", When(now))))
+        sb.Append("</table><p class=\"small\">").Append(H(F("Made by Daisy's App {0}, {1}", (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(EventReport).Assembly).GetName().Version?.ToString(3) ?? "", When(now))))
           .Append("</p></body></html>");
         return sb.ToString();
     }

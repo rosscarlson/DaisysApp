@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.23.0**
+- **Updates from the LAN**: between releases, a build can go on the share (`\\PLEX\Array\Temp\build`, from
+  `build.ps1 -Lan`) instead of GitHub. The update check reads it beside GitHub's latest release and offers whichever is
+  newer with the same banner and Update button (*Version … is available on the LAN (2 files, 138 MB)*; What's new lists
+  its commits). Installing one copies only the files that differ, and the Update task checks them against the build's
+  signed list, swaps them in (putting the old ones back if one fails) and starts the app again, in seconds, with no
+  installer. A PC that can't reach the share gets GitHub's releases as before.
+- Builds are deterministic and the modules carry the minor version only (4.23.0 for every 4.23.x), so a module that
+  hasn't changed is the same file from one build to the next.
+
 **4.22.0**
 - **SimEffects → Analysis**: Forza Horizon 6's tracks as driven on every one of them: The Colossus' and The Gauntlet's
   starts set to their grids, with their laps; Stadium Cross Country Circuit's laps (3) and racers; each race's time

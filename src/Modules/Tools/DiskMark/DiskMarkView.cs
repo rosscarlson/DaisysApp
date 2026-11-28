@@ -686,7 +686,7 @@ internal sealed class DiskMarkView : DockPanel
         Ui.Copy(sb.ToString());
     }
 
-    private static string VersionText() => typeof(DiskMarkView).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
+    private static string VersionText() => (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(DiskMarkView).Assembly).GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
 }
 
 /// <summary>Every drive's last result for one test, as horizontal bars: read (or mixed) and write.</summary>

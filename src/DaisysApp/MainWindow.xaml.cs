@@ -519,6 +519,13 @@ public partial class MainWindow : Window
         settings.Save();
         try
         {
+            if (update.Lan is { } lan)
+            {
+                // a LAN build: its changed files copied here first, for the Update task to check and put in place
+                ShowNotice(F("Copying version {0}…", version), NoticeKind.Progress);
+                await Task.Run(() => LanUpdates.Stage(lan, f => Dispatcher.BeginInvoke(() => ShowNotice(F("Copying version {0}… {1:P0}", version, f), NoticeKind.Progress))));
+                Log.App.Info($"Quick update: LAN build {lan.Build.Id} staged ({lan.Changed.Count} files)");
+            }
             if (await UpdateWithTaskAsync(version)) return; // installing: the app closes
             await UpdateWithPromptAsync(update);
         }
@@ -533,10 +540,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The Update task (no admin question), its progress shown; true once it's installing (the app has closed).</summary>
-    private async Task<bool> UpdateWithTaskAsync(string version)
+    private async Task<bool> UpdateWithTaskAsync(string version, Func<bool>? start = null)
     {
         var started = DateTime.UtcNow.AddSeconds(-1);
-        if (!UpdateService.StartUpdateTask())
+        if (!(start ?? UpdateService.StartUpdateTask)())
         {
             Log.App.Info("Quick update: no Update task (installed before 0.44?): Windows will ask");
             return false;
@@ -577,6 +584,27 @@ public partial class MainWindow : Window
     private async Task UpdateWithPromptAsync(UpdateInfo update)
     {
         string version = UpdateService.Display(update.Version);
+        if (update.Lan != null)
+        {
+            // a LAN build without the task: this program's own updater (--install-update), with the admin prompt
+            try
+            {
+                if (await UpdateWithTaskAsync(version, () =>
+                    {
+                        Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--install-update") { UseShellExecute = true, Verb = "runas" });
+                        return true;
+                    })) return;
+                throw new InvalidOperationException(T("The update didn't start."));
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                Log.App.Info("Quick update cancelled at the admin prompt");
+                settings.QuickUpdateTo = null;
+                settings.Save();
+                ShowUpdateAvailable(update, T("Update cancelled. Click Install update to try again."));
+                return;
+            }
+        }
         var progress = new Progress<double>(f => ShowNotice(F("Downloading version {0}… {1:P0}", version, f), NoticeKind.Progress));
         string installer = await UpdateService.DownloadAsync(update, progress);
         ShowNotice(F("Installing version {0}: {1} starts again by itself in a moment.", version, AppPaths.DisplayName), NoticeKind.Progress);
@@ -618,7 +646,10 @@ public partial class MainWindow : Window
     {
         StopFade();
         pendingUpdate = update;
-        BannerText.Text = note ?? F("Version {0} is available. Running version {1}.", UpdateService.Display(update.Version), UpdateService.Display(UpdateService.CurrentVersion))
+        BannerText.Text = note ?? (update.Lan is { } lan
+                ? F("Version {0} is available on the LAN ({1}, {2}). Running version {3}.", UpdateService.Display(update.Version),
+                    P(lan.Changed.Count, "{0} file", "{0} files"), Shared.Sizes.Bytes(lan.Bytes), UpdateService.Display(UpdateService.CurrentVersion))
+                : F("Version {0} is available. Running version {1}.", UpdateService.Display(update.Version), UpdateService.Display(UpdateService.CurrentVersion)))
             + (update.Behind > 0 ? " " + F("({0} Behind)", update.Behind) : "");
         BannerIcon.Visibility = Visibility.Visible;
         UpdateInstallButton.Visibility = UpdateNotesButton.Visibility = Visibility.Visible;
@@ -629,6 +660,8 @@ public partial class MainWindow : Window
     private async void UpdateInstall_Click(object sender, RoutedEventArgs e)
     {
         if (pendingUpdate is not { } update || updateBusy) return;
+        // a LAN build installs as the Update button does: copied, then put in place by the Update task
+        if (update.Lan != null) { _ = QuickUpdateAsync(); return; }
         SetUpdateBusy(true);
         UpdateInstallButton.IsEnabled = UpdateNotesButton.IsEnabled = false;
         try
@@ -658,8 +691,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void UpdateNotes_Click(object sender, RoutedEventArgs e) =>
-        UpdateService.OpenInBrowser(pendingUpdate?.ReleaseUrl ?? UpdateService.ReleasesUrl);
+    private void UpdateNotes_Click(object sender, RoutedEventArgs e)
+    {
+        if (pendingUpdate?.Lan is { } lan) LanUpdates.OpenNotes(lan);
+        else UpdateService.OpenInBrowser(pendingUpdate?.ReleaseUrl ?? UpdateService.ReleasesUrl);
+    }
 
     // ---------------------------------------------------------------- tray / exit
 

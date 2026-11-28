@@ -12,6 +12,10 @@ public sealed record UpdateInfo(Version Version, string Tag, string ReleaseUrl, 
 {
     /// <summary>How many releases there are after this build, up to and including this one (0 if unknown).</summary>
     public int Behind { get; init; }
+    /// <summary>When it was published (GitHub) or built (a LAN build).</summary>
+    public DateTime Published { get; init; }
+    /// <summary>A LAN build (since 4.23.0), not a GitHub release.</summary>
+    public LanCandidate? Lan { get; init; }
 }
 
 /// <summary>
@@ -65,8 +69,28 @@ public static class UpdateService
         return new Version(v.Major, v.Minor, Math.Max(v.Build, 0));
     }
 
+    /// <summary>
+    /// The newest update there is: GitHub's latest release or the share's LAN build (<see cref="LanUpdates"/>), whichever
+    /// has the higher version (the same version: the one made last), if it's newer than this build; otherwise null.
+    /// <paramref name="staged"/> (the Update task): the LAN build the app staged, not the share's. A failed GitHub check
+    /// is thrown only when there's no LAN build either.
+    /// </summary>
+    public static async Task<UpdateInfo?> CheckAsync(CancellationToken ct = default, bool staged = false)
+    {
+        var lanCheck = staged ? Task.FromResult(LanUpdates.Staged()) : LanUpdates.CheckAsync(ct);
+        UpdateInfo? github = null;
+        Exception? failed = null;
+        try { github = await CheckGitHubAsync(ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { failed = ex; }
+        var lan = await lanCheck is { } found ? LanUpdates.Info(found) : null;
+        if (lan == null && failed != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failed);
+        if (lan == null || github == null) return lan ?? github;
+        if (lan.Version != github.Version) return lan.Version > github.Version ? lan : github;
+        return lan.Published > github.Published ? lan : github;
+    }
+
     /// <summary>Returns the latest release if it is newer than this build, otherwise null.</summary>
-    public static async Task<UpdateInfo?> CheckAsync(CancellationToken ct = default)
+    private static async Task<UpdateInfo?> CheckGitHubAsync(CancellationToken ct)
     {
         // (a product's releases aren't "latest": its newest of the list)
         bool product = AppPaths.Product != null;
@@ -104,7 +128,11 @@ public static class UpdateService
                 asset.GetProperty("browser_download_url").GetString()!,
                 name,
                 asset.GetProperty("size").GetInt64(),
-                sha) { Behind = await CountBehindAsync(version, ct) };
+                sha)
+            {
+                Behind = await CountBehindAsync(version, ct),
+                Published = root.TryGetProperty("published_at", out var at) && at.ValueKind == JsonValueKind.String ? at.GetDateTime().ToUniversalTime() : DateTime.MinValue,
+            };
         }
         return null; // newer release without an installer attached (yet)
     }
@@ -260,11 +288,14 @@ public static class UpdateService
     }
 
     /// <summary>Starts the Update task; false if it isn't there (an install from before 0.44, or another user's).</summary>
-    public static bool StartUpdateTask()
+    public static bool StartUpdateTask() => StartTask("Update");
+
+    /// <summary>Starts one of the app's tasks (Update, Start); false if it isn't there.</summary>
+    public static bool StartTask(string name)
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), $"/run /tn \"{UpdateTaskName}\"")
+            using var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), $"/run /tn \"{AppPaths.ShortName}\\{name}\"")
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
             });
@@ -276,7 +307,8 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// DaisysApp.exe --install-update (run by the Update task, elevated): finds the newest release on GitHub, downloads
+    /// DaisysApp.exe --install-update (run by the Update task, elevated): a LAN build the app staged, if that's the
+    /// newest, is checked and put in place (<see cref="LanUpdates.Install"/>); else it finds the newest release on GitHub, downloads
     /// its installer into {app}\updates (where only admins can write), checks its SHA-256 and starts it with no window
     /// (/VERYSILENT); the installer closes the app, upgrades it and starts it again with the Start task. Each step goes
     /// to the status file for the app to show. Returns the exit code.
@@ -287,8 +319,13 @@ public static class UpdateService
         {
             Directory.CreateDirectory(UpdatesFolder);
             WriteStatus("checking", 0, null, null);
-            var update = CheckAsync().GetAwaiter().GetResult();
+            var update = CheckAsync(staged: true).GetAwaiter().GetResult();
             if (update == null) { WriteStatus("uptodate", 1, Display(CurrentVersion), null); return 0; }
+            if (update.Lan is { } lan)
+            {
+                string lanVersion = Display(update.Version);
+                return LanUpdates.Install(lan, (stage, f) => WriteStatus(stage, f, lanVersion, null));
+            }
             // only GitHub's own download links for this repository
             if (!Uri.TryCreate(update.AssetUrl, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps ||
                 !url.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ||

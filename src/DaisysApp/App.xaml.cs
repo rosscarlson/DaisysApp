@@ -72,6 +72,16 @@ public partial class App : Application
             return;
         }
 
+        // build.ps1 -Lan: a LAN build on the share ("--lan-pack <published> <share> <version> <commit> <commits file> <key.pem>")
+        if (e.Args.Length >= 7 && e.Args[0] == "--lan-pack")
+        {
+            int code = 0;
+            try { System.IO.File.WriteAllText(System.IO.Path.Combine(e.Args[1], "..", "lan-build.txt"), Updates.LanUpdates.Pack(e.Args[1], e.Args[2], e.Args[3], e.Args[4], e.Args[5], e.Args[6])); }
+            catch (Exception ex) { System.IO.File.WriteAllText(System.IO.Path.Combine(e.Args[1], "..", "lan-build.error.txt"), ex.ToString()); code = 1; }
+            Shutdown(code);
+            return;
+        }
+
         // a copy started to run a module's job (often as administrator): just that, then exit (no window, no single-instance check)
         if (e.Args.Length > 0 && e.Args[0] == ModuleTasks.Argument)
         {

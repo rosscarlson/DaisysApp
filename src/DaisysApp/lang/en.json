@@ -543,5 +543,11 @@
   "SimEffects recordings": "SimEffects recordings",
   "SimEffects → Recordings' telemetry (the videos stay in Video → Recording's folder)": "SimEffects → Recordings' telemetry (the videos stay in Video → Recording's folder)",
   "YouTube's upload limit for this channel: verify it at youtube.com/verify, or wait a day": "YouTube's upload limit for this channel: verify it at youtube.com/verify, or wait a day",
-  "YouTube's daily limit reached: uploads go on tomorrow": "YouTube's daily limit reached: uploads go on tomorrow"
+  "YouTube's daily limit reached: uploads go on tomorrow": "YouTube's daily limit reached: uploads go on tomorrow",
+  "Copying version {0}…": "Copying version {0}…",
+  "Copying version {0}… {1:P0}": "Copying version {0}… {1:P0}",
+  "The update didn't start.": "The update didn't start.",
+  "Version {0} is available on the LAN ({1}, {2}). Running version {3}.": "Version {0} is available on the LAN ({1}, {2}). Running version {3}.",
+  "{0} isn't the file the build lists.": "{0} isn't the file the build lists.",
+  "The app didn't close for the update.": "The app didn't close for the update."
 }

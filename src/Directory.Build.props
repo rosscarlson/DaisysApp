@@ -6,10 +6,14 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>4.22.0</Version>
+    <Version>4.23.0</Version>
     <Product>Daisy's App</Product>
     <Company>rosscarlson</Company>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- (since 4.23.0, for LAN builds: code that's the same builds the same file, so only what changed is copied;
+         build.ps1 gives the modules the minor version only) no commit hash in the version -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Deterministic>true</Deterministic>
   </PropertyGroup>
 
   <ItemGroup>

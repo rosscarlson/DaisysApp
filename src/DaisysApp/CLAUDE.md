@@ -6,6 +6,19 @@ short (under ~8 KB): condense what's done.
 
 ## Latest
 
+- **4.23.0 (asked 2026-11-28: updates for PLEX, GAMER11 and Yoga from the share, not GitHub; the user still clicks
+  Update):** `Updates/LanUpdates.cs`. `UpdateService.CheckAsync` = GitHub + share, newer wins (same version: later
+  `Published`/`Built`); the app stages the changed files in `%LOCALAPPDATA%\DaisysApp\lan-update`, the Update task
+  (`--install-update`, `CheckAsync(staged: true)`) verifies the ECDSA P-256 signature (public key in the code; private:
+  `%APPDATA%\DaisysApp-Build\lan-update-key.pem`, only on PLEX so far: GAMER11 needs a copy to push) and each SHA-256,
+  waits for the app to close, renames old files to `*.old`, starts it with the Start task. Rule: same version and no
+  build.json (a release) → not offered. Share: `\\PLEX\Array\Temp\build` (Z: on GAMER11 isn't visible to the elevated
+  task: UNC). Modules built with Major.Minor.0 (deps.json carries the version), no commit hash in versions,
+  ContinuousIntegrationBuild: two builds of the same code were byte-identical; 4.23.0 → 4.23.1 with Template changed =
+  2 files (exe + Template.dll). Tested end to end on a DaisysDev copy with Limited test tasks and
+  `DAISYSAPP_LAN_BUILDS` (staged, swapped, restarted in ~4 s, "Updated to 4.23.1", then up to date; a re-signed-less
+  manifest refused). Not tested: the rollback, the elevated task reading UNC on a client (the app stages, so it doesn't).
+
 - **4.18.11 (asked 2026-11-19: Notepad froze ~5-20 s on every Copy/Cut on the Plex PC):** WPF's
   `Clipboard.SetDataObject(text, true)` = OleSetClipboard (delayed rendering) + OleFlushClipboard. Chrome Remote
   Desktop's host (`remoting_desktop`) opens the clipboard on every change and holds it ~1 s waiting on our STA thread
