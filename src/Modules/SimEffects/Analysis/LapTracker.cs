@@ -191,7 +191,7 @@ public sealed class LapStore
             var (sx, sz) = path.Points[0];
             var others = tracks.Where(t => t.Game == own.Game && t.Key == null && t.Map == own.Map && t.Length > 0
                 && MathF.Sqrt((t.X - sx) * (t.X - sx) + (t.Z - sz) * (t.Z - sz)) <= LapTracker.EntryReach);
-            if (TrackRoutes.Better(own, others, path, race.Laps, race.Time, whole) is not { } better) continue;
+            if (TrackRoutes.Better(own, others, path, whole) is not { } better) continue;
             moved[race.Session!] = better.Track.Id;
             Logging.Log.Here.Info($"Analysis: {race.Session} drove {better.Track.Name}'s road ({better.Score:P0}), not {own.Name}'s ({better.OwnScore:P0})");
         }
@@ -815,16 +815,12 @@ public sealed class LapTracker
             Logging.Log.Here.Info($"Analysis: race not kept ({(!Recording ? "not recording" : Track == null ? "no track" : "no time")})");
             return;
         }
-        if (ByRoute(laps, time, true) is { } routed)
+        // (4.21.15-4.23.1b also by its laps, then its time: an event's laps change with its kind, a seasonal one's, or the
+        // driver's choice, so neither says which track it was)
+        if (ByRoute(true) is { } routed)
         {
             store.Retrack(Track.Id, routed.Id, raceAt);
             Track = routed;
-        }
-        else if ((Twin(laps) ?? ByTime(laps, time)) is { } twin && !OffRoute(twin))
-        {
-            Logging.Log.Here.Info($"Analysis: {laps} laps in {Blocks.LapTime(time)}: {settings.TrackName(twin.Id)}, not {settings.TrackName(Track.Id)} (the same start)");
-            store.Retrack(Track.Id, twin.Id, raceAt);
-            Track = twin;
         }
         var race = new RaceRecord
         {
@@ -839,56 +835,13 @@ public sealed class LapTracker
     /// <summary>(since 4.23.1b) The track whose road this race drove (<see cref="TrackRoutes.Better"/>), when it isn't
     /// the one it was taken for at its start: of the app's tracks starting within <see cref="EntryReach"/> (The Goliath,
     /// kept as Legend Island Trail 61 m away). <paramref name="whole"/>: the race was driven to its finish.</summary>
-    private Track? ByRoute(int laps, float time, bool whole)
+    private Track? ByRoute(bool whole)
     {
         if (!Known || Track is not { Key: null } t) return null;
         var others = settings.Tracks.Where(o => OnMap(o, game, t.Map) && o.Length > 0 && Flat(o.X - startX, o.Z - startZ) <= EntryReach);
-        if (TrackRoutes.Better(t, others, path, laps, time, whole) is not { } better) return null;
+        if (TrackRoutes.Better(t, others, path, whole) is not { } better) return null;
         Logging.Log.Here.Info($"Analysis: the road driven is {settings.TrackName(better.Track.Id)}'s ({better.Score:P0}), not {settings.TrackName(t.Id)}'s ({better.OwnScore:P0})");
         return better.Track;
-    }
-
-    /// <summary>(since 4.23.1b) Both roads known, this race drove the start's track's and not <paramref name="other"/>'s:
-    /// laps or time don't make it that one (The Goliath has as many laps as Legend Island Trail).</summary>
-    private bool OffRoute(Track other)
-    {
-        if (Track is not { } t || TrackRoutes.Of(t) is not { } own || TrackRoutes.Of(other) is not { } theirs || path.Points.Count < 10) return false;
-        bool off = own.Score(path, true) >= TrackRoutes.Match && theirs.Score(path, true) < TrackRoutes.Match;
-        if (off) Logging.Log.Here.Info($"Analysis: not {settings.TrackName(other.Id)} by its laps or time: the road driven is {settings.TrackName(t.Id)}'s");
-        return off;
-    }
-
-    /// <summary>(since 4.21.15) How far apart the starts of two of the app's tracks can be for them to be one grid.</summary>
-    private const float TwinRadius = 100;
-
-    /// <summary>(since 4.21.15) Another of the app's tracks starting on this one's grid whose laps (the file's) are nearer
-    /// <paramref name="laps"/> (null: none): events sharing a grid, told apart only by their laps (Shimanoyama Circuit 3
-    /// and Sprint 2, City Docks Cross Country Circuit 1 and Edogawa's 3, Ine Scramble 3 and Ito Trail 1).</summary>
-    private Track? Twin(int laps)
-    {
-        if (!Known || Track is not { Key: null } t) return null;
-        int own = KnownTracks.Laps(t);
-        if (own <= 0 || own == laps) return null;
-        var twin = settings.Tracks.Where(o => o != t && OnMap(o, game, t.Map) && o.Length > 0 && KnownTracks.Laps(o) > 0
-                && Flat(o.X - t.X, o.Z - t.Z) <= TwinRadius)
-            .OrderBy(o => Math.Abs(KnownTracks.Laps(o) - laps)).FirstOrDefault();
-        return twin != null && Math.Abs(KnownTracks.Laps(twin) - laps) < Math.Abs(own - laps) ? twin : null;
-    }
-
-    /// <summary>(since 4.21.16) Another of the app's tracks on this one's grid with as many laps (the file's) whose race
-    /// time (the file's) is nearer <paramref name="time"/>, by ratio (null: none): The Goliath (26 min) was kept as
-    /// Legend Island Trail (2:18), one lap each, their grids 61 m apart on one road.</summary>
-    private Track? ByTime(int laps, float time)
-    {
-        if (!Known || Track is not { Key: null } t || !(time > 0)) return null;
-        float own = KnownTracks.Time(t);
-        if (own <= 0) return null;
-        static float Off(float a, float b) => MathF.Abs(MathF.Log(a / b));
-        var twin = settings.Tracks.Where(o => o != t && OnMap(o, game, t.Map) && o.Length > 0 && KnownTracks.Laps(o) == laps
-                && KnownTracks.Time(o) > 0 && Flat(o.X - t.X, o.Z - t.Z) <= TwinRadius)
-            .OrderBy(o => Off(time, KnownTracks.Time(o))).FirstOrDefault();
-        // (well nearer: a race a little slow or quick stays where it started)
-        return twin != null && Off(time, KnownTracks.Time(twin)) + 0.5f < Off(time, own) ? twin : null;
     }
 
     private void Record(TelemetryFrame f, int lapNo, float time, float length)
@@ -981,7 +934,6 @@ public sealed class LapTracker
     private void Unfinished(TelemetryFrame f, int laps, float time)
     {
         if (!Recording || time <= 5 || racers <= 1) return;
-        if (!lapsRaised && Track is { Laps: > 1 } t && laps >= t.Laps) return;
         // (since 4.21.6 not one with a whole lap: it's shared, not finished, its laps counted)
         if (settings.DeleteIncomplete && laps == 0)
         {
@@ -990,7 +942,7 @@ public sealed class LapTracker
             return;
         }
         // (since 4.23.1b) its whole laps on the track whose road it drove
-        if (Track != null && ByRoute(laps, time, false) is { } routed)
+        if (Track != null && ByRoute(false) is { } routed)
         {
             store.Retrack(Track.Id, routed.Id, raceAt);
             Track = routed;

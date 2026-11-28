@@ -83,7 +83,7 @@ public static class Blocks
     public static readonly Block Position = new("Position", T("Position"), new BlockRow[]
     {
         new("Place", T("Position"), r => Value(r, f => f.RaceTime > 0 && f.RacePosition > 0 ? Of(f.RacePosition, r.Racers) : None)),
-        new("LapOf", T("Lap"), r => Value(r, f => f.RaceTime > 0 ? Of(f.LapNumber + 1, r.TotalLaps) : None)),
+        new("LapOf", T("Lap"), r => Value(r, f => f.RaceTime > 0 ? Of(f.LapNumber + 1, f.Sessions ? r.TotalLaps : 0) : None)),
     }, null, BlockKind.Big);
 
     /// <summary>The field around you (since 3.28.2; iRacing's, as Forza sends only your place): the places, car numbers,

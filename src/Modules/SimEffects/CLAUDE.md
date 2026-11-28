@@ -2,6 +2,15 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.23.1c: laps aren't a count (LAN, 2026-11-28)
+
+- The user: Highway Circuit's 2 laps was a seasonal event; laps change with the event kind or the driver, so never
+  count them, only lap race (2+) vs sprint (1). Removed: `Twin` (4.21.15), `ByTime`/`OffRoute`/`TwinRadius`,
+  `KnownTracks.Laps`/`Time` (file `Time` left, unread), `Unfinished`'s "drove the known laps = finish missed", Better's
+  laps/time tie (now nearest start), the Lap box's "n / total" in Forza (`f.Sessions` only). Harness: still 3 moved.
+- Open: Shimanoyama Circuit / Sprint and City Docks XC / Edogawa XC (same grid, same road) are now told apart only
+  by the start guess (entry marker, nearest start); ask the user how those events differ (or one leaderboard).
+
 ## 4.23.1b: tracks by road (LAN, 2026-11-28)
 
 - Asked: fix FH6 recognition for good from GAMER11's data (the user races only there); no renaming by users; a lap

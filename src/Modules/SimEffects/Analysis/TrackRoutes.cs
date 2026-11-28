@@ -94,9 +94,9 @@ internal static class TrackRoutes
     /// <summary>The track whose road <paramref name="path"/> drove, when it isn't <paramref name="own"/> (null: it is,
     /// or the roads don't say): of <paramref name="others"/> (the app's tracks starting near), one with
     /// <see cref="Match"/> of its road driven while <paramref name="own"/>'s hardly is (<see cref="Miss"/>). Only when
-    /// <paramref name="own"/>'s road is known. Tracks on one road are told apart by their laps, then their time.
+    /// <paramref name="own"/>'s road is known. Tracks on one road: the one starting nearest (laps say nothing: an event's change).
     /// <paramref name="whole"/>: driven to its finish (else only how much of it was on the road counts).</summary>
-    public static (Track Track, float Score, float OwnScore)? Better(Track own, IEnumerable<Track> others, Path path, int laps, float time, bool whole)
+    public static (Track Track, float Score, float OwnScore)? Better(Track own, IEnumerable<Track> others, Path path, bool whole)
     {
         if (path.Points.Count < 10 || Of(own) is not { } route) return null;
         float ownScore = route.Score(path, whole);
@@ -104,9 +104,9 @@ internal static class TrackRoutes
         var scored = others.Where(o => o != own).Select(o => (Track: o, Route: Of(o))).Where(x => x.Route != null)
             .Select(x => (x.Track, Score: x.Route!.Score(path, whole))).OrderByDescending(x => x.Score).ToList();
         if (scored.Count == 0 || scored[0].Score < Match) return null;
+        var (sx, sz) = path.Points[0];
         var pick = scored.Where(x => x.Score >= scored[0].Score - Tie).Select(x => x.Track)
-            .OrderBy(o => KnownTracks.Laps(o) is > 0 and var n ? Math.Abs(n - laps) : int.MaxValue)
-            .ThenBy(o => KnownTracks.Time(o) is > 0 and var s && time > 0 ? MathF.Abs(MathF.Log(time / s)) : float.MaxValue).First();
+            .OrderBy(o => (o.X - sx) * (o.X - sx) + (o.Z - sz) * (o.Z - sz)).First();
         return (pick, scored[0].Score, ownScore);
     }
 

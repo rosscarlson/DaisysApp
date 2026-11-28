@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.23.1c** (local)
+- **SimEffects → Analysis**: a lap race's number of laps isn't taken as fixed: an event's laps change with its kind
+  (a seasonal event's) or the driver's choice. Tracks starting together are no longer told apart by their laps or race
+  time (only by the road driven, then the nearest start); a lap race left after any number of whole laps keeps them
+  (one that had driven the laps known before was dropped as a finish missed); the Lap box shows the lap without a
+  total in Forza. A track's laps now only say lap race (2 or more) or sprint (1).
+
 **4.23.1b** (local)
 - **SimEffects → Analysis**: a Forza Horizon race's track is decided at the finish by the road it drove (the roads of
   67 of FH6's tracks, from the rig's races): a race taken for a track at its start whose road it hardly drove goes on
