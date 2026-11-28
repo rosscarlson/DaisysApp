@@ -3,6 +3,9 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.23.1**
+- The first LAN build (from the share, not GitHub): the test of 4.23.0's updates from the LAN.
+
 **4.23.0**
 - **Updates from the LAN**: between releases, a build can go on the share (`\\PLEX\Array\Temp\build`, from
   `build.ps1 -Lan`) instead of GitHub. The update check reads it beside GitHub's latest release and offers whichever is
