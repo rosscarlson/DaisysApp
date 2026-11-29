@@ -8,9 +8,9 @@ namespace DaisysApp.Applets.SimEffects.Analysis;
 /// <summary>
 /// (since 4.24.0) The Track Manager (<see cref="TrackManager"/>), from the Session card's icon beside Share (SimEffects
 /// Analysis: the Uploads card's), and opened by itself, behind the game, after a race on a track the app doesn't know.
-/// Last Race: its track renamed or added (only the last race raced, until the next) or marked correct; Races: FH4's and
-/// FH5's kept since the Track Manager came, any marked correct; Tracks: every track, with its details; Import and
-/// Export at the bottom. One window.
+/// Last Race: its track renamed or added (only the last race raced, until the next) or marked correct. Below it two
+/// sides (since 4.25.1): To Drive, FH4's and FH5's tracks not confirmed yet (one picked, driven, then Confirm marks its
+/// newest race correct), and Done, those confirmed (Undo puts one back). Import and Export at the bottom. One window.
 /// </summary>
 internal sealed class TrackManagerWindow
 {
@@ -23,15 +23,21 @@ internal sealed class TrackManagerWindow
     private readonly ComboBox nameBox = new() { IsEditable = true, Width = 300, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
     private readonly ComboBox typeBox = new() { Width = 140, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
     private readonly ComboBox gameBox = new() { Width = 110, VerticalContentAlignment = VerticalAlignment.Center };
-    private readonly Button rename, correctLast, correct;
-    private readonly DataGrid races = Ui.Table(), tracks = Ui.Table();
+    private readonly Button rename, correctLast, confirm, undo;
+    private readonly DataGrid todo = Ui.Table(), done = Ui.Table();
+    private readonly TextBlock todoHead = Ui.Header(""), doneHead = Ui.Header("");
     private bool filling;
 
-    private sealed record RaceRow(RaceRecord Race, DateTime At, string When, string Game, string Track, string Laps, string Result, string Status, bool Can);
-
-    private sealed record TrackRow(string Game, string Map, string Name, string Type, int Laps, int Racers, int Races, string Start, string Status, DateTime Found)
+    private sealed record TodoRow(Track Track, string Game, string Map, string Name, string Type, int Laps, int Raced)
     {
-        public string FoundText => Found.ToString("d", CultureInfo.CurrentCulture);
+        public string LapsText => Laps > 0 ? Laps.ToString(CultureInfo.CurrentCulture) : "";
+        public string RacedText => Raced > 0 ? Raced.ToString(CultureInfo.CurrentCulture) : "";
+    }
+
+    private sealed record DoneRow(Track Track, string Game, string Map, string Name, string Type, int Laps, string How, DateTime At, bool CanUndo)
+    {
+        public string LapsText => Laps > 0 ? Laps.ToString(CultureInfo.CurrentCulture) : "";
+        public string When => At.ToString("d", CultureInfo.CurrentCulture);
     }
 
     public static void Show(FrameworkElement? owner, AnalysisApplet applet, bool activate = true)
@@ -54,8 +60,8 @@ internal sealed class TrackManagerWindow
     {
         this.applet = applet;
         settings = applet.Settings;
-        window = Ui.Dialog(T("Track Manager"), owner, 1040, 780);
-        window.MinWidth = 760;
+        window = Ui.Dialog(T("Track Manager"), owner, 1280, 800);
+        window.MinWidth = 900;
         window.MinHeight = 520;
         window.ResizeMode = ResizeMode.CanResize;
         window.ShowInTaskbar = true;
@@ -77,33 +83,33 @@ internal sealed class TrackManagerWindow
         last.Children.Add(lastRow);
         last.Children.Add(lastNote);
 
-        // Races: any marked correct
-        AutomationProperties.SetName(races, T("Races"));
-        races.Columns.Add(Ui.Column(T("When"), nameof(RaceRow.When), 130, nameof(RaceRow.At)));
-        races.Columns.Add(Ui.Column(T("Game"), nameof(RaceRow.Game), 60));
-        races.Columns.Add(Ui.Column(T("Track"), nameof(RaceRow.Track), -2));
-        races.Columns.Add(Ui.Column(T("Laps"), nameof(RaceRow.Laps), 70, right: true));
-        races.Columns.Add(Ui.Column(T("Result"), nameof(RaceRow.Result), 80));
-        races.Columns.Add(Ui.Column(T("Status"), nameof(RaceRow.Status), -1));
-        correct = Ui.Button(T("Mark Correct"), () => { if (races.SelectedItem is RaceRow { Can: true } r) TrackManager.MarkCorrect(r.Race); }, T("The picked race's track is right"));
-        correct.IsEnabled = false;
-        races.SelectionChanged += (_, _) => correct.IsEnabled = races.SelectedItem is RaceRow { Can: true } r && !TrackManager.IsCorrect(r.Race);
-
-        // Tracks: every game's, Game's filter at the top right
-        AutomationProperties.SetName(tracks, T("Tracks"));
-        tracks.Columns.Add(Ui.Column(T("Game"), nameof(TrackRow.Game), 60));
-        tracks.Columns.Add(Ui.Column(T("Map"), nameof(TrackRow.Map), 110));
-        tracks.Columns.Add(Ui.Column(T("Name"), nameof(TrackRow.Name), -2));
-        tracks.Columns.Add(Ui.Column(T("Type"), nameof(TrackRow.Type), 100));
-        tracks.Columns.Add(Ui.Column(T("Laps"), nameof(TrackRow.Laps), 50, right: true));
-        tracks.Columns.Add(Ui.Column(T("Racers"), nameof(TrackRow.Racers), 60, right: true));
-        tracks.Columns.Add(Ui.Column(T("Races"), nameof(TrackRow.Races), 55, right: true));
-        tracks.Columns.Add(Ui.Column(T("Start"), nameof(TrackRow.Start), 110));
-        tracks.Columns.Add(Ui.Column(T("Found"), nameof(TrackRow.FoundText), 90, nameof(TrackRow.Found)));
-        tracks.Columns.Add(Ui.Column(T("Status"), nameof(TrackRow.Status), 110));
+        // To Drive: the tracks not confirmed yet; Confirm once one's been driven
+        AutomationProperties.SetName(todo, T("To Drive"));
+        todo.Columns.Add(Ui.Column(T("Game"), nameof(TodoRow.Game), 50));
+        todo.Columns.Add(Ui.Column(T("Map"), nameof(TodoRow.Map), 90));
+        todo.Columns.Add(Ui.Column(T("Name"), nameof(TodoRow.Name), -1));
+        todo.Columns.Add(Ui.Column(T("Type"), nameof(TodoRow.Type), 100));
+        todo.Columns.Add(Ui.Column(T("Laps"), nameof(TodoRow.LapsText), 45, nameof(TodoRow.Laps), right: true));
+        todo.Columns.Add(Ui.Column(T("Raced"), nameof(TodoRow.RacedText), 55, nameof(TodoRow.Raced), right: true));
+        confirm = Ui.Button(T("Confirm"), () => { if (todo.SelectedItem is TodoRow r) TrackManager.Confirm(r.Track); }, T("Driven: its name is right"), accent: true);
+        confirm.IsEnabled = false;
+        todo.SelectionChanged += (_, _) => confirm.IsEnabled = todo.SelectedItem is TodoRow { Raced: > 0 };
         AutomationProperties.SetName(gameBox, T("Game"));
         gameBox.ToolTip = T("Game");
-        gameBox.SelectionChanged += (_, _) => { if (!filling) FillTracks(); };
+        gameBox.SelectionChanged += (_, _) => { if (!filling) FillSides(); };
+
+        // Done: the tracks confirmed; Undo puts one back
+        AutomationProperties.SetName(done, T("Done"));
+        done.Columns.Add(Ui.Column(T("Game"), nameof(DoneRow.Game), 50));
+        done.Columns.Add(Ui.Column(T("Map"), nameof(DoneRow.Map), 90));
+        done.Columns.Add(Ui.Column(T("Name"), nameof(DoneRow.Name), -1));
+        done.Columns.Add(Ui.Column(T("Type"), nameof(DoneRow.Type), 100));
+        done.Columns.Add(Ui.Column(T("Laps"), nameof(DoneRow.LapsText), 45, nameof(DoneRow.Laps), right: true));
+        done.Columns.Add(Ui.Column(T("How"), nameof(DoneRow.How), 75));
+        done.Columns.Add(Ui.Column(T("When"), nameof(DoneRow.When), 90, nameof(DoneRow.At)));
+        undo = Ui.Button(T("Undo"), () => { if (done.SelectedItem is DoneRow r) TrackManager.Undo(r.Track); }, T("Back to drive"));
+        undo.IsEnabled = false;
+        done.SelectionChanged += (_, _) => undo.IsEnabled = done.SelectedItem is DoneRow { CanUndo: true };
 
         var import = Ui.IconButton("", T("Import"), T("Another driver's changes"), Import);
         var export = Ui.IconButton("", T("Export"), T("The changes made here, to send"), Export, accent: true);
@@ -118,18 +124,30 @@ internal sealed class TrackManagerWindow
         unsent.HorizontalAlignment = HorizontalAlignment.Right;
         bottom.Children.Add(unsent);
 
+        var sides = new Grid();
+        sides.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        sides.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        sides.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        void Side(int column, TextBlock head, DataGrid grid, params UIElement[] right)
+        {
+            var side = new DockPanel();
+            var row = Ui.HeaderRow(head, right);
+            DockPanel.SetDock(row, Dock.Top);
+            side.Children.Add(row);
+            side.Children.Add(grid);
+            Grid.SetColumn(side, column);
+            sides.Children.Add(side);
+        }
+        Side(0, todoHead, todo, gameBox, confirm);
+        Side(2, doneHead, done, undo);
+
         var body = new Grid { Margin = new Thickness(18, 14, 18, 16) };
-        foreach (var h in new[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, new GridLength(1.4, GridUnitType.Star), GridLength.Auto })
+        foreach (var h in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
             body.RowDefinitions.Add(new RowDefinition { Height = h });
         void At(UIElement e, int row) { Grid.SetRow(e, row); body.Children.Add(e); }
         At(last, 0);
-        At(Ui.HeaderRow(T("Races"), correct), 1);
-        At(races, 2);
-        var tracksHead = Ui.HeaderRow(T("Tracks"), gameBox);
-        tracksHead.Margin = new Thickness(0, 14, 0, 10);
-        At(tracksHead, 3);
-        At(tracks, 4);
-        At(bottom, 5);
+        At(sides, 1);
+        At(bottom, 2);
         window.Content = body;
 
         void Changed() => Fill();
@@ -148,13 +166,12 @@ internal sealed class TrackManagerWindow
     {
         filling = true;
         FillLast();
-        var games = settings.Tracks.Select(t => t.Game).Distinct().OrderBy(g => g).ToList();
+        var games = settings.Tracks.Where(t => TrackManager.Editable(t.Game)).Select(t => t.Game).Distinct().OrderBy(g => g).ToList();
         string? picked = gameBox.SelectedItem as string;
         gameBox.ItemsSource = new[] { T("All") }.Concat(games).ToList();
         gameBox.SelectedItem = picked != null && (picked == T("All") || games.Contains(picked)) ? picked : T("All");
         filling = false;
-        FillRaces();
-        FillTracks();
+        FillSides();
         int n = TrackManager.Unsent;
         unsent.Text = n == 0 ? "" : F("{0} changes not exported", n);
     }
@@ -181,31 +198,35 @@ internal sealed class TrackManagerWindow
         lastNote.Text = cant ?? (race == null ? "" : StatusText(race));
     }
 
-    private void FillRaces()
-    {
-        var keep = (races.SelectedItem as RaceRow)?.Race;
-        var rows = TrackManager.Races().Select(r => new RaceRow(r, r.At, When(r.At), r.Game, settings.TrackName(r.Track), LapsText(r), ResultText(r), StatusText(r), TrackManager.CanCorrect(r))).ToList();
-        races.ItemsSource = rows;
-        if (keep != null) races.SelectedItem = rows.FirstOrDefault(r => r.Race == keep);
-    }
-
-    private void FillTracks()
+    private void FillSides()
     {
         string? game = gameBox.SelectedItem is string g && g != T("All") ? g : null;
-        var counts = applet.Store.Races.GroupBy(r => r.Track).ToDictionary(x => x.Key, x => x.Count());
-        tracks.ItemsSource = settings.Tracks.Where(t => game == null || t.Game == game)
-            .OrderBy(t => t.Game).ThenBy(t => t.Map).ThenBy(t => settings.TrackName(t.Id), StringComparer.CurrentCultureIgnoreCase)
-            .Select(t => new TrackRow(t.Game, t.Map ?? (AnalysisSettings.Worlds.TryGetValue(t.Game, out var m) ? m[0] : ""), settings.TrackName(t.Id),
-                MapView.KindName(MapView.Kind(t)), t.Laps, t.Racers, counts.GetValueOrDefault(t.Id), t.Key != null ? "" : F("{0:0}, {1:0}", t.X, t.Z),
-                TrackStatus(t), t.Found)).ToList();
+        var keepTodo = (todo.SelectedItem as TodoRow)?.Track;
+        var keepDone = (done.SelectedItem as DoneRow)?.Track;
+        var raced = TrackManager.Races().GroupBy(r => r.Track).ToDictionary(x => x.Key, x => x.Count());
+        var all = settings.Tracks.Where(t => TrackManager.Editable(t.Game) && t.Key == null && t.Name.Trim().Length > 0 && (game == null || t.Game == game))
+            .OrderBy(t => t.Game).ThenBy(MapOrder).ThenBy(MapOf).ThenBy(t => t.Name.Trim(), StringComparer.CurrentCultureIgnoreCase)
+            .Select(t => (Track: t, Done: TrackManager.Done(t))).ToList();
+        // (the ones driven first: there to confirm)
+        var todoRows = all.Where(x => x.Done == null).Select(x => new TodoRow(x.Track, x.Track.Game, MapOf(x.Track), x.Track.Name.Trim(),
+            MapView.KindName(MapView.Kind(x.Track)), x.Track.Laps, raced.GetValueOrDefault(x.Track.Id))).OrderBy(r => r.Raced == 0).ToList();
+        var doneRows = all.Where(x => x.Done != null).Select(x => new DoneRow(x.Track, x.Track.Game, MapOf(x.Track), x.Track.Name.Trim(),
+            MapView.KindName(MapView.Kind(x.Track)), x.Track.Laps, How(x.Done!), x.Done!.Made, x.Done.Kind == TrackReport.Correct)).ToList();
+        todo.ItemsSource = todoRows;
+        done.ItemsSource = doneRows;
+        todoHead.Text = F("To Drive ({0})", todoRows.Count);
+        doneHead.Text = F("Done ({0})", doneRows.Count);
+        if (keepTodo != null) todo.SelectedItem = todoRows.FirstOrDefault(r => r.Track == keepTodo);
+        if (keepDone != null) done.SelectedItem = doneRows.FirstOrDefault(r => r.Track == keepDone);
+        confirm.IsEnabled = todo.SelectedItem is TodoRow { Raced: > 0 };
+        undo.IsEnabled = done.SelectedItem is DoneRow { CanUndo: true };
     }
 
-    private static string TrackStatus(Track t)
-    {
-        string s = t.Key != null ? T("Game's") : t.Added ? T("Added") : T("App's");
-        int n = t.Key == null ? TrackManager.Confirmed(t) : 0;
-        return n > 0 ? s + " · " + F("Correct ×{0}", n) : s;
-    }
+    private static int MapOrder(Track t) => AnalysisSettings.Worlds.TryGetValue(t.Game, out var m) && t.Map != null && Array.IndexOf(m, t.Map) is >= 0 and var i ? i : 0;
+
+    private static string MapOf(Track t) => t.Map ?? (AnalysisSettings.Worlds.TryGetValue(t.Game, out var m) ? m[0] : "");
+
+    private static string How(TrackReport x) => x.Kind == TrackReport.Correct ? T("Correct") : x.Kind == TrackReport.Add ? T("Added") : T("Renamed");
 
     private string StatusText(RaceRecord r)
     {

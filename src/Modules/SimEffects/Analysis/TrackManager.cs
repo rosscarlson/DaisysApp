@@ -170,9 +170,32 @@ internal static class TrackManager
     public static TrackReport? Change(RaceRecord r) => file.Reports.LastOrDefault(x => x.Kind != TrackReport.Correct && !x.Imported && Same(x, r));
     public static bool IsCorrect(RaceRecord r) => file.Reports.Any(x => x.Kind == TrackReport.Correct && !x.Imported && Same(x, r));
 
-    /// <summary>How many drivers' races (here and imported) said a track's name was right.</summary>
-    public static int Confirmed(Track t) => file.Reports.Count(x => x.Kind == TrackReport.Correct && x.Game == t.Game
-        && (x.Found is { } f ? f.ToUniversalTime() == t.Found.ToUniversalTime() : string.Equals(x.Name, t.Name, StringComparison.OrdinalIgnoreCase)));
+    private static bool Names(TrackReport x, Track t) => x.Game == t.Game
+        && (x.TrackId != null ? x.TrackId == t.Id : x.Found is { } f && f.ToUniversalTime() == t.Found.ToUniversalTime());
+
+    /// <summary>(since 4.25.1) The driver's newest word that a track is right here (marked correct, or a race renamed or
+    /// added onto it); null: still to drive.</summary>
+    public static TrackReport? Done(Track t) => file.Reports.LastOrDefault(x => !x.Imported && (x.Kind == TrackReport.Correct || x.Name.Length > 0) && Names(x, t));
+
+    /// <summary>The track's races that can be marked correct, newest first.</summary>
+    public static IEnumerable<RaceRecord> RacesOn(Track t) => Races().Where(r => r.Track == t.Id);
+
+    /// <summary>A track marked correct by its newest race (false: none raced on it since <see cref="Since"/>).</summary>
+    public static bool Confirm(Track t)
+    {
+        if (RacesOn(t).FirstOrDefault() is not { } r) return false;
+        MarkCorrect(r);
+        return true;
+    }
+
+    /// <summary>A track's marks taken back (its renames stay); false: none to take back.</summary>
+    public static bool Undo(Track t)
+    {
+        if (file.Reports.RemoveAll(x => !x.Imported && x.Kind == TrackReport.Correct && Names(x, t)) == 0) return false;
+        Logging.Log.Here.Info($"Analysis: {t.Name} back to drive");
+        Save();
+        return true;
+    }
 
     /// <summary>The changes not exported yet.</summary>
     public static int Unsent => file.Reports.Count(x => !x.Imported && x.By == null);

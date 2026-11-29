@@ -605,10 +605,11 @@ finished from the developer's rig); only races kept from 4.24.0 on count (`Track
   Renamed back to the app's name, there's no change. **Correct** marks its name right.
 - A race on none of the app's tracks, in FH4 and FH5, is kept now (on a new track, "Track n") and the app asks for its
   name: a sound, a notification, the Track Manager opened without taking the focus from the game. **Add** names it.
-- **Races**: the FH4 and FH5 races kept since 4.24.0, newest first, with what was changed; **Mark Correct** marks the
-  one picked, any time.
-- **Tracks**: every track, any game (filtered by Game): its map, type, laps, racers, races kept, start, when found
-  and where it's from (the app's, Added, the game's) with how many races said it's right.
+- Two sides below it (since 4.25.1), FH4's and FH5's named tracks (filtered by Game), by game, main map first:
+  **To Drive**, the tracks not confirmed yet, the ones raced on since 4.24.0 at the top with how many races: pick one,
+  drive it, then **Confirm** (marks its newest race correct; only once it's been raced). **Done**, the tracks
+  confirmed, or a race renamed or added onto them here, with how and when; **Undo** takes a confirm back (renames
+  stay).
 - **Export** saves the changes made here (`TrackChanges-<driver>-<date>.json`) to send to the developer; **Import**
   reads others' (each change once; their new tracks added here too). `python tools/track_reports.py <files>` lists
   what they say; `--apply` adds their new tracks (and roads) to `Tracks.json` and `Routes.json` with the Found their
@@ -684,7 +685,7 @@ back at all after the data stopped) is a new race. Free roam (no race clock) rec
 | `Terrain.cs` | (since 4.10.8) Which of a game's maps the car is on (`AnalysisSettings.Worlds`, `World`, `Track.Map`): each map's ground learnt (`AnalysisTerrain.bin`), the last 16 squares as evidence, the switch (`AnalysisApplet.SetMap`, `MapChanged`; since 4.13.4 not while `LapTracker.MapKnown`, and a track's map first: `LapTracker.MapSeen`, its race's `raceMap`, `OnTop`) |
 | `TrackRoutes.cs`, `Routes.json` | (since 4.23.1b) The roads of the app's tracks, embedded (a point per 20 m cell, by `Found` then name): `Score` (how much of a race's `Path` is on a road, and of the road it drove), `Better` (the track whose road a race drove instead of the one it was taken for), `Read` (a race log's road); `LapTracker.ByRoute` at a result, `LapStore.Rerouted`/`MoveSessions` when `Stamp` (the file's hash) changes (`AnalysisSettings.RoutesChecked`) |
 | `TrackManager.cs` | (since 4.24.0) The Track Manager's changes (`TrackReports.json`: `TrackReport`s, the last race's `RaceInfo` from `LapTracker.Raced`): `Rename` (the last race only, `CantRename`), `MarkCorrect` (`CanCorrect`), `Raced` (a race on a new FH4/FH5 track: `Unknown`), `Export`/`Import` (`DaisysApp.TrackReports` files); FH4 and FH5 only (`Editable`), since `Since`. Its drivers' tracks' roads: `TrackRoutes.SetLocal`. The developer's side: `tools/track_reports.py` |
-| `TrackManagerWindow.cs` | (since 4.24.0) Its window: Last Race (name box, Type, Rename / Add, Correct), Races (Mark Correct), Tracks (Game filter), Import and Export |
+| `TrackManagerWindow.cs` | (since 4.24.0) Its window: Last Race (name box, Type, Rename / Add, Correct); since 4.25.1 two sides, To Drive (Game filter, Confirm: `TrackManager.Confirm`) and Done (`TrackManager.Done`, Undo: `TrackManager.Undo`); Import and Export |
 | `KnownTracks.cs`, `Tracks.json` | The tracks the app comes with, embedded: since 4.18.9 at each start `Merge` makes the file's games' tracks in `AnalysisSettings.Tracks` the file's (once per version of the file before, `AnalysisSettings.KnownTracks`, its hash); `Games`, where `LapTracker` adds none |
 | `AnalysisSettings.cs` | `AnalysisSettings` (`Analysis.json`: Enabled, `OnOffKey`, units, Temperature, `BoardRows`, `StartRadius` (since 3.30.2), `BlockWidget`s, `Track`s (since 3.31.0 with a `Type`), `Maps` (since 3.31.0: a `GameMap` per game, its image and `MapAnchor`s), car names; since 4.10.0 a `Track`'s `Key` (the game's id for it), `GameCars` and `GameClasses` (the names the games give, by `CarNames.Number`), `Learn`) |
 

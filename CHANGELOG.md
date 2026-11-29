@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.25.1**
+- **SimEffects → Analysis → Track Manager**: two sides under Last Race. **To Drive**: Forza Horizon 4's and 5's tracks
+  not confirmed yet (by game and map, the ones raced on at the top, how many times); pick one, drive it, then
+  **Confirm**. **Done**: the tracks confirmed, renamed or added, and when; **Undo** puts one back. Replaces the Races
+  and Tracks lists.
+
 **4.25.0**
 - **SimEffects → Analysis**: every PC's tracks are now the developer's rig's. Forza Horizon 6: all 83 tracks
   recognised by their road (the last six added: Legend Island, Cherry Field Trail, Hirosaki, Horizon Stadium, Sotoyama
