@@ -41,8 +41,12 @@ public sealed class SimEffectsApplet : AppletGroup
 
     private ArduinoHub? hub;
 
+    /// <summary>(since 4.26.0) The tab, to bring a tool to the front (Recordings' races open in Analysis).</summary>
+    internal static SimEffectsApplet? Current { get; private set; }
+
     public SimEffectsApplet()
     {
+        Current = this;
         // the profiles first: every tool takes the profile in use's settings as it's made
         SimProfiles.Load();
         Add(Profiles, T("Profiles"), "", () => new ProfilesApplet());

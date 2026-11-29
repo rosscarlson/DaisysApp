@@ -278,7 +278,8 @@ internal sealed class PlaybackBar : DockPanel
     /// <summary>(since 4.17.16) When the start was last pressed: again within 3 seconds goes a lap further back.</summary>
     private readonly Stopwatch lastBack = new();
 
-    public PlaybackBar(Playback playback)
+    /// <param name="extra">(since 4.26.0) After its buttons: Analysis' Output.</param>
+    public PlaybackBar(Playback playback, UIElement? extra = null)
     {
         this.playback = playback;
         Margin = new Thickness(52, 6, 8, 0);
@@ -313,13 +314,15 @@ internal sealed class PlaybackBar : DockPanel
         next = Jump("", T("Next lap"), () => { if (NextLap() is var n && !double.IsNaN(n)) playback.Seek(n); });
         ToolTipService.SetShowOnDisabled(next, true);
         row.Children.Add(next);
+        if (extra != null) row.Children.Add(extra);
         clock.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         SetDock(clock, Dock.Right);
         Children.Add(clock);
         Children.Add(row);
         // (stopped when no bar's left: Compare's gone and the Video's window closed)
         Loaded += (_, _) => playback.Bars++;
-        Unloaded += (_, _) => { if (--playback.Bars <= 0) playback.Play(0); };
+        // (since 4.26.0 not while it's sent to the tools: the Shaker tuned while it plays)
+        Unloaded += (_, _) => { if (--playback.Bars <= 0 && !Recordings.RaceFeed.Output) playback.Play(0); };
         playback.Changed += ShowState;
         playback.Moved += (_, _, _) => ShowClock();
         ShowState();

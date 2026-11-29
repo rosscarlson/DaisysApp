@@ -30,6 +30,14 @@ public sealed class SimRecording
     /// <summary>Seconds it's moved by hand to line up (+: the telemetry comes later in the video).</summary>
     public double Offset { get; set; }
 
+    /// <summary>(since 4.26.0) An Analysis race's session (its log's name), listed with the recordings and played in
+    /// Analysis; null: one recorded with Record.</summary>
+    [JsonIgnore] public string? Race { get; set; }
+    /// <summary>(since 4.26.0, a race) Its laps and best, as a line.</summary>
+    [JsonIgnore] public string Details { get; set; } = "";
+    /// <summary>(since 4.26.0, a race) Every frame kept (since 4.26.0), not only its log's channels.</summary>
+    [JsonIgnore] public bool Whole { get; set; } = true;
+
     /// <summary>Its id: its files' name.</summary>
     [JsonIgnore] public string Id { get; set; } = "";
 
@@ -116,6 +124,8 @@ public sealed class RecordingsSettings
     public bool Muted { get; set; }
     /// <summary>A recording starts again when it's played to its end.</summary>
     public bool Loop { get; set; }
+    /// <summary>(since 4.26.0) Analysis' playback sends its race to every tool, as a recording plays (its Output).</summary>
+    public bool RaceOutput { get; set; }
 
     private static RecordingsSettings? all;
     public static RecordingsSettings All => all ??= JsonStore.Load<RecordingsSettings>(FileName);

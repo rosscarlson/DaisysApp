@@ -20,6 +20,8 @@ internal static class SimPlayback
     private static (SimProfile Profile, bool Playing)? before;
     private static SimProfile? used;
     private static bool switching;
+    /// <summary>(since 4.26.0) Analysis' playback has the clock (<see cref="Feed"/>): its end and loop are its own.</summary>
+    private static bool external;
 
     static SimPlayback()
     {
@@ -58,7 +60,11 @@ internal static class SimPlayback
             loading = null;
             if (SimRecorder.Recording) return;
             if (data.Count == 0) { Notifications.Show(T("SimEffects"), T("No telemetry in this recording")); return; }
-            Begin(r, data, from);
+            clock = new PlaybackClock();
+            clock.SetShift(r.Shift);
+            clock.Seek(from >= r.Length - 0.1 ? 0 : from);
+            Begin(r, data, clock);
+            Run(true);
         }
         catch (Exception ex)
         {
@@ -68,14 +74,31 @@ internal static class SimPlayback
         }
     }
 
-    private static void Begin(SimRecording r, FrameData data, double from)
+    /// <summary>(since 4.26.0) An Analysis race played to every tool as a recording is, by Analysis' playback: its clock
+    /// is <paramref name="c"/> (the log's seconds), run and moved there; <see cref="Running"/> as it plays and pauses.
+    /// False: a recording's being made.</summary>
+    public static bool Feed(SimRecording r, FrameData data, PlaybackClock c)
+    {
+        if (SimRecorder.Recording) return false;
+        End("an Analysis race");
+        loading = null;
+        external = true;
+        Begin(r, data, c);
+        return true;
+    }
+
+    /// <summary>(since 4.26.0, <see cref="Feed"/>) Playing or paused: the profile played while it plays.</summary>
+    public static void Running(bool on)
+    {
+        if (Current != null && on != Playing) Run(on);
+    }
+
+    private static void Begin(SimRecording r, FrameData data, PlaybackClock c)
     {
         // (one the app ended while recording: how long it is)
-        if (Math.Abs(r.Seconds - data.Seconds) > 0.01) { r.Seconds = data.Seconds; r.Save(); }
+        if (r.Race == null && Math.Abs(r.Seconds - data.Seconds) > 0.01) { r.Seconds = data.Seconds; r.Save(); }
         Length = r.Length;
-        var c = clock = new PlaybackClock();
-        c.SetShift(r.Shift);
-        c.Seek(from >= Length - 0.1 ? 0 : from);
+        clock = c;
         Current = r;
         Logging.Log.Here.Info($"Recordings: playing {r.Id} ({r.Name}, {data.Count} frames, {data.Seconds:0.0} s)");
         before = (SimProfiles.Active, SimProfiles.Playing);
@@ -83,7 +106,6 @@ internal static class SimPlayback
             ?? (SimProfiles.Active.Game == r.Game ? SimProfiles.Active : SimProfiles.All.FirstOrDefault(p => p.Game == r.Game)) ?? SimProfiles.Active;
         SimData.Play(new SimData.Recorded(r.Game, r.Edition, () => new PlaybackSource(data, c)));
         SimBadges.Set("Recordings", T("Playback"), F("Playing {0}", r.Name));
-        Run(true);
         Changed?.Invoke();
     }
 
@@ -129,6 +151,7 @@ internal static class SimPlayback
         clock.Run(false);
         Playing = false;
         Current = null;
+        external = false;
         Logging.Log.Here.Info($"Recordings: {r.Id} stopped ({why})");
         SimBadges.Set("Recordings", null);
         var (was, mine) = (before, used);
@@ -170,7 +193,7 @@ internal static class SimPlayback
 
     private static void Tick()
     {
-        if (!Playing || clock.Now.At < Length) return;
+        if (external || !Playing || clock.Now.At < Length) return;
         if (RecordingsSettings.All.Loop && Length > 0.5) { Seek(0); return; }
         clock.Seek(Length);
         Run(false);

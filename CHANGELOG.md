@@ -3,6 +3,18 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.0**
+- **SimEffects → Analysis → Output** (new, in the playback bar after Next lap): a race played back in Analysis is sent
+  to every SimEffects tool as if you were driving it, so the Shaker, shift lights and overlays react to the race while
+  you watch its video and data. It follows the playback's speed; paused or going back, the tools go quiet. The race's
+  game's profile is used, and put back when Output goes off. While Output is on, playback carries on when you leave
+  the tab, so you can tune the Shaker as it plays.
+- **SimEffects → Analysis**: every frame of each race is now kept beside its log, so a race plays to the Shaker with
+  everything (slip, kerbs, ABS…). Races from before this version play from their log (speed, pedals, engine, gears,
+  g-forces and bumps).
+- **SimEffects → Recordings** lists Analysis' races with the recordings (marked "Race"; "log only" for older ones).
+  **Play in Analysis** (or a double-click) opens the race in Analysis and plays it with Output on.
+
 **4.25.1**
 - **SimEffects → Analysis → Track Manager**: two sides under Last Race. **To Drive**: Forza Horizon 4's and 5's tracks
   not confirmed yet (by game and map, the ones raced on at the top, how many times); pick one, drive it, then

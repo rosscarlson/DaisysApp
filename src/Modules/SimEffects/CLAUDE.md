@@ -2,6 +2,16 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.26.0: Analysis' Output, races in Recordings (asked and released 2026-11-29)
+
+- **Asked:** play a recorded race in Analysis as input to the module (the Shaker reacting as while driving); all
+  sessions in Recordings, Play opening them in Analysis; a toggle for sending the data.
+- **Did:** `RaceLog` keeps every frame in `<log>.frames` (FrameWriter; ~4.5 KB/s). `Recordings/RaceFeed.cs`: Analysis'
+  `Playback` drives a `PlaybackClock` (rate added) for `SimPlayback.Feed` (external clock: no Tick/Loop); older races
+  synthesised from the CSV (50 Hz). Output kept in `SimRecordings.json` (`RaceOutput`); while on, the bar's Unloaded
+  doesn't pause. Recordings lists `RaceFeed.Races()` (Analysis' `Items`, not imported), Play → `SimEffectsApplet.Current.Select` +
+  `AnalysisApplet.PlayRace` (lap 0 = whole session). Tested in DaisysDev with `%TEMP%\da426\fake_race.py 8000 20 3`.
+
 ## 4.25.0: every PC's tracks are GAMER11's (asked and released 2026-11-28)
 
 - **Asked:** after the user drove the last six FH6 tracks: update `Downloads\Tracks.md` (FH5 first), then "update to

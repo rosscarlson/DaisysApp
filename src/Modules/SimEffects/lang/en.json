@@ -1173,5 +1173,10 @@
   "Back to drive": "Back to drive",
   "To Drive ({0})": "To Drive ({0})",
   "Done ({0})": "Done ({0})",
-  "Renamed": "Renamed"
+  "Renamed": "Renamed",
+  "Output": "Output",
+  "Send the playback to the Shaker and every tool, as if driving": "Send the playback to the Shaker and every tool, as if driving",
+  "log only": "log only",
+  "Play in Analysis": "Play in Analysis",
+  "A race in Analysis: plays there": "A race in Analysis: plays there"
 }

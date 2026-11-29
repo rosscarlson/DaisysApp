@@ -58,6 +58,8 @@ internal sealed class SessionsView
     private readonly RaceVideoView video = new();
     // (since 4.10.3) under the chart: the whole of it with the part shown framed (the scroll bar before), and playback
     private readonly Playback player = new();
+    /// <summary>(since 4.26.0) Plays once the session's shown (Recordings' Play).</summary>
+    private bool playShown;
     // (since 4.10.9) the popped-out Video's timeline: Session 1's run alone (its own copy, laid out by itself), its
     // channels shown or hidden (no Clutch), the same playback as Compare's
     private readonly CompareChart videoChart = new() { MinHeight = 140 };
@@ -353,6 +355,20 @@ internal sealed class SessionsView
         return true;
     }
 
+    /// <summary>(since 4.26.0) A race played from its start, the whole session in Compare (Recordings' Play).</summary>
+    public void PlayRace(string session)
+    {
+        if (Same(items.FirstOrDefault(i => i.Key.Equals(session, StringComparison.OrdinalIgnoreCase)), current) && analysis != null && opening == null)
+        {
+            SelectLap(thisPart, 0);
+            player.Seek(0);
+            player.Play(1);
+            compareChart.BringIntoView();
+            return;
+        }
+        playShown = Open(session, 0);
+    }
+
     /// <summary>A session put in both boxes (the title's and Session 1) and analysed.</summary>
     private void Pick(Item item)
     {
@@ -376,7 +392,8 @@ internal sealed class SessionsView
     {
         var parts = box.Items.OfType<Part>().ToList();
         if (parts.Count == 0) return;
-        box.SelectedItem = (lap is { } n ? parts.FirstOrDefault(p => p.Lap?.Number == n - 1) : null) ?? DefaultPart(parts);
+        // (since 4.26.0 lap 0: the whole session)
+        box.SelectedItem = (lap is { } n ? n == 0 ? parts[0] : parts.FirstOrDefault(p => p.Lap?.Number == n - 1) : null) ?? DefaultPart(parts);
     }
 
     /// <summary>The session being read.</summary>
@@ -471,6 +488,8 @@ internal sealed class SessionsView
         // (since 4.10.3) a click puts the cursor there; playing moves it, the video and the map with it (since 4.15.3
         // waiting while a YouTube video buffers)
         player.Waiting = () => video.Buffering || (bothVideos && video2.Buffering);
+        // (since 4.26.0) Output: the playback sent to every tool
+        _ = new Recordings.RaceFeed(player, () => mineItem);
         compareChart.Clicked += x => { if (lastA != null) player.Seek(lastA.From + lastA.IndexAt(x)); };
         player.Moved += (i, rate, jumped) =>
         {
@@ -598,7 +617,11 @@ internal sealed class SessionsView
         var failed = new List<string>();
         foreach (var i in list)
         {
-            try { i.File.Delete(); }
+            try
+            {
+                i.File.Delete();
+                File.Delete(Recordings.RaceFeed.FramesOf(i.File.FullName));
+            }
             catch (Exception ex)
             {
                 failed.Add(ex.Message);
@@ -658,6 +681,13 @@ internal sealed class SessionsView
         ShowOverlays();
         UseThis(current, a, wantLap);
         wantLap = null;
+        if (playShown && a != null)
+        {
+            playShown = false;
+            player.Seek(0);
+            player.Play(1);
+            compareChart.BringIntoView();
+        }
         if (a == null)
         {
             string? note = problem ?? (items.Count == 0 ? T("No races yet") : null);
@@ -1130,7 +1160,7 @@ internal sealed class SessionsView
         var compareOverview = new CompareOverview(compareChart) { Margin = new Thickness(52, 4, 8, 0) };
         LoopMenu(compareOverview, () => compareOverview.MenuX, () => lastA);
         s.Children.Add(compareOverview);
-        s.Children.Add(new PlaybackBar(player));
+        s.Children.Add(new PlaybackBar(player, Recordings.RaceFeed.Chip()));
         videoChart.Hidden.Add((Channel.Clutch, 1));
         videoChart.Hidden.Add((Channel.Rpm, 1));
         videoChart.Hidden.Add((Channel.Gear, 1));
@@ -1470,7 +1500,7 @@ internal sealed class SessionsView
         videoChannels.HorizontalAlignment = HorizontalAlignment.Center;
         DockPanel.SetDock(videoChannels, Dock.Top);
         panel.Children.Add(videoChannels);
-        var bar = new PlaybackBar(player);
+        var bar = new PlaybackBar(player, Recordings.RaceFeed.Chip());
         DockPanel.SetDock(bar, Dock.Bottom);
         panel.Children.Add(bar);
         var overview = new CompareOverview(videoChart) { Margin = new Thickness(52, 4, 8, 0) };

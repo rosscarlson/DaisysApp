@@ -155,6 +155,20 @@ internal sealed class FrameData
         return d;
     }
 
+    /// <summary>(since 4.26.0) Frames made here (a race log's, <see cref="RaceFeed"/>): every column.</summary>
+    public static FrameData Made() => new() { columns = FrameColumns.All.ToArray() };
+
+    /// <summary>(<see cref="Made"/>) A frame at <paramref name="t"/>, after the last.</summary>
+    public void Add(double t, TelemetryFrame f)
+    {
+        if (changes.Count == 0 || !Equals(changes[^1].Value, f.Car))
+            if (FrameColumns.Sides.FirstOrDefault(s => s.Name == nameof(TelemetryFrame.Car)) is { } car) changes.Add((rows.Count, car, f.Car));
+        var row = new int[columns.Length];
+        for (int i = 0; i < row.Length; i++) row[i] = columns[i]!.Get(f);
+        rows.Add(row);
+        Times.Add(t);
+    }
+
     /// <summary>The first frame at <paramref name="t"/> or after (<see cref="Count"/>: none).</summary>
     public int At(double t)
     {

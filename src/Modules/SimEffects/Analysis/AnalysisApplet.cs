@@ -187,6 +187,17 @@ public sealed class AnalysisApplet : IApplet
     internal Hotkey Hotkey => hotkey;
     /// <summary>(since 4.24.0) The driver's name (Session Analysis'), for the Track Manager's export.</summary>
     internal string Driver => view.RaceAnalysis.Driver;
+
+    /// <summary>(since 4.26.0) The sessions (for Recordings' list), and when they're listed again.</summary>
+    internal IReadOnlyList<Sessions.SessionsView.Item> Races => view.RaceAnalysis.Items;
+    internal event Action? RacesListed
+    {
+        add => view.RaceAnalysis.Listed += value;
+        remove => view.RaceAnalysis.Listed -= value;
+    }
+
+    /// <summary>(since 4.26.0) A race played from its start, its whole session in Compare (Recordings' Play).</summary>
+    internal void PlayRace(string session) => view.RaceAnalysis.PlayRace(session);
     /// <summary>(since 4.13.3) Previous Event's and Next Event's shortcuts.</summary>
     internal IReadOnlyList<Hotkey> EventKeys => eventKeys;
 

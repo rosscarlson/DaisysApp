@@ -9,6 +9,8 @@ namespace DaisysApp.Applets.SimEffects.Analysis;
 /// records); the others (driving around, a race quit) are deleted once the next frames have come and gone without a
 /// claim, and (since 4.10.14) a race left before its finish when <see cref="AnalysisSettings.DeleteIncomplete"/> is on.
 /// A rewind (Forza) goes on in the same file. Core's <see cref="SessionRecorder"/> writes it (Manual), in Core's session folder.
+/// Since 4.26.0 every frame of the race is also kept whole beside it (<see cref="Recordings.RaceFeed.FramesOf"/>, as a
+/// recording's), so the race can be played to the Shaker and the other tools.
 /// </summary>
 internal sealed class RaceLog : IDisposable
 {
@@ -29,6 +31,9 @@ internal sealed class RaceLog : IDisposable
     }
     private readonly List<Entry> entries = new();
     private Entry? current;
+    /// <summary>(since 4.26.0) The race's frames, whole, from its file's start.</summary>
+    private Recordings.FrameWriter? frames;
+    private readonly System.Diagnostics.Stopwatch framesClock = new();
     private float lastRaceTime;
     private long lastAt;
     /// <summary>(since 4.10.14) Where the race being written started and how far it's driven, for a rewind.</summary>
@@ -63,10 +68,17 @@ internal sealed class RaceLog : IDisposable
                     current = new Entry { Path = path, Started = DateTime.Now };
                     entries.Add(current);
                     Began?.Invoke(path);
+                    try
+                    {
+                        frames = new Recordings.FrameWriter(Recordings.RaceFeed.FramesOf(path));
+                        framesClock.Restart();
+                    }
+                    catch (Exception ex) { Logging.Log.Here.Warn("Analysis: the race's frames can't be kept", ex); frames = null; }
                     startX = f.PosX; startY = f.PosY; startZ = f.PosZ;
                     startDistance = f.Distance;
                 }
                 recorder.Sample(f.Steer, f.Throttle, f.Brake, f.Clutch, f.Handbrake, Telemetry(f));
+                WriteFrame(f);
                 lastRaceTime = rt;
                 lastAt = now;
                 lastLap = f.LapNumber;
@@ -121,9 +133,26 @@ internal sealed class RaceLog : IDisposable
         }
     }
 
+    private void WriteFrame(TelemetryFrame f)
+    {
+        if (frames == null) return;
+        try { frames.Write(framesClock.Elapsed.TotalSeconds, f); }
+        catch (Exception ex)
+        {
+            Logging.Log.Here.Warn("Analysis: writing the race's frames", ex);
+            try { frames.Dispose(); } catch { }
+            frames = null;
+        }
+    }
+
     private void EndLocked()
     {
         recorder.End();
+        if (frames != null)
+        {
+            try { frames.Dispose(); } catch (Exception ex) { Logging.Log.Here.Warn("Analysis: closing the race's frames", ex); }
+            frames = null;
+        }
         if (current != null) { current.Ended = true; Ended?.Invoke(current.Path); }
         current = null;
         lastRaceTime = 0;
@@ -150,6 +179,7 @@ internal sealed class RaceLog : IDisposable
         try
         {
             File.Delete(path);
+            File.Delete(Recordings.RaceFeed.FramesOf(path));
             Logging.Log.Here.Info($"Analysis: race log dropped ({(unfinished ? "the race left before its finish" : "no lap or race kept")}): {Path.GetFileName(path)}");
         }
         catch (Exception ex) { Logging.Log.Here.Warn($"Analysis: deleting {Path.GetFileName(path)}", ex); }

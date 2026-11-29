@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.26.0 (Analysis' Output, races in Recordings):** tested in DaisysDev with a fake FH race (its `.frames` kept;
+  Play in Analysis; the Shaker "(recording): driving", on its own tab too; pause, Output off, a log-only race). To
+  try: a real race played with the shakers on (do the effects match the video?), at 2× and ½×, a race video popped out.
+
 - **4.21.15 (shared grids):** built, not in the game. To try: Shimanoyama Sprint (2 laps) kept as itself, Shimanoyama
   Circuit (3) still the Circuit; likewise City Docks XC (1) / Edogawa XC (3), Ito Trail (1) / Ine Scramble (3).
 

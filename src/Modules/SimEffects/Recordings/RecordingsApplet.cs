@@ -30,7 +30,12 @@ public sealed class RecordingsApplet : IApplet
     public FrameworkElement View => view;
     public FrameworkElement? SettingsView => null;
 
-    public void Start() => view.Fill();
+    public void Start()
+    {
+        view.Fill();
+        // (since 4.26.0 Analysis' races listed too)
+        if (Analysis.AnalysisApplet.Current is { } a) a.RacesListed += () => view.Fill();
+    }
     public void SaveSettings() { }
 
     public void Dispose()
@@ -83,6 +88,9 @@ internal sealed class RecordingsView : UserControl
     private readonly RecordingPlayer player = new();
     private readonly TextBlock title = Ui.Header("");
     private readonly Button rename, folder, delete;
+    private readonly StackPanel race = new() { Visibility = Visibility.Collapsed };
+    private readonly StackPanel raceLines = new();
+    private readonly FrameworkElement playerSlot;
     private bool filling;
 
     public RecordingsView()
@@ -92,7 +100,9 @@ internal sealed class RecordingsView : UserControl
         list.SelectionChanged += (_, _) => { if (!filling) Pick(Selected); };
         list.MouseDoubleClick += (_, e) =>
         {
-            if (Selected is { } r && ItemsControl.ContainerFromElement(list, (DependencyObject)e.OriginalSource) is ListBoxItem) player.Play(r);
+            if (Selected is not { } r || ItemsControl.ContainerFromElement(list, (DependencyObject)e.OriginalSource) is not ListBoxItem) return;
+            if (r.Race != null) RaceFeed.Open(r);
+            else player.Play(r);
         };
         var left = new DockPanel();
         var header = Ui.Header(T("Recordings"));
@@ -110,7 +120,15 @@ internal sealed class RecordingsView : UserControl
         var head = Ui.HeaderRow(title, rename, folder, delete);
         DockPanel.SetDock(head, Dock.Top);
         right.Children.Add(head);
-        right.Children.Add(Analysis.Sessions.SessionsView.PopOut(T("Recording"), player, null, null, 960, 680));
+        // (since 4.26.0) an Analysis race: played there
+        raceLines.Margin = new Thickness(0, 8, 0, 12);
+        race.Children.Add(raceLines);
+        var open = SimUi.Button(T("Play in Analysis"), () => { if (Selected is { Race: not null } r) RaceFeed.Open(r); });
+        open.HorizontalAlignment = HorizontalAlignment.Left;
+        race.Children.Add(open);
+        var slot = Analysis.Sessions.SessionsView.PopOut(T("Recording"), player, null, null, 960, 680);
+        right.Children.Add(new Grid { Children = { slot, race } });
+        playerSlot = slot;
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
@@ -162,12 +180,14 @@ internal sealed class RecordingsView : UserControl
         // (the one playing stays the one it is)
         var playing = SimPlayback.Current;
         id = playing?.Id ?? id ?? Selected?.Id;
+        // (the ones listed stay the same: their video isn't opened again)
+        var listed = list.Items.OfType<ListBoxItem>().Select(i => (SimRecording)i.Tag).Where(x => x.Race == null).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First());
         filling = true;
         list.Items.Clear();
-        foreach (var found in SimRecording.All())
+        foreach (var found in SimRecording.All().Concat(RaceFeed.Races()).OrderByDescending(r => r.Started))
         {
-            var r = playing?.Id == found.Id ? playing : found;
-            var item = new ListBoxItem { Content = Row(r), Tag = r, Padding = new Thickness(8, 6, 8, 6) };
+            var r = found.Race != null ? found : playing?.Id == found.Id ? playing : listed.GetValueOrDefault(found.Id, found);
+            var item = new ListBoxItem { Content = Row(r), Tag = r, Padding = new Thickness(8, 6, 8, 6), ToolTip = r.Race != null ? T("A race in Analysis: plays there") : null };
             AutomationProperties.SetName(item, r.Name);
             list.Items.Add(item);
             if (r.Id == id) list.SelectedItem = item;
@@ -183,7 +203,7 @@ internal sealed class RecordingsView : UserControl
         var p = new StackPanel();
         p.Children.Add(new TextBlock { Text = r.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         string length = r.Seconds > 0 ? $"{(int)(r.Seconds / 60)}:{(int)r.Seconds % 60:00}" : "–";
-        var lines = new List<string> { $"{r.Started:g} · {length}" };
+        var lines = new List<string> { r.Race != null ? $"{r.Started:g} · {r.Details}" : $"{r.Started:g} · {length}" };
         var game = r.Edition is { } e && CarNames.Versions(r.Game).FirstOrDefault(v => CarNames.Key(r.Game, v.Version) == e).Title is { } t ? t : Games.Title(r.Game);
         lines.Add(r.Car.Length > 0 ? $"{game} · {r.Car}" : game);
         foreach (var line in lines)
@@ -197,16 +217,26 @@ internal sealed class RecordingsView : UserControl
 
     private void Pick(SimRecording? r)
     {
-        if (SimPlayback.Current is { } c && c != r) SimPlayback.End("another one picked");
+        // (an Analysis race played to the tools is Analysis')
+        if (SimPlayback.Current is { Race: null } c && c != r) SimPlayback.End("another one picked");
         title.Text = r?.Name ?? "";
-        rename.IsEnabled = delete.IsEnabled = r != null;
+        rename.IsEnabled = delete.IsEnabled = r is { Race: null };
         folder.IsEnabled = r?.HasVideo == true;
-        player.Show(r);
+        bool isRace = r?.Race != null;
+        race.Visibility = isRace ? Visibility.Visible : Visibility.Collapsed;
+        playerSlot.Visibility = isRace ? Visibility.Collapsed : Visibility.Visible;
+        raceLines.Children.Clear();
+        if (r is { Race: not null })
+        {
+            foreach (var line in new[] { r.Started.ToString("f"), r.Details, r.HasVideo ? T("Has a video") : T("No video") })
+                raceLines.Children.Add(Ui.Secondary(line));
+        }
+        player.Show(r is { Race: null } ? r : null);
     }
 
     private void Rename()
     {
-        if (Selected is not { } r || Ui.Prompt(this, T("Rename"), T("Name"), r.Name, T("Rename")) is not { Length: > 0 } name) return;
+        if (Selected is not { Race: null } r || Ui.Prompt(this, T("Rename"), T("Name"), r.Name, T("Rename")) is not { Length: > 0 } name) return;
         r.Name = name;
         r.Save();
         title.Text = name;
@@ -215,7 +245,7 @@ internal sealed class RecordingsView : UserControl
 
     private void Delete()
     {
-        if (Selected is not { } r) return;
+        if (Selected is not { Race: null } r) return;
         if (SimPlayback.Current == r) SimPlayback.End("deleted");
         player.Show(null);
         r.Delete();

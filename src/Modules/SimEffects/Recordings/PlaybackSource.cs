@@ -7,7 +7,7 @@ namespace DaisysApp.Applets.SimEffects.Recordings;
 internal sealed class PlaybackClock
 {
     private readonly object gate = new();
-    private double at, shift;
+    private double at, shift, rate = 1;
     private long since;
     private bool running;
     private int jumps;
@@ -17,7 +17,7 @@ internal sealed class PlaybackClock
         get { lock (gate) return (Position(), running, jumps, shift); }
     }
 
-    private double Position() => running ? at + (Stopwatch.GetTimestamp() - since) / (double)Stopwatch.Frequency : at;
+    private double Position() => running ? at + rate * (Stopwatch.GetTimestamp() - since) / (double)Stopwatch.Frequency : at;
 
     public void Run(bool on)
     {
@@ -26,6 +26,18 @@ internal sealed class PlaybackClock
             at = Position();
             since = Stopwatch.GetTimestamp();
             running = on;
+        }
+    }
+
+    /// <summary>(since 4.26.0, Analysis' playback) Runs at a rate (faster, slow motion); 0 or back: stopped.</summary>
+    public void SetRate(double r)
+    {
+        lock (gate)
+        {
+            at = Position();
+            since = Stopwatch.GetTimestamp();
+            running = r > 0;
+            if (r > 0) rate = r;
         }
     }
 

@@ -3,8 +3,16 @@
 *A tool of [SimEffects](../README.md) (since 4.20.0). Its settings file is `SimRecordings.json`.*
 
 Records a session as you play (the game's telemetry and a video of the screen) and plays it back later as if the game
-were running, so the Shaker and the other effects can be tuned while watching instead of driving. Separate from
-[Analysis](../Analysis/README.md), which logs races.
+were running, so the Shaker and the other effects can be tuned while watching instead of driving. Since 4.26.0
+[Analysis](../Analysis/README.md)' races are listed too, and play there.
+
+## Analysis' races (since 4.26.0)
+
+- Your races kept by Analysis (not imported ones) are in the list with the recordings, by date: track and car, "Race",
+  laps and best; **log only** for one from before 4.26.0 (no frames kept: the tools get its log's channels).
+- **Play in Analysis** (or a double-click) opens it on Analysis, the whole session in Compare, and plays it from the
+  start with **Output** on: every tool reads it as it reads a recording (below). Output, in Analysis' playback bar,
+  switches that off and on. Rename and Delete are Analysis' (its Session Manager); **Show Video** shows its video.
 
 ## Recording
 
@@ -42,7 +50,8 @@ were running, so the Shaker and the other effects can be tuned while watching in
 | `RecordingsApplet.cs` | The tab (`RecordingsView`: the list, and the one picked) and Record with its shortcut (`RecordButton`, put in the header by `ProfilesApplet.Picker`) |
 | `RecordingPlayer.cs` | The video and its controls: Analysis' `VideoFrames` and `VideoSound`, following `SimPlayback`'s clock (put right when more than 0.25 s off) |
 | `SimRecorder.cs` | Recording: Core's `ScreenRecordings` and a thread writing the game's frames; `CantRecord`, and `MakeWay` for a race's video (Analysis' `RaceVideo`) |
-| `SimPlayback.cs` | Playing: the clock, the profile used and put back, `SimData.Play` |
+| `SimPlayback.cs` | Playing: the clock, the profile used and put back, `SimData.Play`; since 4.26.0 `Feed` and `Running` (Analysis' playback with its own clock) |
 | `PlaybackSource.cs` | `PlaybackClock`, and the recording as an `ITelemetrySource`: each frame as the clock comes to it, marked `TelemetryFrame.Playback`; not driving while paused, at a jump and at the end |
 | `FrameFile.cs` | The `.frames` file: `FrameColumns` (every public field of `TelemetryFrame` by reflection, so a new field is recorded by itself), `FrameWriter` (gzip; columns named in the file, texts and lists written when they change; one cut short by a crash plays up to its last seconds), `FrameData` (reading) |
-| `SimRecording.cs` | One recording (its json) and `RecordingsSettings` |
+| `SimRecording.cs` | One recording (its json) and `RecordingsSettings`; since 4.26.0 `Race` (an Analysis race listed as one) |
+| `RaceFeed.cs` | (since 4.26.0) Analysis' races as recordings (`Races`, `Open`), and Analysis' **Output**: its playback's cursor and rate drive a `PlaybackClock` for `SimPlayback.Feed`; a race's frames (`FramesOf`), or ones made from its log |
