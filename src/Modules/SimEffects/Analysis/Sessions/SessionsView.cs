@@ -1038,6 +1038,10 @@ internal sealed class SessionsView
         var share = IconButton("", T("Shared Session Manager"));
         share.Margin = new Thickness(0, 0, 4, 0);
         share.Click += (_, _) => ShareWindow.Show(Host, this, check: mineItem is { Imported: false } m ? new[] { m.Key } : null);
+        // (since 4.24.0) the Track Manager, beside it
+        var trackManager = IconButton("", T("Track Manager"));
+        trackManager.Margin = new Thickness(0, 0, 4, 0);
+        trackManager.Click += (_, _) => TrackManagerWindow.Show(Host, applet);
 
         // (since 4.7.0) Session 1 (the session analysed) and Session 2 (a race on the same track, any car, anyone's, or
         // None: the Trace), each a row: its race, its lap, then its channels, so the rows line up (since 4.9.1 the
@@ -1175,7 +1179,7 @@ internal sealed class SessionsView
         }
         s.Children.Add(under);
         // (since 4.17.8 "Session: " the track and the time, Analysis before; the Session box's picker and icons there, Share last)
-        headCard = card("Compare", T("Session"), s, false, headButtons.Append(share).ToArray());
+        headCard = card("Compare", T("Session"), s, false, headButtons.Append(trackManager).Append(share).ToArray());
         if (Titled(headCard, T("Session")) is { } title)
         {
             title.TextTrimming = TextTrimming.CharacterEllipsis;

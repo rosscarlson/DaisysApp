@@ -584,7 +584,7 @@ file hasn't got is taken off (its laps then "Unknown track"). A file track with 
 learnt from its first race here. A track's laps say only whether it's a lap race (2 or more) or a sprint (1), never
 how many: an event's laps change with its kind (a seasonal one's) or the driver's choice, so they don't tell tracks
 apart (4.21.15-4.23.1b did, then by the race's time) or cap a race's laps. Since 4.23.1b the road a Forza Horizon race drove decides it at the finish (`Routes.json`, the
-roads of 67 of FH6's tracks from the developer's rig): a race taken for a track at its start whose road it hardly
+roads of 77 of FH6's tracks from the developer's rig): a race taken for a track at its start whose road it hardly
 drove (under half) is put on the one whose road it did (90% of the race on it and, finished, of the road driven),
 starting within 2 km; of tracks on one road, the one starting nearest (since 4.23.1c; their laps before). A race left partway counts
 only how much of it was on the road. The races kept before are put right the same way from their logs, once and again whenever the roads change (since
@@ -592,6 +592,31 @@ only how much of it was on the road. The races kept before are put right the sam
 track (Save and Add New went), Known Tracks is read-only, and a race on none of them stays unknown, its laps not kept
 (no "Track n"). The games that name their tracks (iRacing, the Assetto Corsas, FM 2023), and Forza Motorsport 7, still
 add theirs as before, but can't be renamed either.
+
+### Track Manager (since 4.24.0)
+
+The icon beside Share at the top right of the Session card (SimEffects Analysis: the Uploads card's) opens it:
+Forza Horizon 4's and 5's tracks put right by the drivers, for the app's file. FH6's can't be changed (they're being
+finished from the developer's rig); only races kept from 4.24.0 on count (`TrackManager.Since`).
+
+- **Last Race**: the last race raced (any game), its track, when, laps and place. Its track can be **renamed** until
+  the next race: to one of the game's tracks (picked from the box; the race, its laps and log, go on it), or to a new
+  name (a track of the driver's at the race's start, with the road it drove, so the next race there is found on it).
+  Renamed back to the app's name, there's no change. **Correct** marks its name right.
+- A race on none of the app's tracks, in FH4 and FH5, is kept now (on a new track, "Track n") and the app asks for its
+  name: a sound, a notification, the Track Manager opened without taking the focus from the game. **Add** names it.
+- **Races**: the FH4 and FH5 races kept since 4.24.0, newest first, with what was changed; **Mark Correct** marks the
+  one picked, any time.
+- **Tracks**: every track, any game (filtered by Game): its map, type, laps, racers, races kept, start, when found
+  and where it's from (the app's, Added, the game's) with how many races said it's right.
+- **Export** saves the changes made here (`TrackChanges-<driver>-<date>.json`) to send to the developer; **Import**
+  reads others' (each change once; their new tracks added here too). `python tools/track_reports.py <files>` lists
+  what they say; `--apply` adds their new tracks (and roads) to `Tracks.json` and `Routes.json` with the Found their
+  apps gave them, so those drivers' races stay on them after the update. Renames to a track the file has, unnamed
+  starts and Correct marks are only listed.
+
+A track of the driver's (`Track.Added`) is kept by `Merge` until the file has it (by its Found, or its name); it isn't
+claimed by another's start (one added at a neighbour's grid is another track).
 
 Before: since 3.34.0 the file's FH5 and FH6 tracks (FH4's since 4.15.5) were added to yours once per version of the file
 (one you had, by name or start, wasn't added again; one deleted stayed gone until the file changed), and since 4.10.11
@@ -658,6 +683,8 @@ back at all after the data stopped) is a new race. Free roam (no race clock) rec
 | `Sessions/` | (since 4.5.0; Forza Analysis' module before) The Race Analysis (Share Session: `SessionShares.cs`, the server's `sessions` module, `SessionServer`, since 4.18.0 its `Leaderboard` connection, Core's `ServerConnection`, and `FetchAsync`; `ShareWindow.cs`; since 4.18.0 `AccountWindow.cs`, Account (user and password, and since 4.18.2 the server's address, 4.18.3 its port), and `SessionLinks.cs`, a `daisysapp://session/…` link, from Core's `OpenFiles.Links`): `SessionsView.cs` (its cards, the Session box, `Open` / `CompareWith` from the tables, Compare with its export and import; since 4.7.0 `ShowMoment` (a zone or move on Compare's chart), `PopOut` (the Video and Track Map in windows of their own), Session 1 the analysed session), `SessionManager.cs` (since 4.12.0: the Session Manager window, from `SessionsView`'s `Items`, `Listed`, `Load` and `Delete`), `SessionData.cs` (a log read back at 100 samples a second, and its laps), `PedalAnalysis.cs` (brake zones, throttle applications, scores, markers, timed tips), `Incidents.cs` (contact found and costed; speeds in mph or km/h), `SessionChart.cs` (since 4.7.0 only the drawing helpers, `Envelope` and `Clock`: the Trace went into Compare), `CompareChart.cs` (two runs by distance, and the delta; since 4.6.3 a colour per channel, the other run dotted, each line hidden or highlighted: `Hidden`, `Highlight`, `LinePen`; since 4.7.0 the Trace's zones, laps and markers, `ShowSamples` and `Mark`: the moment picked as a line), `LineMap.cs` (since 4.6.3, the Track Map (in Compare since 4.6.9): both runs' lines from X and Z, `HoverAt` from Compare's chart), `FrictionCircle.cs` (scores over the race, the friction circle), `Shifting.cs` (since 4.6.10: `ShiftAnalysis`, the gear changes judged against the car's best upshift points, the limiter, its tips; `Shift`), `ShiftChart.cs` (the Shifting card's chart), `SessionPicker.cs` (since 4.13.0: Compare's window to find a session), `YouTubeOptions.cs` (since 4.15.0: the Analysis Manager's YouTube window and the YouTube mark), `RaceVideoView.cs` (since 4.8.0: Compare's Video, its tools popped out, `Shown` for the chart's `PlayAt`; since 4.15.0 from YouTube with Shared's `YouTubePlayer`, and a second one for Session 2), `VideoFrames.cs` (a video's frames with Media Foundation, on its own thread: `Want`, `Play`, `Take`), `VideoSound.cs` (since 4.8.1: its sound while it plays, NAudio's `MediaFoundationReader` to WASAPI), `VideoExport.cs` (since 4.9.0: the video re-encoded with the telemetry drawn on: Media Foundation's sink writer, H.264 and AAC; Overlays' `DashView` and `OverlayWindow.Trace` drawn on a thread of its own), `OverlayChart.cs` (zones or applications drawn over each other), `SessionSettings.cs` (`ForzaAnalysis.json`), `SessionShares.cs` (since 4.17.0: `SessionShares`, `AnalysisShares.json`; `SessionServer`, the server's `sessions` channel: list, share and put, get, edit, delete; `ShareQueue`, shares one at a time, by themselves after YouTube), `ShareWindow.cs` (since 4.17.0: Share Session; the Shared Session Manager since 4.17.16) |
 | `Terrain.cs` | (since 4.10.8) Which of a game's maps the car is on (`AnalysisSettings.Worlds`, `World`, `Track.Map`): each map's ground learnt (`AnalysisTerrain.bin`), the last 16 squares as evidence, the switch (`AnalysisApplet.SetMap`, `MapChanged`; since 4.13.4 not while `LapTracker.MapKnown`, and a track's map first: `LapTracker.MapSeen`, its race's `raceMap`, `OnTop`) |
 | `TrackRoutes.cs`, `Routes.json` | (since 4.23.1b) The roads of the app's tracks, embedded (a point per 20 m cell, by `Found` then name): `Score` (how much of a race's `Path` is on a road, and of the road it drove), `Better` (the track whose road a race drove instead of the one it was taken for), `Read` (a race log's road); `LapTracker.ByRoute` at a result, `LapStore.Rerouted`/`MoveSessions` when `Stamp` (the file's hash) changes (`AnalysisSettings.RoutesChecked`) |
+| `TrackManager.cs` | (since 4.24.0) The Track Manager's changes (`TrackReports.json`: `TrackReport`s, the last race's `RaceInfo` from `LapTracker.Raced`): `Rename` (the last race only, `CantRename`), `MarkCorrect` (`CanCorrect`), `Raced` (a race on a new FH4/FH5 track: `Unknown`), `Export`/`Import` (`DaisysApp.TrackReports` files); FH4 and FH5 only (`Editable`), since `Since`. Its drivers' tracks' roads: `TrackRoutes.SetLocal`. The developer's side: `tools/track_reports.py` |
+| `TrackManagerWindow.cs` | (since 4.24.0) Its window: Last Race (name box, Type, Rename / Add, Correct), Races (Mark Correct), Tracks (Game filter), Import and Export |
 | `KnownTracks.cs`, `Tracks.json` | The tracks the app comes with, embedded: since 4.18.9 at each start `Merge` makes the file's games' tracks in `AnalysisSettings.Tracks` the file's (once per version of the file before, `AnalysisSettings.KnownTracks`, its hash); `Games`, where `LapTracker` adds none |
 | `AnalysisSettings.cs` | `AnalysisSettings` (`Analysis.json`: Enabled, `OnOffKey`, units, Temperature, `BoardRows`, `StartRadius` (since 3.30.2), `BlockWidget`s, `Track`s (since 3.31.0 with a `Type`), `Maps` (since 3.31.0: a `GameMap` per game, its image and `MapAnchor`s), car names; since 4.10.0 a `Track`'s `Key` (the game's id for it), `GameCars` and `GameClasses` (the names the games give, by `CarNames.Number`), `Learn`) |
 

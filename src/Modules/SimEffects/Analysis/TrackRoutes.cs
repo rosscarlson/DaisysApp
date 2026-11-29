@@ -151,9 +151,24 @@ internal static class TrackRoutes
         }
     }
 
-    /// <summary>A track's road (null: not known), found by when it was found, else its name.</summary>
+    /// <summary>(since 4.24.0) The roads of the driver's own tracks (the Track Manager's), by the track's id.</summary>
+    private static readonly Dictionary<string, Route> local = new();
+
+    /// <summary>(since 4.24.0) A driver's track's road: X, Z pairs.</summary>
+    public static void SetLocal(string track, int[] xz)
+    {
+        if (xz.Length < 8) return;
+        var points = Enumerable.Range(0, xz.Length / 2).Select(i => ((float)xz[2 * i], (float)xz[2 * i + 1])).ToArray();
+        lock (made) local[track] = new Route { Points = points, Near = Cells(points) };
+    }
+
+    public static void RemoveLocal(string track) { lock (made) local.Remove(track); }
+
+    /// <summary>A track's road (null: not known), found by when it was found, else its name; (since 4.24.0) a
+    /// driver's track's own.</summary>
     public static Route? Of(Track t)
     {
+        lock (made) if (local.TryGetValue(t.Id, out var mine)) return mine;
         var e = file.Value.FirstOrDefault(r => r.Game == t.Game && r.Found != default && r.Found.ToUniversalTime() == t.Found.ToUniversalTime())
             ?? file.Value.FirstOrDefault(r => r.Game == t.Game && string.Equals(r.Name.Trim(), t.Name.Trim(), StringComparison.OrdinalIgnoreCase));
         if (e == null) return null;

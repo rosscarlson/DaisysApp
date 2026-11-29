@@ -118,7 +118,11 @@ internal sealed class UploadsView : UserControl
         };
         empty.Margin = new Thickness(0, 8, 0, 0);
         var uploads = new StackPanel();
-        uploads.Children.Add(Ui.Header(T("Uploads")));
+        // (since 4.24.0) the Track Manager, at its top right
+        var trackManager = Ui.IconButton("", T("Track Manager"), T("Track Manager"), () => TrackManagerWindow.Show(this, applet));
+        var uploadsHead = Ui.HeaderRow(T("Uploads"), trackManager);
+        uploadsHead.Margin = new Thickness(0);
+        uploads.Children.Add(uploadsHead);
         uploads.Children.Add(table);
         uploads.Children.Add(empty);
 

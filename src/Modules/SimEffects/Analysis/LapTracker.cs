@@ -165,6 +165,27 @@ public sealed class LapStore
         Changed?.Invoke();
     }
 
+    /// <summary>(since 4.24.0) One race (its laps, record and log) moved to another track (the Track Manager's rename); saved.</summary>
+    public void MoveRace(RaceRecord race, string to)
+    {
+        string from = race.Track;
+        DateTime start = race.At.AddSeconds(-race.Time - 120);
+        int n = 0;
+        foreach (var l in laps)
+            if (race.Session != null ? string.Equals(l.Session, race.Session, StringComparison.OrdinalIgnoreCase)
+                : l.Session == null && l.Track == from && l.At >= start && l.At <= race.At) { l.Track = to; n++; }
+        race.Track = to;
+        Logging.Log.Here.Info($"Analysis: {race.Session ?? race.At.ToString("s")} moved to another track ({n} laps)");
+        try
+        {
+            File.WriteAllLines(Path, laps.Select(l => JsonSerializer.Serialize(l)));
+            File.WriteAllLines(RacesPath, races.Select(r => JsonSerializer.Serialize(r)));
+            File.WriteAllLines(UnfinishedPath, unfinished.Select(r => JsonSerializer.Serialize(r)));
+        }
+        catch (Exception ex) { Logging.Log.Here.Warn("Analysis: saving the laps", ex); }
+        Changed?.Invoke();
+    }
+
     /// <summary>(since 4.21.15) A race's laps (kept since <paramref name="since"/>) moved to the track it turned out to be
     /// on; saved.</summary>
     public void Retrack(string from, string to, DateTime since)
@@ -392,6 +413,13 @@ public sealed class LapTracker
     /// <summary>A race on a track not seen before finished its first lap: the track was added, to be named.</summary>
     public event Action<Track>? NewTrack;
 
+    /// <summary>(since 4.24.0) A race kept (finished, or left and kept): where it started and the road it drove, for the
+    /// Track Manager (<see cref="TrackManager.Raced"/>).</summary>
+    public event Action<RaceInfo>? Raced;
+
+    /// <summary>(since 4.24.0) This race's first lap's (or sprint's) distance.</summary>
+    private float firstLength;
+
     /// <summary>The most cars this race has shown (its highest position), or the track's: Position's "of" (0: unknown).</summary>
     public int Racers => Math.Max(racers, Track?.Racers ?? 0);
 
@@ -579,6 +607,7 @@ public sealed class LapTracker
             racers = 0;
             startPos = lastPos = f.RacePosition;
             lapsEnded = recorded = 0;
+            firstLength = 0;
             finished = lapsRaised = false;
             startLastLap = lapLastLap = f.LastLap;
             stillSince = 0;
@@ -830,7 +859,16 @@ public sealed class LapTracker
         };
         Logging.Log.Here.Info($"Analysis: race on {settings.TrackName(Track.Id)} finished in {Blocks.LapTime(time)}, started {race.Start}, finished {race.Finish} of {race.Racers}");
         store.Add(race);
+        Raced?.Invoke(Info(race, true));
     }
+
+    /// <summary>(since 4.24.0) What this race was, for <see cref="Raced"/>.</summary>
+    private RaceInfo Info(RaceRecord race, bool whole) => new()
+    {
+        At = race.At, Session = race.Session, Game = game, Map = Track?.Map ?? raceMap, Track = race.Track, X = startX, Y = startY, Z = startZ,
+        Entry = entry != null && Flat(entry[0] - startX, entry[2] - startZ) <= EntryReach ? entry : null, Length = firstLength,
+        Laps = race.Laps, Racers = race.Racers, Time = race.Time, Finished = whole, Points = TrackManager.Flatten(path.Points),
+    };
 
     /// <summary>(since 4.23.1b) The track whose road this race drove (<see cref="TrackRoutes.Better"/>), when it isn't
     /// the one it was taken for at its start: of the app's tracks starting within <see cref="EntryReach"/> (The Goliath,
@@ -854,6 +892,7 @@ public sealed class LapTracker
         }
         else if (lapNo == 1 || Track == null)
         {
+            if (lapNo == 1) firstLength = length;
             Track = Find(length) ?? Add(length);
             if (Track == null)
             {
@@ -956,6 +995,7 @@ public sealed class LapTracker
         if (race.Session == null) return;
         store.AddUnfinished(race);
         Left?.Invoke(race.Session);
+        Raced?.Invoke(Info(race, false));
     }
 
     /// <summary>Where a track's event is entered (since 4.21.7 not an entry further than <see cref="EntryReach"/> from its
@@ -1169,13 +1209,15 @@ public sealed class LapTracker
     }
 
     /// <summary>A race on a new track: added as "Track n", but (since 4.18.9) not in a game with the app's tracks
-    /// (<see cref="KnownTracks.Games"/>): null, the race on none.</summary>
+    /// (<see cref="KnownTracks.Games"/>): null, the race on none; (since 4.24.0) in FH4 and FH5 added for the driver to
+    /// name in the Track Manager (<see cref="Track.Added"/>).</summary>
     private Track? Add(float length)
     {
-        if (KnownTracks.Games.Contains(game)) return null;
+        bool mine = KnownTracks.Games.Contains(game);
+        if (mine && !TrackManager.Editable(game)) return null;
         // (since 4.10.12 where its event was entered: the next race entered there is on it)
         var t = new Track { Game = game, Map = raceMap, X = startX, Y = startY, Z = startZ, Length = Math.Max(0, length),
-            Entry = entry != null && Flat(entry[0] - startX, entry[2] - startZ) <= EntryReach ? entry : null };
+            Entry = entry != null && Flat(entry[0] - startX, entry[2] - startZ) <= EntryReach ? entry : null, Added = mine };
         settings.Tracks.Add(t);
         settings.Save();
         madeHere = true;

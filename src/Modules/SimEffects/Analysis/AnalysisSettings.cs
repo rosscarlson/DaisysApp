@@ -245,6 +245,9 @@ public sealed class Track
     /// <summary>(since 4.10.12) Where its event is entered (X, Y, Z: the place the user named there; Horizon then puts
     /// the car on the grid, often far off): a race entered there is on it. Null: not known.</summary>
     public float[]? Entry { get; set; }
+    /// <summary>(since 4.24.0) Added by the driver (the Track Manager: FH4 and FH5), not the app's file: kept until the
+    /// file has it (found by its <see cref="Found"/> or name; <see cref="KnownTracks.Merge"/>).</summary>
+    public bool Added { get; set; }
 }
 
 /// <summary>A game's map (since 3.31.0): its image (a file in AnalysisMaps) and the tracks placed on it.</summary>

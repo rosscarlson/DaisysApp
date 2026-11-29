@@ -3,6 +3,28 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.24.0**
+- **SimEffects → Analysis → Track Manager** (new: the icon beside Share at the top right of the Session card; on
+  SimEffects Analysis' Uploads card). It lists every track with its details (game, map, type, laps, racers, races,
+  start, when found), the Forza Horizon 4 and 5 races kept from this version on, and the last race raced:
+  - **Rename** the last race's track: to another of the game's tracks (the race goes on it), or to a new name (a track
+    of the driver's at its start). Only the last race, until the next one is raced.
+  - **Add**: a race on none of the app's tracks is now kept in FH4 and FH5 (it wasn't), and the app says so with a
+    sound and a notification, the Track Manager opened behind the game, to name it.
+  - **Correct**: any of those races marked right, any time.
+  - **Export** saves the changes to a file to send to the developer; **Import** reads another driver's (their new
+    tracks added). `tools/track_reports.py` puts them in the app's tracks. Forza Horizon 6's tracks can't be changed
+    (they're being finished).
+- **SimEffects → Analysis**, Forza Horizon 6's tracks (4.23.1b–4.23.1i, on the LAN): a race's track is decided at the
+  finish by the road it drove (the roads of 77 tracks), races kept before checked again whenever the roads change; a
+  lap race keeps its whole laps whatever their number (laps no longer tell tracks apart). Shimanoyama Sprint, City
+  Docks Cross Country Circuit, Taiyaki Scramble, Nukabira Trail, Mt. Haruna and Norikura Skyline at their own grids
+  (each was kept as a neighbour's), their races moved onto them; Edogawa Cross Country Circuit's grid set.
+  Shirakawa Circuit at its own grid (the app had it on Oka Cross Country Circuit's, so its races weren't kept), and
+  the roads of ten more: Shinjuku Gyoen Cross Country, Shimanoyama Charge (a Shinjuku Gyoen race kept as it moves
+  back), Airfield Trail, Hokubu Trail and Circuit, Sunflower Charge, Daikoku Chase, Rainbow Bridge Descent, Narai-Juku
+  Circuit and Shirakawa Circuit.
+
 **4.23.1i** (local)
 - **SimEffects → Analysis**: Norikura Skyline recognised in FH6 at its own grid in the north (a point-to-point race;
   since 4.23.1h it had no start, so its races weren't kept), its road added.

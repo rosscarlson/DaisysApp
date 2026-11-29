@@ -80,7 +80,17 @@ public sealed class AnalysisApplet : IApplet
         raceVideo = new RaceVideo(raceLog, settings);
         // (since 4.13.4) a track found on another map: the car's on it
         tracker.MapSeen += (g, m) => seenMap = (g, m);
-        tracker.NewTrack += t => DaisysApp.Shell.Notifications.Show(T("Analysis"), F("A new track: {0}", settings.TrackName(t.Id)));
+        tracker.NewTrack += t => { if (!t.Added) DaisysApp.Shell.Notifications.Show(T("Analysis"), F("A new track: {0}", settings.TrackName(t.Id))); };
+        // (since 4.24.0) the Track Manager: each race kept; one on a track the app doesn't know (FH4, FH5) asks for its
+        // name, with a sound, the window opened behind the game
+        TrackManager.Use(settings, store);
+        tracker.Raced += TrackManager.Raced;
+        TrackManager.Unknown += _ => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            System.Media.SystemSounds.Exclamation.Play();
+            DaisysApp.Shell.Notifications.Show(T("Track Manager"), T("A track the app doesn't know: add it"));
+            TrackManagerWindow.Show(null, this, activate: false);
+        });
         if (SessionsHidden && !Sessions.SessionShares.All.Auto)
         {
             Sessions.SessionShares.All.Auto = true;
@@ -175,6 +185,8 @@ public sealed class AnalysisApplet : IApplet
     internal LapStore Store => store;
     internal LapTracker Tracker => tracker;
     internal Hotkey Hotkey => hotkey;
+    /// <summary>(since 4.24.0) The driver's name (Session Analysis'), for the Track Manager's export.</summary>
+    internal string Driver => view.RaceAnalysis.Driver;
     /// <summary>(since 4.13.3) Previous Event's and Next Event's shortcuts.</summary>
     internal IReadOnlyList<Hotkey> EventKeys => eventKeys;
 

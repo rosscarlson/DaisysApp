@@ -8,7 +8,8 @@ namespace DaisysApp.Applets.SimEffects.Analysis;
 /// developer mapped, as Export writes them. Since 4.18.9 they're the only tracks in those games, the same on every PC:
 /// on each start a game's tracks are made the file's (name, map, start, lap, laps, entry, type), each found by its
 /// <see cref="Track.Found"/>, then its name, then its start (its id kept, so its laps and races stay on it); one the
-/// file hasn't got is taken off (its laps then on "Unknown track"). Nothing in the app adds, renames or deletes them.
+/// file hasn't got is taken off (its laps then on "Unknown track"). Nothing in the app adds, renames or deletes them,
+/// but (since 4.24.0) the Track Manager in FH4 and FH5 (<see cref="Track.Added"/>, kept until the file has them).
 /// </summary>
 internal static class KnownTracks
 {
@@ -72,9 +73,10 @@ internal static class KnownTracks
         }
         Claim((e, t) => e.Found != default && t.Found.ToUniversalTime() == e.Found.ToUniversalTime());
         Claim((e, t) => string.Equals(t.Name.Trim(), e.Name.Trim(), StringComparison.OrdinalIgnoreCase) && t.Map == e.Map);
-        Claim((e, t) => Math.Abs(t.X - e.X) < 1 && Math.Abs(t.Y - e.Y) < 1 && Math.Abs(t.Z - e.Z) < 1);
+        // (since 4.24.0 not a driver's own by its place: one added at another's grid is another track)
+        Claim((e, t) => !t.Added && Math.Abs(t.X - e.X) < 1 && Math.Abs(t.Y - e.Y) < 1 && Math.Abs(t.Z - e.Z) < 1);
         // (one mapped on this PC where the file's is: its laps go on the file's)
-        Claim((e, t) => t.Map == e.Map && Math.Abs(t.X - e.X) < 50 && Math.Abs(t.Z - e.Z) < 50
+        Claim((e, t) => !t.Added && t.Map == e.Map && Math.Abs(t.X - e.X) < 50 && Math.Abs(t.Z - e.Z) < 50
             && (e.Length <= 0 || t.Length <= 0 || Math.Abs(t.Length - e.Length) <= e.Length * LapTracker.LengthTolerance));
         int added = 0, removed = 0;
         var kept = new List<Track>();
@@ -87,6 +89,7 @@ internal static class KnownTracks
                 added++;
             }
             kept.Add(t);
+            t.Added = false;
             t.Name = e.Name; t.Map = e.Map; t.Type = e.Type; t.Found = e.Found == default ? t.Found : e.Found;
             // (since 4.21.3) a lap learnt here short of a whole one (a restart or quit taken for a finish) isn't kept
             if (e.Length <= 0 && t.Length > 0 && t.Length < LapTracker.HorizonWhole)
@@ -112,7 +115,8 @@ internal static class KnownTracks
             // (since 4.22.0) the event's laps are the file's: one learnt here (a race kept on the wrong track) put back
             t.Laps = e.Laps > 0 ? e.Laps : t.Laps; t.Racers = Math.Max(t.Racers, e.Racers);
         }
-        foreach (var t in mine.Where(t => !claimed.ContainsValue(t)))
+        // (since 4.24.0 a driver's own, FH4's and FH5's, kept till the file has it: Track Manager)
+        foreach (var t in mine.Where(t => !claimed.ContainsValue(t) && !(t.Added && TrackManager.Editable(t.Game))))
         {
             // (since 4.21.12) one at another's start or event marker (a second name for it: Soni Highlands' marker was
             // Stadium Cross Country) has its laps and races moved onto that one
