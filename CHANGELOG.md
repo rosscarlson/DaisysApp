@@ -3,6 +3,14 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.25.0**
+- **SimEffects → Analysis**: every PC's tracks are now the developer's rig's. Forza Horizon 6: all 83 tracks
+  recognised by their road (the last six added: Legend Island, Cherry Field Trail, Hirosaki, Horizon Stadium, Sotoyama
+  and Sunflower Scramble), races kept before checked again (a Horizon Stadium Scramble race kept as Cherry Field Trail
+  moves back; Cherry Field Trail is a sprint). Forza Horizon 5: the starts and laps of 13 more tracks (Aerodromo,
+  Descansar Dorado, Gran Pantano, Rocosa Pro, Sierra Verde and Valle Del Rio Sprints, Arch of Mulege, Cathedral and
+  Playa Azul Circuits, Bajio, Barranca, Cascada and Desierto Trails, Teotihuacan Scramble), and the race counts.
+
 **4.24.0**
 - **SimEffects → Analysis → Track Manager** (new: the icon beside Share at the top right of the Session card; on
   SimEffects Analysis' Uploads card). It lists every track with its details (game, map, type, laps, racers, races,

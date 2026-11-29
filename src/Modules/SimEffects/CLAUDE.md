@@ -2,58 +2,42 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
-## 4.24.0: Track Manager (written 2026-11-28; not built, not committed)
+## 4.25.0: every PC's tracks are GAMER11's (asked and released 2026-11-28)
 
-- **Asked (2026-11-28):** a Track Manager window listing every track with its details. The last race raced can be
-  renamed or added until the next race; any race can be marked correct at any time. A race on an unknown track pops
-  something up with a sound. Export the changes so the user can import them on their PC and pull them into the
-  project. Only races recorded from that moment on; **FH4 and FH5 only** (FH6 is being finished: nothing in it
-  editable). Buttons: SimEffects Analysis' page, and Analysis' top right next to Share. Version 4.24.0, including the
-  day's FH6 work. **Don't build, commit or publish yet**: the user first reports more track-name fixes.
-- **Files:** new `Analysis/TrackManager.cs` (`RaceInfo`, `TrackReport`, rules, `TrackReports.json`, Export/Import
-  `DaisysApp.TrackReports`), `Analysis/TrackManagerWindow.cs`, `tools/track_reports.py` (lists exports; `--apply`
-  adds new tracks and roads to Tracks.json/Routes.json; round-trips both files byte-for-byte, tested on copies).
-  Changed: `LapTracker` (`Raced` event, `firstLength`, `Add` makes a `Track.Added` in FH4/FH5), `LapStore.MoveRace`,
-  `KnownTracks.Merge` (keeps Added; no position claims for them; claimed → Added false), `TrackRoutes.SetLocal`
-  (drivers' roads), `AnalysisSettings` (`Track.Added`), `AnalysisApplet` (wiring, popup, `Driver`), `SessionsView`
-  (icon beside Share), `UploadsView` (Uploads card header), `Analysis/README.md` (Track Manager section, Code rows),
-  `lang/en.json` (36 keys by hand), CHANGELOG 4.24.0, README version line, `Directory.Build.props` 4.24.0.
-- **Decisions:** `Since` = 2026-11-28 16:19 -05:00. "Last race" = the last kept in any game (an FH6 race after it locks
-  the FH5 one). Rename to an existing name moves the race (laps, record, log) onto that track. Rename to a new name
-  makes a driver's track at the race's start with its road, so the developer decides about the file's names. Back to
-  the app's name means no report. The popup is a sound, a notification, and the window opened `ShowActivated=false`
-  at the race's end (not mid-race, so the game keeps focus), shown in the taskbar. Export carries the driver's name
-  (Session Analysis' Driver). Added tracks keep their `Found` into the file, so Merge claims them by it.
-- **Next:** add the user's track-name fixes (Shirakawa and 10 roads done; Legend Island to drive). Then build the module and the app and check the window, the popup over a
-  game, Merge keeping Added tracks across a restart, and Export→Import→`track_reports.py`. Then commit and release
-  when asked (a GitHub release only if asked).
+- **Asked:** after the user drove the last six FH6 tracks: update `Downloads\Tracks.md` (FH5 first), then "update to
+  4.25 and fully release, making sure ALL clients use the database from Gamer11", unless anything is uncertain.
+- **Did:** rig copy `D:\Temp\rig-2026-11-28i` (prompt11). All six recognised (Legend Island, Cherry Field Trail,
+  Hirosaki/Horizon Stadium/Sotoyama/Sunflower Scramble); their roads added (`Routes.json` 83 of 83). `Tracks.json`
+  made the rig's `Analysis.json` (13 FH5 starts, entries and lengths learnt on 11-26 solo runs, laps, racers; FH6
+  racers): `dbdiff.py` now shows no difference. Cherry Field Trail laps 3 → 1 (a sprint; its 3 came from an 11-23 Horizon
+  Stadium Scramble race kept on it, which `Rerouted` now moves: the only move, harness and Python agree). Tracks.md
+  regenerated (`tracksmd.py`). Scripts in `%LOCALAPPDATA%\Temp\da-route-an\` (apply25, cherry, bump25).
+- **Left as is:** FH5 Castillo Del Mar (1 lap; an 11-20 2-lap race kept on it) and Narai-Juku run as 1 lap: the Track
+  Manager's job. Not yet tried live: the Track Manager's popup, Rename/Add, Export→Import.
 
-## FH6 tracks (4.23.1b–i on the LAN; 16:04–16:48 fixes only in the 4.24.0 worktree, 2026-11-28)
+## 4.24.0: Track Manager (released 2026-11-28)
 
-- **Road rule** (`TrackRoutes`, `Routes.json`: 77 roads, 20 m cells, ±2 reach). `Better` moves a race when its own
+- FH4/FH5 only, races since `Since` (2026-11-28 16:19 -05:00). Last race (any game) renamed/added until the next;
+  Correct any time. Rename to an existing name moves the race; to a new name makes a driver's `Added` track at its
+  start with its road. Popup at the race's end (sound, notification, window `ShowActivated=false`). Export carries the
+  Driver; `tools/track_reports.py --apply` puts exports in Tracks.json/Routes.json keeping `Found`.
+- Files: `Analysis/TrackManager.cs`, `TrackManagerWindow.cs`, `LapTracker` (`Raced`), `KnownTracks.Merge` (Added),
+  `TrackRoutes.SetLocal`, `AnalysisApplet`, `SessionsView`, `UploadsView`.
+
+## FH6 tracks (4.23.1b–4.25.0)
+
+- **Road rule** (`TrackRoutes`, `Routes.json`: 83 roads, 20 m cells, ±2 reach). `Better` moves a race when its own
   road is under 50% and another's is 90% or more (finished: min of on-road and road-driven); ties go to the nearest
-  start. Kept races are re-checked whenever `Stamp` changes (`RoutesChecked`).
+  start. Kept races are re-checked whenever `Stamp` (the file's hash) changes (`RoutesChecked`).
 - **Laps never count** (4.23.1c): they only say lap race (2 or more) vs sprint; lap races keep their whole laps.
-- **Labels one off:** Tracks.json's 10-30/10-31 names often sat on a neighbour's grid. Fixed by the user's drives:
-  - Shimanoyama Sprint (d)
-  - City Docks XC ← Taiyaki (e)
-  - Taiyaki ← Nukabira (f)
-  - Nukabira ← Mt. Haruna (g)
-  - Mt. Haruna ← Norikura (h)
-  - Norikura Skyline: a new entry and road (i)
-
-  A rename keeps `Found`, so races follow. A race at a grid with no track isn't kept (its log stays).
-- **16:04–16:48 (rig-2026-11-28h, all recognised but one):** roads added for Shinjuku Gyoen XC, Shimanoyama Charge,
-  Airfield Trail, Hokubu Trail/Circuit, Sunflower Charge, Daikoku Chase, Rainbow Bridge, Narai-Juku (one 2.4 km lap,
-  55 s) and Shirakawa. Shirakawa wasn't kept: its entry sat on Oka XC's grid; now at its grid (1306, 120, 300), Laps 2.
-  Python replay of `Rerouted` (`%LOCALAPPDATA%\Temp\da-route-an\replay.py`, no build): only 11-25 15:19 moves
-  (Shimanoyama Charge → Shinjuku Gyoen, 100%), which settles that pair. Left to drive: Legend Island (the road one, 4
-  laps, 4282,-5365; not the Trail or the XC). Server agent to relabel: the Goliath (19183dc11fb631ef, as Legend
-  Island Trail) and today's 13:01, 13:25, 14:01 and 14:44 races.
-- **Tools:** `%LOCALAPPDATA%\Temp\da-rig\rig.py run …` (prompt4 → promptN; output in `D:\Temp\rig-2026-11-28X`; next i,
-  prompt11). `routeharness` takes log dirs and prints moves. `cmpr.py` compares roads.
-- **LAN release:** edit the JSON (Python, CRLF kept), build the module and run the harness, update the docs, commit,
-  `.\build.ps1 -Lan`, `git push origin HEAD:main`.
+- Tracks.json's 10-30/10-31 names often sat on a neighbour's grid; fixed by the user's drives (4.23.1d–i, 4.24.0
+  Shirakawa). A rename keeps `Found`, so races follow. A race at a grid with no track isn't kept (its log stays).
+- Server agent to relabel: the Goliath (19183dc11fb631ef, as Legend Island Trail) and 11-28's 13:01, 13:25, 14:01,
+  14:44 races.
+- **Tools:** `%LOCALAPPDATA%\Temp\da-rig\rig.py run 'C:\Users\ross\OneDrive\Code\Windows\DaisysApp' 'Track data copy'
+  promptN.txt` (output `D:\Temp\rig-2026-11-28X`; next j, prompt12). `%LOCALAPPDATA%\Temp\routeharness` (`rh.exe
+  <rig dir> <log dirs…>`: Merge, then `Rerouted`; build the module first); `da-route-an\replay.py` (no build),
+  `dbdiff.py` (file vs rig), `tracksmd.py` (Downloads\Tracks.md).
 
 ## Recordings (4.20.0): a new reader of `SimData` must check `TelemetryFrame.Playback` before keeping or learning anything.
 

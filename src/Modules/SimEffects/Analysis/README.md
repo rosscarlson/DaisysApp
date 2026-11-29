@@ -577,14 +577,14 @@ them only in the pits: "—").
 ## The tracks it comes with
 
 Since 4.18.9 Forza Horizon 4, 5 and 6's tracks are the app's only (`Tracks.json`, Export's file from the developer's
-rig, built in; 333: FH4 98, FH5 147, FH6 88), the same on every PC. At each start a game's tracks are made the file's
+rig, built in; 328: FH4 98, FH5 147, FH6 83; since 4.25.0 the rig's starts and laps), the same on every PC. At each start a game's tracks are made the file's
 (name, map, start, where its event is entered, type), each found by when it was found, then its name, then its start
 (within 1 m, or 50 m with a lap as long), its laps and races kept; one renamed, moved or deleted is put back; one the
 file hasn't got is taken off (its laps then "Unknown track"). A file track with no race yet keeps the start and lap
 learnt from its first race here. A track's laps say only whether it's a lap race (2 or more) or a sprint (1), never
 how many: an event's laps change with its kind (a seasonal one's) or the driver's choice, so they don't tell tracks
 apart (4.21.15-4.23.1b did, then by the race's time) or cap a race's laps. Since 4.23.1b the road a Forza Horizon race drove decides it at the finish (`Routes.json`, the
-roads of 77 of FH6's tracks from the developer's rig): a race taken for a track at its start whose road it hardly
+roads of all 83 of FH6's tracks from the developer's rig): a race taken for a track at its start whose road it hardly
 drove (under half) is put on the one whose road it did (90% of the race on it and, finished, of the road driven),
 starting within 2 km; of tracks on one road, the one starting nearest (since 4.23.1c; their laps before). A race left partway counts
 only how much of it was on the road. The races kept before are put right the same way from their logs, once and again whenever the roads change (since
