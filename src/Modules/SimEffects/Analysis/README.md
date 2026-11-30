@@ -612,7 +612,8 @@ finished from the developer's rig); only races kept from 4.24.0 on count (`Track
 - **Last Race**: the last race raced (any game), its track, when, laps and place. Its track can be **renamed** until
   the next race: to one of the game's tracks (picked from the box; the race, its laps and log, go on it), or to a new
   name (a track of the driver's at the race's start, with the road it drove, so the next race there is found on it).
-  Renamed back to the app's name, there's no change. **Correct** marks its name right.
+  Renamed back to the app's name, there's no change. What the race taught the track it was taken for (its start,
+  length and laps) is taken back (since 4.26.3). **Correct** marks its name right.
 - A race on none of the app's tracks, in FH4 and FH5, is kept now (on a new track, "Track n") and the app asks for its
   name: a sound, a notification, the Track Manager opened without taking the focus from the game. **Add** names it.
 - Two sides below it (since 4.25.1), FH4's and FH5's named tracks (filtered by Game), by game, main map first:
@@ -670,7 +671,8 @@ when most of a lap was driven; since 3.28.0 also when the race clock goes straig
 LastLap takes the lap's time without the lap number moving on (a race of 3 laps recorded only 2). Since 3.30.3 a
 finish is judged on the frame furthest into the lap, not the last one: after the finish Forza sends a few frames (the
 next race loading) with the race clock as it was, the distance back near 0 and the car elsewhere, which made every race
-look undriven, so none was kept. Such frames after a gap end the race there. A circuit whose lap number goes up at the
+look undriven, so none was kept. Such frames after a gap end the race there, but not a car reset (since 4.26.3: back
+within 10 s, the race clock run on as long, within 100 m of the distance driven and 400 m of where the car was). A circuit whose lap number goes up at the
 line (Horizon 5) finished at that line when the data stops with hardly any of the next lap driven. The log says why a
 race wasn't kept ("not a finish (…)"). A rewind (the race clock going back) is followed; a restart (the clock back near 0, or
 back at all after the data stopped) is a new race. Free roam (no race clock) records nothing.

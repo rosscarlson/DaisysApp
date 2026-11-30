@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.3**
+- **SimEffects → Analysis**: a race is kept through Forza's car reset (a few seconds away, the race clock run on, the
+  car put back near where it was): Forza Horizon 5's The Gauntlet was dropped at its first reset. FH5's The Gauntlet
+  and Horizon Baja Scramble have their starts (from the developer's rig).
+- **Track Manager**: a race renamed off a track takes back the start, length and laps it had taught that track, so
+  the next race there isn't found on it (renames made before, at the next start).
+
 **4.26.2**
 - **SimEffects → Analysis**: Forza Horizon 5's Estadio Circuit has its own start (its races were taken for Estadio
   Cross Country, entered at the same marker); where two events are entered at one marker, the race is on the one
