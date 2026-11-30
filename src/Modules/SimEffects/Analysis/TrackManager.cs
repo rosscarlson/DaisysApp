@@ -118,6 +118,25 @@ internal static class TrackManager
         // (the roads of the driver's tracks: a race on one is found by it too)
         foreach (var r in file.Reports.Where(r => r.Kind != TrackReport.Correct && r.TrackId != null && r.Points is { Length: >= 8 }))
             if (s.TrackById(r.TrackId) is { Added: true }) TrackRoutes.SetLocal(r.TrackId!, r.Points!);
+        // (since 4.26.3) what a renamed race taught the track it was taken for, taken back (renames before it too)
+        bool unlearnt = false;
+        foreach (var r in file.Reports.Where(r => r.Kind == TrackReport.Rename && !r.Imported && r.WasFound != null))
+            unlearnt |= Unlearn(s.Tracks.FirstOrDefault(t => t.Game == r.Game && t.Found.ToUniversalTime() == r.WasFound!.Value.ToUniversalTime()), r.X, r.Z, r.Laps);
+        if (unlearnt) s.Save();
+    }
+
+    /// <summary>(since 4.26.3) A track that learnt its start from a race on another (its start where that race's was,
+    /// within 10 m) back to its place, its length and laps unknown again. False: nothing learnt from it.</summary>
+    private static bool Unlearn(Track? t, float x, float z, int laps)
+    {
+        if (t is not { Added: false, Key: null, Length: > 0, Entry: { Length: 3 } e }) return false;
+        if (MathF.Sqrt((t.X - x) * (t.X - x) + (t.Z - z) * (t.Z - z)) > 10) return false;
+        Logging.Log.Here.Info($"Analysis: {t.Name}'s start, length and laps taken back (learnt from a race renamed off it)");
+        (t.X, t.Y, t.Z) = (e[0], e[1], e[2]);
+        t.Entry = null;
+        t.Length = 0;
+        if (t.Laps == laps) t.Laps = 0;
+        return true;
     }
 
     private static void Save()
@@ -254,6 +273,7 @@ internal static class TrackManager
             TrackRoutes.SetLocal(on.Id, last.Points);
             Move(race, current, on);
         }
+        if (current != null && current != on) Unlearn(current, last.X, last.Z, last.Laps);
         settings.Save();
         // (back to the name the app gave it: no change)
         if (was != null && string.Equals(was, on.Name, StringComparison.OrdinalIgnoreCase) && !on.Added)
