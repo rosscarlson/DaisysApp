@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.7**
+- **SimEffects → Analysis**: a race is kept through a car reset that puts the car up to 400 m back along the route (was
+  100 m): Forza Horizon 5's Estadio Cross Country (235 m back) was taken as ended at its reset, so neither the race nor
+  its video was kept.
+
 **4.26.6**
 - **SimEffects → Analysis → Share Manager → Account**: signed in, it shows who as and **Sign Out** only (no Server,
   User or Password boxes). In SimEffects Analysis, the account's card is titled "Forza Leader Boards".

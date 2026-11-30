@@ -675,7 +675,8 @@ public sealed class LapTracker
         // not driving in the gap (Bandai Asuma's results: 35 s, the clock 29 s on), or after a whole Horizon sprint, is
         // over too, wherever the car is
         // (since 4.26.3) not a car reset: a few seconds, the clock run on as long, the car put back on the road near
-        // where it was, a little less driven (FH5's The Gauntlet: 3.5 s, 143 m away, 13 m less; it was taken for its end)
+        // where it was, a little less driven (FH5's The Gauntlet: 3.5 s, 143 m away, 13 m less; it was taken for its end;
+        // since 4.26.7 up to 400 m less: Estadio Cross Country's 3.6 s, 124 m away, 235 m less)
         else if (!finished && now - lastLiveAt >= GapMs && rt >= lastRaceTime - 1
             && !CarReset(now, rt, f)
             && (rt < lastRaceTime + 1
@@ -976,7 +977,7 @@ public sealed class LapTracker
     }
 
     private const long ResetMs = 10_000;
-    private const float ResetBack = 100, ResetRadius = 400;
+    private const float ResetBack = 400, ResetRadius = 400;
 
     /// <summary>(since 4.26.2) Entries this close count as one event marker.</summary>
     private const float SameMarker = 10;

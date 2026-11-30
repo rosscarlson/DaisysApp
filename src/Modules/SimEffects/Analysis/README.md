@@ -672,7 +672,7 @@ LastLap takes the lap's time without the lap number moving on (a race of 3 laps 
 finish is judged on the frame furthest into the lap, not the last one: after the finish Forza sends a few frames (the
 next race loading) with the race clock as it was, the distance back near 0 and the car elsewhere, which made every race
 look undriven, so none was kept. Such frames after a gap end the race there, but not a car reset (since 4.26.3: back
-within 10 s, the race clock run on as long, within 100 m of the distance driven and 400 m of where the car was). A circuit whose lap number goes up at the
+within 10 s, the race clock run on as long, within 400 m of the distance driven, 100 m until 4.26.7, and 400 m of where the car was). A circuit whose lap number goes up at the
 line (Horizon 5) finished at that line when the data stops with hardly any of the next lap driven. The log says why a
 race wasn't kept ("not a finish (…)"). A rewind (the race clock going back) is followed; a restart (the clock back near 0, or
 back at all after the data stopped) is a new race. Free roam (no race clock) records nothing.
