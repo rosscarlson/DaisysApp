@@ -650,7 +650,8 @@ Horizon then puts it on the grid, often hundreds of metres off) comes first: wit
 event is entered (a tagged place; a track keeps its place as that after its first race, and a new track where it
 was), the race is on that track if its lap fits. A tagged place with a track's name (the track renamed to it) becomes
 that track's entry. Entries are compared on the map, height left out (since 4.10.13: Horizon lifts the car as an
-event loads). A rewind (the data stopping, then the race clock a few seconds back, the car on the road it drove) is
+event loads); entries within 10 m are one marker, and of its events the one starting nearest the race is taken (since
+4.26.2: FH5's Estadio Circuit and Estadio Cross Country). A rewind (the data stopping, then the race clock a few seconds back, the car on the road it drove) is
 the same race (since 4.10.13; it was taken for a new one); since 4.10.14 also back over the line (the lap before
 again; its lap kept once), and its session log and video go on in one file, the part driven again dropped when it's
 read (a gap left where it was; the video lines up by the clock). A track's length is measured again on its first flying lap. While a race's first lap runs, Track shows

@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.2**
+- **SimEffects → Analysis**: Forza Horizon 5's Estadio Circuit has its own start (its races were taken for Estadio
+  Cross Country, entered at the same marker); where two events are entered at one marker, the race is on the one
+  starting nearest it. From the Track Manager export of the developer's rig (its other 23 changes confirm tracks
+  4.26.1 already has).
+
 **4.26.1**
 - **SimEffects → Analysis → Track Manager**: the last race's track is picked out in whichever side it's in (a track
   already confirmed stays in Done, so a second drive of it was easy to miss); Last Race says when its track was

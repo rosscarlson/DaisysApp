@@ -946,9 +946,19 @@ public sealed class LapTracker
     /// floor: an event picked from the map is entered wherever the car was, Bandai Asuma's next to Takashiro's). (since
     /// 4.21.7) Only a track starting within <see cref="EntryReach"/> of this race's start: Edo Circuit's, picked from the
     /// map at The Gauntlet's place 12 km away, was taken for The Gauntlet's.</summary>
-    private Track? Entered(float[] e) => settings.Tracks.Where(t => OnMap(t, game, raceMap) && EntryOf(t) != null && Flat(t.X - startX, t.Z - startZ) <= EntryReach)
-        .Select(t => (t, m: EntryOf(t)!)).Select(x => (x.t, d: Flat(x.m[0] - e[0], x.m[2] - e[2])))
-        .Where(x => x.d <= settings.StartRadius).OrderBy(x => x.d).Select(x => x.t).FirstOrDefault();
+    private Track? Entered(float[] e)
+    {
+        var near = settings.Tracks.Where(t => OnMap(t, game, raceMap) && EntryOf(t) != null && Flat(t.X - startX, t.Z - startZ) <= EntryReach)
+            .Select(t => (t, m: EntryOf(t)!)).Select(x => (x.t, d: Flat(x.m[0] - e[0], x.m[2] - e[2])))
+            .Where(x => x.d <= settings.StartRadius).ToList();
+        if (near.Count == 0) return null;
+        // (since 4.26.2) events entered at one marker (FH5's Estadio Circuit and Cross Country): the one starting nearest
+        float first = near.Min(x => x.d);
+        return near.Where(x => x.d <= first + SameMarker).OrderBy(x => Flat(x.t.X - startX, x.t.Z - startZ)).First().t;
+    }
+
+    /// <summary>(since 4.26.2) Entries this close count as one event marker.</summary>
+    private const float SameMarker = 10;
 
     /// <summary>(since 4.10.13) Back in the race after a rewind (<paramref name="rt"/> its clock): past its first seconds,
     /// at most <see cref="RewindSecs"/> back, less far driven (since 4.10.14 also back over the line), away from the start.</summary>
