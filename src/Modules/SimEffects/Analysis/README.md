@@ -618,8 +618,9 @@ finished from the developer's rig); only races kept from 4.24.0 on count (`Track
 - Two sides below it (since 4.25.1), FH4's and FH5's named tracks (filtered by Game), by game, main map first:
   **To Drive**, the tracks not confirmed yet, the ones raced on since 4.24.0 at the top with how many races: pick one,
   drive it, then **Confirm** (marks its newest race correct; only once it's been raced). **Done**, the tracks
-  confirmed, or a race renamed or added onto them here, with how and when; **Undo** takes a confirm back (renames
-  stay).
+  confirmed, or a race renamed or added onto them here, with how many races, how and when; **Undo** takes a confirm
+  back (renames stay). The last race's track is picked in its side (since 4.26.1), and Last Race says "Done" with the
+  date when its track was confirmed before.
 - **Export** saves the changes made here (`TrackChanges-<driver>-<date>.json`) to send to the developer; **Import**
   reads others' (each change once; their new tracks added here too). `python tools/track_reports.py <files>` lists
   what they say; `--apply` adds their new tracks (and roads) to `Tracks.json` and `Routes.json` with the Found their

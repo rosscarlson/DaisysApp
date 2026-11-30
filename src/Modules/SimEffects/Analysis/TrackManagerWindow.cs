@@ -10,7 +10,8 @@ namespace DaisysApp.Applets.SimEffects.Analysis;
 /// Analysis: the Uploads card's), and opened by itself, behind the game, after a race on a track the app doesn't know.
 /// Last Race: its track renamed or added (only the last race raced, until the next) or marked correct. Below it two
 /// sides (since 4.25.1): To Drive, FH4's and FH5's tracks not confirmed yet (one picked, driven, then Confirm marks its
-/// newest race correct), and Done, those confirmed (Undo puts one back). Import and Export at the bottom. One window.
+/// newest race correct), and Done, those confirmed (Undo puts one back). The last race's track is picked in its side
+/// (since 4.26.1). Import and Export at the bottom. One window.
 /// </summary>
 internal sealed class TrackManagerWindow
 {
@@ -27,6 +28,8 @@ internal sealed class TrackManagerWindow
     private readonly DataGrid todo = Ui.Table(), done = Ui.Table();
     private readonly TextBlock todoHead = Ui.Header(""), doneHead = Ui.Header("");
     private bool filling;
+    // (the last race whose track was picked in its side: a new one picks again)
+    private DateTime? shown;
 
     private sealed record TodoRow(Track Track, string Game, string Map, string Name, string Type, int Laps, int Raced)
     {
@@ -34,9 +37,10 @@ internal sealed class TrackManagerWindow
         public string RacedText => Raced > 0 ? Raced.ToString(CultureInfo.CurrentCulture) : "";
     }
 
-    private sealed record DoneRow(Track Track, string Game, string Map, string Name, string Type, int Laps, string How, DateTime At, bool CanUndo)
+    private sealed record DoneRow(Track Track, string Game, string Map, string Name, string Type, int Laps, int Raced, string How, DateTime At, bool CanUndo)
     {
         public string LapsText => Laps > 0 ? Laps.ToString(CultureInfo.CurrentCulture) : "";
+        public string RacedText => Raced > 0 ? Raced.ToString(CultureInfo.CurrentCulture) : "";
         public string When => At.ToString("d", CultureInfo.CurrentCulture);
     }
 
@@ -101,12 +105,13 @@ internal sealed class TrackManagerWindow
         // Done: the tracks confirmed; Undo puts one back
         AutomationProperties.SetName(done, T("Done"));
         done.Columns.Add(Ui.Column(T("Game"), nameof(DoneRow.Game), 50));
-        done.Columns.Add(Ui.Column(T("Map"), nameof(DoneRow.Map), 90));
+        done.Columns.Add(Ui.Column(T("Map"), nameof(DoneRow.Map), 75));
         done.Columns.Add(Ui.Column(T("Name"), nameof(DoneRow.Name), -1));
-        done.Columns.Add(Ui.Column(T("Type"), nameof(DoneRow.Type), 100));
+        done.Columns.Add(Ui.Column(T("Type"), nameof(DoneRow.Type), 85));
         done.Columns.Add(Ui.Column(T("Laps"), nameof(DoneRow.LapsText), 45, nameof(DoneRow.Laps), right: true));
-        done.Columns.Add(Ui.Column(T("How"), nameof(DoneRow.How), 75));
-        done.Columns.Add(Ui.Column(T("When"), nameof(DoneRow.When), 90, nameof(DoneRow.At)));
+        done.Columns.Add(Ui.Column(T("Raced"), nameof(DoneRow.RacedText), 55, nameof(DoneRow.Raced), right: true));
+        done.Columns.Add(Ui.Column(T("How"), nameof(DoneRow.How), 70));
+        done.Columns.Add(Ui.Column(T("When"), nameof(DoneRow.When), 85, nameof(DoneRow.At)));
         undo = Ui.Button(T("Undo"), () => { if (done.SelectedItem is DoneRow r) TrackManager.Undo(r.Track); }, T("Back to drive"));
         undo.IsEnabled = false;
         done.SelectionChanged += (_, _) => undo.IsEnabled = done.SelectedItem is DoneRow { CanUndo: true };
@@ -196,6 +201,9 @@ internal sealed class TrackManagerWindow
         bool correctNow = race != null && TrackManager.IsCorrect(race);
         correctLast.IsEnabled = race != null && TrackManager.CanCorrect(race) && !correctNow && track is not { Added: true, Name.Length: 0 };
         lastNote.Text = cant ?? (race == null ? "" : StatusText(race));
+        // (its track confirmed before: in Done, no need to again)
+        if (race != null && !correctNow && track != null && TrackManager.Done(track) is { } before)
+            lastNote.Text = (lastNote.Text.Length > 0 ? lastNote.Text + " · " : "") + F("Done {0}", before.Made.ToString("d", CultureInfo.CurrentCulture));
     }
 
     private void FillSides()
@@ -211,13 +219,20 @@ internal sealed class TrackManagerWindow
         var todoRows = all.Where(x => x.Done == null).Select(x => new TodoRow(x.Track, x.Track.Game, MapOf(x.Track), x.Track.Name.Trim(),
             MapView.KindName(MapView.Kind(x.Track)), x.Track.Laps, raced.GetValueOrDefault(x.Track.Id))).OrderBy(r => r.Raced == 0).ToList();
         var doneRows = all.Where(x => x.Done != null).Select(x => new DoneRow(x.Track, x.Track.Game, MapOf(x.Track), x.Track.Name.Trim(),
-            MapView.KindName(MapView.Kind(x.Track)), x.Track.Laps, How(x.Done!), x.Done!.Made, x.Done.Kind == TrackReport.Correct)).ToList();
+            MapView.KindName(MapView.Kind(x.Track)), x.Track.Laps, raced.GetValueOrDefault(x.Track.Id), How(x.Done!), x.Done!.Made, x.Done.Kind == TrackReport.Correct)).ToList();
         todo.ItemsSource = todoRows;
         done.ItemsSource = doneRows;
         todoHead.Text = F("To Drive ({0})", todoRows.Count);
         doneHead.Text = F("Done ({0})", doneRows.Count);
         if (keepTodo != null) todo.SelectedItem = todoRows.FirstOrDefault(r => r.Track == keepTodo);
         if (keepDone != null) done.SelectedItem = doneRows.FirstOrDefault(r => r.Track == keepDone);
+        // (a new last race: its track picked in whichever side it's in, to confirm or see it's done)
+        if (TrackManager.LastRecord() is { } last && last.At != shown && settings.TrackById(last.Track) is { } lt)
+        {
+            shown = last.At;
+            if (todoRows.FirstOrDefault(r => r.Track == lt) is { } tr) { todo.SelectedItem = tr; todo.ScrollIntoView(tr); }
+            if (doneRows.FirstOrDefault(r => r.Track == lt) is { } dr) { done.SelectedItem = dr; done.ScrollIntoView(dr); }
+        }
         confirm.IsEnabled = todo.SelectedItem is TodoRow { Raced: > 0 };
         undo.IsEnabled = done.SelectedItem is DoneRow { CanUndo: true };
     }

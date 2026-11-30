@@ -3,6 +3,14 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.1**
+- **SimEffects → Analysis → Track Manager**: the last race's track is picked out in whichever side it's in (a track
+  already confirmed stays in Done, so a second drive of it was easy to miss); Last Race says when its track was
+  done; Done shows how many times each track was raced.
+- **SimEffects → Analysis**: every PC gets the starts, lengths, laps and racers the developer's rig learned for nine
+  more Forza Horizon 5 tracks (El Bosque, El Pipila Scramble, Fuera Del Camino Trail, Llanuras Sprint, Senda de
+  Montana, Tierra Prospera Circuit, Bajio and Barranca Trails, Sierra Verde Sprint).
+
 **4.26.0**
 - **SimEffects → Analysis → Output** (new, in the playback bar after Next lap): a race played back in Analysis is sent
   to every SimEffects tool as if you were driving it, so the Shaker, shift lights and overlays react to the race while

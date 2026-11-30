@@ -1178,5 +1178,6 @@
   "Send the playback to the Shaker and every tool, as if driving": "Send the playback to the Shaker and every tool, as if driving",
   "log only": "log only",
   "Play in Analysis": "Play in Analysis",
-  "A race in Analysis: plays there": "A race in Analysis: plays there"
+  "A race in Analysis: plays there": "A race in Analysis: plays there",
+  "Done {0}": "Done {0}"
 }
