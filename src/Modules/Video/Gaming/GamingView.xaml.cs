@@ -44,8 +44,8 @@ public partial class GamingView : UserControl
             Grid.SetColumn(BenchmarkCard, 0);
         }
         if (AppPaths.Product?.Hides("Video/Recording/Notes") == true) OutputText.Visibility = Visibility.Collapsed;
-        // (since SimEffects Analysis 0.6.1) Record's options on SimEffects → Analysis' Video Recording card, the drop-downs
-        // one width (Forza Horizon whole)
+        // (since SimEffects Analysis 0.6.1) Record's options elsewhere (0.6.2: Recording's settings card, so no Settings
+        // button), the drop-downs one width (Forza Horizon whole)
         if (AppPaths.Product?.Hides("Video/Recording/Record") == true)
         {
             RecordCard.Child = null;
@@ -58,6 +58,7 @@ public partial class GamingView : UserControl
                 box.HorizontalAlignment = HorizontalAlignment.Left;
             }
             ProfileText.TextAlignment = TextAlignment.Left;
+            RecordSettingsButton.Visibility = Visibility.Collapsed;
             ScreenRecordings.OfferRecordOptions(RecordBody);
             RecordBody.IsVisibleChanged += (_, _) => { if (RecordBody.IsVisible) FillApps(); ShownOrHidden(); };
         }

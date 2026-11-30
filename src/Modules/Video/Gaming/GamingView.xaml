@@ -219,7 +219,7 @@
                                         <TextBlock Text="{l:Tr 'Browse'}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
-                                <Button Margin="0,0,0,8" Click="RecordingSettings_Click" ToolTip="{l:Tr 'Folder, sound, HDR and the quality profiles, in Settings → Video → Recording'}">
+                                <Button x:Name="RecordSettingsButton" Margin="0,0,0,8" Click="RecordingSettings_Click" ToolTip="{l:Tr 'Folder, sound, HDR and the quality profiles, in Settings → Video → Recording'}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                         <TextBlock Text="{l:Tr 'Settings'}" VerticalAlignment="Center"/>

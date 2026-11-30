@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.5**
+- For SimEffects Analysis 0.6.2 (nothing changes in Daisy's App): Recording's settings card can take Record's options
+  and Analysis' race video options ("Video Recording"), and Analysis' tab there is only Uploads.
+
 **4.26.4**
 - **Video → Recording**: Record's third choice reads **App** (was "A game or program").
 - **SimEffects → Analysis** (Settings): **Delete Incomplete Sessions** (was "Delete Incomplete Race").

@@ -46,12 +46,23 @@ public static class ScreenRecordings
     }
 
     /// <summary>(since SimEffects Analysis 0.6.1) Recording's Record card's options, without its title, when a product
-    /// moves them (<c>Video/Recording/Record</c>) onto SimEffects → Analysis' Video Recording card; else null.</summary>
+    /// moves them (<c>Video/Recording/Record</c>; since 0.6.2 onto Recording's settings card, "Video Recording"); else
+    /// null.</summary>
     public static FrameworkElement? RecordOptions { get; private set; }
 
     public static void OfferRecordOptions(FrameworkElement options)
     {
         RecordOptions = options;
+        Changed?.Invoke();
+    }
+
+    /// <summary>(since SimEffects Analysis 0.6.2) Another module's options for what it records (SimEffects → Analysis'
+    /// race videos), under <see cref="RecordOptions"/> on Recording's settings card; else null.</summary>
+    public static FrameworkElement? ModuleOptions { get; private set; }
+
+    public static void OfferModuleOptions(FrameworkElement options)
+    {
+        ModuleOptions = options;
         Changed?.Invoke();
     }
 

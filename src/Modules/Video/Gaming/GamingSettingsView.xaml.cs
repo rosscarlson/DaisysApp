@@ -32,6 +32,14 @@ public partial class GamingSettingsView : UserControl
         Pages.Detach(this, OverlaySettings, RecordingSettings); // each its own sub-tab of Settings → Video
         if (AppPaths.Product?.Hides("Video/Recording/History") == true) HistorySettingsCard.Visibility = Visibility.Collapsed;
         if (AppPaths.Product?.Hides("Video/Recording/Notes") == true) EncoderNote.Visibility = Visibility.Collapsed;
+        // (since SimEffects Analysis 0.6.2) "Video Recording": Record's options and SimEffects' race videos' on top
+        if (AppPaths.Product?.Hides("Video/Recording/Record") == true)
+        {
+            RecordingHeader.Text = T("Video Recording");
+            MovedOptions.Visibility = Visibility.Visible;
+            Shell.ScreenRecordings.Changed += TakeOptions;
+            TakeOptions();
+        }
         foreach (string c in BackgroundColors) BackgroundSwatches.Children.Add(Swatch(c, () => { S.BackgroundColor = c; ApplyOverlay(); }));
         foreach (string c in TextColors) TextSwatches.Children.Add(Swatch(c, () => { S.TextColor = c; ApplyOverlay(); }));
         foreach (int fps in new[] { 30, 60, 90, 120, 144 }) FpsBox.Items.Add(new ComboBoxItem { Content = F("{0} fps", fps), Tag = fps });
@@ -55,6 +63,20 @@ public partial class GamingSettingsView : UserControl
     }
 
     private GamingSettings S => service.Settings;
+
+    /// <summary>Record's options, then another module's (SimEffects' race videos), at the top of the card.</summary>
+    private void TakeOptions()
+    {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(TakeOptions); return; }
+        foreach (var options in new[] { Shell.ScreenRecordings.RecordOptions, Shell.ScreenRecordings.ModuleOptions })
+        {
+            if (options == null || options.Parent == MovedOptions) continue;
+            (options.Parent as Panel)?.Children.Remove(options);
+            if (options.Parent is Decorator d) d.Child = null;
+            if (options == Shell.ScreenRecordings.RecordOptions) MovedOptions.Children.Insert(0, options);
+            else MovedOptions.Children.Add(options);
+        }
+    }
 
     private void Load()
     {

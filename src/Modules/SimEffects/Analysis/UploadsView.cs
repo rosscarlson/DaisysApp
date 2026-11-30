@@ -9,10 +9,10 @@ namespace DaisysApp.Applets.SimEffects.Analysis;
 /// <summary>
 /// (since SimEffects Analysis 0.4.0) The Analysis tab of a product that hides the sessions
 /// (<c>SimEffects/Analysis/Sessions</c>: they're looked at on ForzaLeaderBoard's website, each one shared by itself
-/// once signed in). Video Recording: (since 0.6.1) Recording's Record options, each race recorded, uploaded to YouTube
-/// (who can watch it; Sign In beside it until signed in), its file deleted after or not, Delete Incomplete Sessions; the
-/// ForzaLeaderBoard account; then Uploads: the latest sessions, how their share and YouTube upload
-/// went, a right-click sending one again.
+/// once signed in). Video Recording: each race recorded, uploaded to YouTube (who can watch it; Sign In beside it until
+/// signed in), its file deleted after or not, Delete Incomplete Sessions (since 0.6.2 on Settings' Video Recording card,
+/// under Record's options, when the product hides <c>Video/Recording/Record</c>; the ForzaLeaderBoard account only on
+/// Settings); then Uploads: the latest sessions, how their share and YouTube upload went, a right-click sending one again.
 /// </summary>
 internal sealed class UploadsView : UserControl
 {
@@ -23,8 +23,7 @@ internal sealed class UploadsView : UserControl
     private readonly Button youTubeSignIn = new() { Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private CancellationTokenSource? signing;
     private readonly ComboBox privacy = new() { Width = 120, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock youTubeNote = Ui.Note(""), accountText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-    private readonly Button signIn = new() { Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock youTubeNote = Ui.Note("");
     private readonly DataGrid table = Ui.Table();
     private readonly TextBlock empty = Ui.Note(T("None yet"));
     private bool showing, due;
@@ -68,32 +67,17 @@ internal sealed class UploadsView : UserControl
         incomplete.Click += (_, _) => { s.DeleteIncomplete = incomplete.IsChecked == true; s.Save(); };
         videos.Children.Add(incomplete);
 
-        var account = new StackPanel();
-        account.Children.Add(Ui.Header("ForzaLeaderBoard"));
-        var accountRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        var site = new Button { Content = T("Open the website"), Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        site.Click += (_, _) => Ui.Open(SessionServer.Website);
-        signIn.Click += (_, _) => AccountWindow.Show(this, Show);
-        DockPanel.SetDock(site, Dock.Right);
-        DockPanel.SetDock(signIn, Dock.Right);
-        accountRow.Children.Add(site);
-        accountRow.Children.Add(signIn);
-        accountRow.Children.Add(accountText);
-        account.Children.Add(accountRow);
+        // (since 0.6.2) the options on Settings' Video Recording card when Record's are there; the account only on Settings
+        bool moved = AppPaths.Product?.Hides("Video/Recording/Record") == true;
+        if (moved)
+        {
+            videos.Children.RemoveAt(0);
+            videos.Children[0].SetValue(MarginProperty, new Thickness(0, 0, 0, 8));
+            videos.Margin = new Thickness(0, 4, 0, 0);
+            DaisysApp.Shell.ScreenRecordings.OfferModuleOptions(videos);
+        }
         (status.Parent as Panel)?.Children.Remove(status);
-        status.Margin = new Thickness(0, 10, 0, 0);
-        account.Children.Add(status);
-
-        var top = new Grid();
-        top.ColumnDefinitions.Add(new ColumnDefinition());
-        top.ColumnDefinitions.Add(new ColumnDefinition());
-        var videosCard = SimUi.Card(videos);
-        videosCard.Margin = new Thickness(0, 0, 6, 12);
-        var accountCard = SimUi.Card(account);
-        accountCard.Margin = new Thickness(6, 0, 0, 12);
-        Grid.SetColumn(accountCard, 1);
-        top.Children.Add(videosCard);
-        top.Children.Add(accountCard);
+        status.Margin = new Thickness(0, 8, 0, 0);
 
         // Uploads: about ten rows, then it scrolls
         table.MaxHeight = 330;
@@ -126,9 +110,15 @@ internal sealed class UploadsView : UserControl
         uploads.Children.Add(uploadsHead);
         uploads.Children.Add(table);
         uploads.Children.Add(empty);
+        uploads.Children.Add(status);
 
         var page = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
-        page.Children.Add(top);
+        if (!moved)
+        {
+            var videosCard = SimUi.Card(videos);
+            videosCard.Margin = new Thickness(0, 0, 0, 12);
+            page.Children.Add(videosCard);
+        }
         page.Children.Add(SimUi.Card(uploads));
         Content = SimUi.Scroll(page);
 
@@ -144,20 +134,9 @@ internal sealed class UploadsView : UserControl
         SessionServer.Leaderboard.Changed += () => Dispatcher.BeginInvoke(() => { Show(); Due(); });
         YouTube.Changed += () => Dispatcher.BeginInvoke(() => { Show(); Due(); });
         DaisysApp.Shell.ScreenRecordings.Changed += Show;
-        DaisysApp.Shell.ScreenRecordings.Changed += TakeRecordOptions;
-        TakeRecordOptions();
         IsVisibleChanged += (_, _) => { if (IsVisible) { Show(); Fill(); } };
         Show();
         Fill();
-    }
-
-    /// <summary>(since 0.6.1) Recording's Record options (a product that moves them here), at the top of Video Recording.</summary>
-    private void TakeRecordOptions()
-    {
-        if (DaisysApp.Shell.ScreenRecordings.RecordOptions is not { } options || options.Parent == videos) return;
-        (options.Parent as Panel)?.Children.Remove(options);
-        if (options.Parent is Decorator d) d.Child = null;
-        videos.Children.Insert(1, options);
     }
 
     /// <summary>Signs in to YouTube in the browser (the button again cancels it); a failure under it.</summary>
@@ -205,11 +184,6 @@ internal sealed class UploadsView : UserControl
         AutomationProperties.SetName(youTubeSignIn, signing != null ? T("Cancel") : T("Sign In to YouTube"));
         youTubeNote.Text = "";
         youTubeNote.Visibility = Visibility.Collapsed;
-        var board = SessionServer.Leaderboard;
-        accountText.Text = board.SignedIn ? F("Signed in as {0}", board.Settings.User) : T("Not signed in: sessions wait to be shared");
-        accountText.FontWeight = board.SignedIn ? FontWeights.SemiBold : FontWeights.Normal;
-        accountText.SetResourceReference(TextBlock.ForegroundProperty, board.SignedIn ? "SuccessBrush" : "TextSecondaryBrush");
-        signIn.Content = board.SignedIn ? T("Account") : T("Sign In");
         showing = false;
     }
 
