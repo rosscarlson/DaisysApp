@@ -407,6 +407,9 @@ public sealed class LapTracker
         this.store = store;
     }
 
+    /// <summary>(since 4.26.3) Milliseconds now (a replay of a race log sets its own).</summary>
+    internal Func<long> Clock { get; set; } = () => Environment.TickCount64;
+
     /// <summary>The track of the race being driven (null: none, or not known before its first lap ends).</summary>
     public Track? Track { get; private set; }
 
@@ -508,7 +511,7 @@ public sealed class LapTracker
     {
         if (!inRace) return;
         if (lastRace.Sessions) EndRun("the app closing");
-        else if (!finished) { Logging.Log.Here.Info("Analysis: the app closing in a race"); Stopped(Environment.TickCount64); }
+        else if (!finished) { Logging.Log.Here.Info("Analysis: the app closing in a race"); Stopped(Clock()); }
         inRace = false;
     }
 
@@ -536,9 +539,9 @@ public sealed class LapTracker
     {
         this.game = game;
         if (f.Sessions) { FeedSessions(f); return; }
-        if (!f.HasRace || !f.Live) { if (f.HasRace) notLiveAt = Environment.TickCount64; return; }
+        if (!f.HasRace || !f.Live) { if (f.HasRace) notLiveAt = Clock(); return; }
         float rt = f.RaceTime;
-        long now = Environment.TickCount64;
+        long now = Clock();
         if (rt <= 0)
         {
             // back in free roam (or the race ended)
@@ -671,7 +674,10 @@ public sealed class LapTracker
         // run on: the app missed frames (busy), the race went on. (since 4.21.5) The clock run on after the game sent frames
         // not driving in the gap (Bandai Asuma's results: 35 s, the clock 29 s on), or after a whole Horizon sprint, is
         // over too, wherever the car is
+        // (since 4.26.3) not a car reset: a few seconds, the clock run on as long, the car put back on the road near
+        // where it was, a little less driven (FH5's The Gauntlet: 3.5 s, 143 m away, 13 m less; it was taken for its end)
         else if (!finished && now - lastLiveAt >= GapMs && rt >= lastRaceTime - 1
+            && !CarReset(now, rt, f)
             && (rt < lastRaceTime + 1
                 ? lastRace.Distance - f.Distance > 100 || Dist(f.PosX - lastRace.PosX, f.PosY - lastRace.PosY, f.PosZ - lastRace.PosZ) > SeriesRadius
                 : notLiveAt > lastLiveAt || (lapsEnded == 0 && game.StartsWith("FH", StringComparison.OrdinalIgnoreCase) && Whole(furthestDriven))))
@@ -957,6 +963,21 @@ public sealed class LapTracker
         return near.Where(x => x.d <= first + SameMarker).OrderBy(x => Flat(x.t.X - startX, x.t.Z - startZ)).First().t;
     }
 
+    /// <summary>(since 4.26.3) Back after a gap of at most <see cref="ResetMs"/>, the race clock run on about as long,
+    /// within <see cref="ResetRadius"/> of where the car was and at most <see cref="ResetBack"/> metres less driven
+    /// (or a little more): the game put the car back on the road, the race goes on.</summary>
+    private bool CarReset(long now, float rt, TelemetryFrame f)
+    {
+        long gap = now - lastLiveAt;
+        float back = lastRace.Distance - f.Distance;
+        float ran = rt - lastRaceTime;
+        return gap <= ResetMs && ran >= gap / 1000f - 1 && ran <= gap / 1000f + 1 && back <= ResetBack && back >= -ResetBack
+            && Flat(f.PosX - lastRace.PosX, f.PosZ - lastRace.PosZ) <= ResetRadius;
+    }
+
+    private const long ResetMs = 10_000;
+    private const float ResetBack = 100, ResetRadius = 400;
+
     /// <summary>(since 4.26.2) Entries this close count as one event marker.</summary>
     private const float SameMarker = 10;
 
@@ -1097,7 +1118,7 @@ public sealed class LapTracker
             if (inRace) EndRun("no session");
             return;
         }
-        long now = Environment.TickCount64;
+        long now = Clock();
         float rt = f.RaceTime;
         if (rt <= 0)
         {
