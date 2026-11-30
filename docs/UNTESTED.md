@@ -344,7 +344,7 @@ etryguard-test`: 2,862 tries in 45 s against a port that hangs up made 4 connect
 - **4.10.14 (rewinds kept in one session, incomplete races):** rewind during a race: one session in Session
   Analysis, its video whole, the charts without the part driven again. Quit a race against others mid-way: its
   session's gone (the log: "race left before its finish … its session deleted"); untick Settings → SimEffects →
-  Analysis → Delete Incomplete Race and quit another: it's kept, ending "INCOMPLETE". Built only.
+  Analysis → Delete Incomplete Sessions and quit another: it's kept, ending "INCOMPLETE". Built only.
 - **4.10.13 (rewinds, entries by map position):** race a tagged Hazard event in Hot Wheels Park and rewind during
   it: one race, on the tagged track (the log: "rewound … s"; "entered at …" without "no track's"). Built only.
 - **4.10.12 (tracks by where the event's entered, deleting a session):** in Hot Wheels Park, drive to a tagged

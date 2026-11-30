@@ -106,7 +106,6 @@
   "Tracks": "Tracks",
   "Metres from a track's start": "Metres from a track's start",
   "Start radius (m)": "Start radius (m)",
-  "Delete Incomplete Race": "Delete Incomplete Race",
   "A race left before its finish: its session and video deleted": "A race left before its finish: its session and video deleted",
   "Imperial": "Imperial",
   "Metric": "Metric",
@@ -1068,13 +1067,8 @@
   "Sign In": "Sign In",
   "Sign Out": "Sign Out",
   "Sign Up": "Sign Up",
-  "Race Videos": "Race Videos",
   "Record each race": "Record each race",
   "Who can watch it": "Who can watch it",
-  "YouTube Required for Verification": "YouTube Required for Verification",
-  "Without its video on YouTube, a race can't be verified if it's questioned": "Without its video on YouTube, a race can't be verified if it's questioned",
-  "Keep the video file": "Keep the video file",
-  "Once it's on YouTube": "Once it's on YouTube",
   "Open the website": "Open the website",
   "Uploads": "Uploads",
   "With the Recording tab's settings": "With the Recording tab's settings",
@@ -1179,5 +1173,10 @@
   "log only": "log only",
   "Play in Analysis": "Play in Analysis",
   "A race in Analysis: plays there": "A race in Analysis: plays there",
-  "Done {0}": "Done {0}"
+  "Done {0}": "Done {0}",
+  "Video Recording": "Video Recording",
+  "Delete after upload": "Delete after upload",
+  "The video file, once it's on YouTube": "The video file, once it's on YouTube",
+  "Delete Incomplete Sessions": "Delete Incomplete Sessions",
+  "Sign In to YouTube": "Sign In to YouTube"
 }

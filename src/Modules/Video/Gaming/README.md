@@ -120,7 +120,7 @@ title bar while it's running** in the shortcuts window (below) to leave it out.
 
 ## Recording
 
-Record a **monitor** (numbered as Windows numbers them, since 4.18.4), a **region** of one (**Select…**, then drag around it on one monitor; Esc cancels) or a **game or program**
+Record a **monitor** (numbered as Windows numbers them, since 4.18.4), a **region** of one (**Select…**, then drag around it on one monitor; Esc cancels) or an **App** (a game or program; "A game or program" until 4.26.4)
 (the game in front when the recording starts, or one you pick; the recording follows its window). Start and stop with
 **Record** on the tab (it reads **Stop** while recording), the tray menu, or the shortcut (Ctrl+Alt+F9 at first), which
 record what's chosen; or with a shortcut each for the monitor, the region and the game or program (since 3.37.0, none

@@ -177,7 +177,7 @@ public partial class MainWindow : Window
     {
         foreach (var name in own)
         {
-            if (name.Split('/') is not [var groupId, var toolId]
+            if (AppPaths.ProductInfo.TabId(name).Split('/') is not [var groupId, var toolId]
                 || applets.OfType<AppletGroup>().FirstOrDefault(g => ((IApplet)g).Meta.Id.Equals(groupId, StringComparison.OrdinalIgnoreCase)) is not { } group
                 || group.Tools.FirstOrDefault(t => t.Id.Equals(toolId, StringComparison.OrdinalIgnoreCase)) is not { } tool
                 || group.TakeView(tool.Id) is not { } page)
@@ -185,8 +185,10 @@ public partial class MainWindow : Window
                 Log.App.Warn($"{name}: not a sub-tab that's loaded");
                 continue;
             }
-            productTabs[name] = tool.Applet;
-            tabs.Add(name, tool.Title, tool.Icon, page);
+            var id = AppPaths.ProductInfo.TabId(name);
+            productTabs[id] = tool.Applet;
+            // (since SimEffects Analysis 0.6.1) its own title: Analysis as "Sessions"
+            tabs.Add(id, AppPaths.ProductInfo.TabTitle(name) is { } title ? Any(title) : tool.Title, tool.Icon, page);
         }
         foreach (var group in applets.OfType<AppletGroup>())
             if (group.TakeHeader() is { } header) ProductHeader.Children.Add(header);

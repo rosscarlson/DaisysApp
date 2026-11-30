@@ -9,15 +9,19 @@ namespace DaisysApp.Applets.SimEffects.Analysis;
 /// <summary>
 /// (since SimEffects Analysis 0.4.0) The Analysis tab of a product that hides the sessions
 /// (<c>SimEffects/Analysis/Sessions</c>: they're looked at on ForzaLeaderBoard's website, each one shared by itself
-/// once signed in). Race Videos: each race recorded, uploaded to YouTube (who can watch it), its file kept or not, Delete
-/// Incomplete Race; the ForzaLeaderBoard account; then Uploads: the latest sessions, how their share and YouTube upload
+/// once signed in). Video Recording: (since 0.6.1) Recording's Record options, each race recorded, uploaded to YouTube
+/// (who can watch it; Sign In beside it until signed in), its file deleted after or not, Delete Incomplete Sessions; the
+/// ForzaLeaderBoard account; then Uploads: the latest sessions, how their share and YouTube upload
 /// went, a right-click sending one again.
 /// </summary>
 internal sealed class UploadsView : UserControl
 {
     private readonly AnalysisApplet applet;
     private readonly SessionsView sessions;
-    private readonly CheckBox record, upload, keep;
+    private readonly CheckBox record, upload, deleteAfter;
+    private readonly StackPanel videos = new();
+    private readonly Button youTubeSignIn = new() { Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private CancellationTokenSource? signing;
     private readonly ComboBox privacy = new() { Width = 120, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock youTubeNote = Ui.Note(""), accountText = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly Button signIn = new() { Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -38,8 +42,7 @@ internal sealed class UploadsView : UserControl
         var s = applet.Settings;
         var all = RaceVideos.All;
 
-        var videos = new StackPanel();
-        videos.Children.Add(Ui.Header(T("Race Videos")));
+        videos.Children.Add(Ui.Header(T("Video Recording")));
         record = new CheckBox { Content = T("Record each race"), IsChecked = s.RecordVideo, Margin = new Thickness(0, 8, 0, 8) };
         ToolTipService.SetShowOnDisabled(record, true);
         record.Click += (_, _) => { applet.SetRecordVideo(record.IsChecked == true); Show(); };
@@ -52,17 +55,15 @@ internal sealed class UploadsView : UserControl
         privacy.ToolTip = T("Who can watch it");
         AutomationProperties.SetName(privacy, T("Upload as"));
         privacy.SelectionChanged += (_, _) => { if (!showing && privacy.SelectedItem is ComboBoxItem { Tag: YouTubePrivacy p }) { all.YouTubePrivacy = p; all.Save(); } };
-        videos.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(24, 0, 0, 0), Children = { upload, privacy } });
-        // (small: a race's video on YouTube is what shows it was driven as it says)
-        var verify = Ui.Note(T("YouTube Required for Verification"), new Thickness(48, 2, 0, 0));
-        verify.ToolTip = T("Without its video on YouTube, a race can't be verified if it's questioned");
-        videos.Children.Add(verify);
+        // (since 0.6.1) YouTube's Sign In beside it until signed in
+        youTubeSignIn.Click += async (_, _) => await SignInYouTube();
+        videos.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(24, 0, 0, 0), Children = { upload, privacy, youTubeSignIn } });
         youTubeNote.Margin = new Thickness(48, 2, 0, 0);
         videos.Children.Add(youTubeNote);
-        keep = new CheckBox { Content = T("Keep the video file"), IsChecked = !all.YouTubeDeleteLocal, Margin = new Thickness(24, 8, 0, 0), ToolTip = T("Once it's on YouTube") };
-        keep.Click += (_, _) => { all.YouTubeDeleteLocal = keep.IsChecked != true; all.Save(); };
-        videos.Children.Add(keep);
-        var incomplete = new CheckBox { Content = T("Delete Incomplete Race"), IsChecked = s.DeleteIncomplete, Margin = new Thickness(0, 12, 0, 0),
+        deleteAfter = new CheckBox { Content = T("Delete after upload"), IsChecked = all.YouTubeDeleteLocal, Margin = new Thickness(24, 8, 0, 0), ToolTip = T("The video file, once it's on YouTube") };
+        deleteAfter.Click += (_, _) => { all.YouTubeDeleteLocal = deleteAfter.IsChecked == true; all.Save(); };
+        videos.Children.Add(deleteAfter);
+        var incomplete = new CheckBox { Content = T("Delete Incomplete Sessions"), IsChecked = s.DeleteIncomplete, Margin = new Thickness(0, 12, 0, 0),
             ToolTip = T("A race left before its finish: its session and video deleted") };
         incomplete.Click += (_, _) => { s.DeleteIncomplete = incomplete.IsChecked == true; s.Save(); };
         videos.Children.Add(incomplete);
@@ -143,9 +144,37 @@ internal sealed class UploadsView : UserControl
         SessionServer.Leaderboard.Changed += () => Dispatcher.BeginInvoke(() => { Show(); Due(); });
         YouTube.Changed += () => Dispatcher.BeginInvoke(() => { Show(); Due(); });
         DaisysApp.Shell.ScreenRecordings.Changed += Show;
+        DaisysApp.Shell.ScreenRecordings.Changed += TakeRecordOptions;
+        TakeRecordOptions();
         IsVisibleChanged += (_, _) => { if (IsVisible) { Show(); Fill(); } };
         Show();
         Fill();
+    }
+
+    /// <summary>(since 0.6.1) Recording's Record options (a product that moves them here), at the top of Video Recording.</summary>
+    private void TakeRecordOptions()
+    {
+        if (DaisysApp.Shell.ScreenRecordings.RecordOptions is not { } options || options.Parent == videos) return;
+        (options.Parent as Panel)?.Children.Remove(options);
+        if (options.Parent is Decorator d) d.Child = null;
+        videos.Children.Insert(1, options);
+    }
+
+    /// <summary>Signs in to YouTube in the browser (the button again cancels it); a failure under it.</summary>
+    private async Task SignInYouTube()
+    {
+        if (signing != null) { signing.Cancel(); return; }
+        signing = new CancellationTokenSource();
+        Show();
+        var (ok, message) = await YouTube.SignIn(signing.Token);
+        signing.Dispose();
+        signing = null;
+        Show();
+        if (!ok && message.Length > 0)
+        {
+            youTubeNote.Text = message;
+            youTubeNote.Visibility = Visibility.Visible;
+        }
     }
 
     private static Style TipStyle(string path)
@@ -155,23 +184,27 @@ internal sealed class UploadsView : UserControl
         return style;
     }
 
-    /// <summary>The options' state: Record greyed out while Recording is off, Upload's while it isn't recording, Keep's
-    /// while it isn't uploading; YouTube's account and ForzaLeaderBoard's.</summary>
+    /// <summary>The options' state: Record greyed out while Recording is off, Upload's while it isn't recording, Delete
+    /// after upload's while it isn't uploading; YouTube's Sign In until signed in; ForzaLeaderBoard's account.</summary>
     private void Show()
     {
         showing = true;
         var all = RaceVideos.All;
         bool can = DaisysApp.Shell.ScreenRecordings.Recorder != null;
         record.IsEnabled = can;
-        record.ToolTip = can ? T("With the Recording tab's settings") : T("Needs the Recording tab");
+        record.ToolTip = DaisysApp.Shell.ScreenRecordings.RecordOptions != null ? null
+            : can ? T("With the Recording tab's settings") : T("Needs the Recording tab");
         record.IsChecked = applet.Settings.RecordVideo;
         upload.IsChecked = all.YouTubeAuto;
         upload.IsEnabled = privacy.IsEnabled = record.IsChecked == true;
         privacy.SelectedIndex = (int)all.YouTubePrivacy;
-        keep.IsChecked = !all.YouTubeDeleteLocal;
-        keep.IsEnabled = upload.IsEnabled && all.YouTubeAuto;
-        youTubeNote.Text = all.YouTubeAuto && !YouTube.SignedIn ? T("Sign in to YouTube in Settings → Accounts") : "";
-        youTubeNote.Visibility = youTubeNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        deleteAfter.IsChecked = all.YouTubeDeleteLocal;
+        deleteAfter.IsEnabled = upload.IsEnabled && all.YouTubeAuto;
+        youTubeSignIn.Visibility = YouTube.SignedIn ? Visibility.Collapsed : Visibility.Visible;
+        youTubeSignIn.Content = signing != null ? T("Cancel") : T("Sign In");
+        AutomationProperties.SetName(youTubeSignIn, signing != null ? T("Cancel") : T("Sign In to YouTube"));
+        youTubeNote.Text = "";
+        youTubeNote.Visibility = Visibility.Collapsed;
         var board = SessionServer.Leaderboard;
         accountText.Text = board.SignedIn ? F("Signed in as {0}", board.Settings.User) : T("Not signed in: sessions wait to be shared");
         accountText.FontWeight = board.SignedIn ? FontWeights.SemiBold : FontWeights.Normal;

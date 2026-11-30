@@ -45,6 +45,16 @@ public static class ScreenRecordings
         Changed?.Invoke();
     }
 
+    /// <summary>(since SimEffects Analysis 0.6.1) Recording's Record card's options, without its title, when a product
+    /// moves them (<c>Video/Recording/Record</c>) onto SimEffects → Analysis' Video Recording card; else null.</summary>
+    public static FrameworkElement? RecordOptions { get; private set; }
+
+    public static void OfferRecordOptions(FrameworkElement options)
+    {
+        RecordOptions = options;
+        Changed?.Invoke();
+    }
+
     private static volatile bool recording;
 
     /// <summary>(since Core 0.61, 4.10.7) Something in the app is recording (not the virtual webcam): the tray icon's

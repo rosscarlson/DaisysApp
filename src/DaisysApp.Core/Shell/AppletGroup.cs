@@ -120,7 +120,8 @@ public abstract class AppletGroup : IApplet
             unseen.Add(id);
             view.SetShown(id, false);
         }
-        else if (applet.SettingsView is { } page)
+        // (since SimEffects Analysis 0.6.1) its settings still a card on the product's Settings (Video's Recording)
+        if (applet.SettingsView is { } page && (!unseen.Contains(id) || AppPaths.Product?.Lists($"{meta.Id}/{id}") == true))
         {
             settingsView ??= new SubTabs();
             // in the same order as the sub-tabs

@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.4**
+- **Video → Recording**: Record's third choice reads **App** (was "A game or program").
+- **SimEffects → Analysis** (Settings): **Delete Incomplete Sessions** (was "Delete Incomplete Race").
+- For SimEffects Analysis 0.6.1: a product's tab can have its own title, Recording's Record options can go on its
+  Analysis tab (Video Recording, with YouTube's Sign In beside Upload until signed in, and **Delete after upload** in
+  place of "Keep the video file"), and a sub-tab made but not shown keeps its card in the product's Settings.
+
 **4.26.3**
 - **SimEffects → Analysis**: a race is kept through Forza's car reset (a few seconds away, the race clock run on, the
   car put back near where it was): Forza Horizon 5's The Gauntlet was dropped at its first reset. FH5's The Gauntlet

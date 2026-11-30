@@ -20,7 +20,7 @@ namespace DaisysApp.Applets.Video.Gaming;
 public partial class GamingView : UserControl
 {
     /// <summary>Whether either page is showing (the hardware is read and the numbers refreshed only then).</summary>
-    private bool Showing => OverlayPage.IsVisible || RecordingPage.IsVisible;
+    private bool Showing => OverlayPage.IsVisible || RecordingPage.IsVisible || RecordBody.IsVisible;
 
     private readonly GamingService service;
     private readonly DispatcherTimer timer;
@@ -44,6 +44,23 @@ public partial class GamingView : UserControl
             Grid.SetColumn(BenchmarkCard, 0);
         }
         if (AppPaths.Product?.Hides("Video/Recording/Notes") == true) OutputText.Visibility = Visibility.Collapsed;
+        // (since SimEffects Analysis 0.6.1) Record's options on SimEffects → Analysis' Video Recording card, the drop-downs
+        // one width (Forza Horizon whole)
+        if (AppPaths.Product?.Hides("Video/Recording/Record") == true)
+        {
+            RecordCard.Child = null;
+            RecordCard.Visibility = Visibility.Collapsed;
+            RecordBody.Children.Remove(RecordHeader);
+            RecordBody.Margin = new Thickness(0, 4, 0, 0);
+            foreach (var box in new[] { MonitorBox, AppBox, ProfileBox, OutputBox })
+            {
+                box.Width = 140;
+                box.HorizontalAlignment = HorizontalAlignment.Left;
+            }
+            ProfileText.TextAlignment = TextAlignment.Left;
+            ScreenRecordings.OfferRecordOptions(RecordBody);
+            RecordBody.IsVisibleChanged += (_, _) => { if (RecordBody.IsVisible) FillApps(); ShownOrHidden(); };
+        }
         // (since SimEffects Analysis 0.3.3) a product for one game: the game first, then Display, then Region
         if (AppPaths.Product?.Game != null)
         {

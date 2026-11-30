@@ -175,12 +175,12 @@
 
                     <!-- recording -->
                     <Border x:Name="RecordCard" Style="{StaticResource Square}" Grid.Column="2">
-                        <StackPanel>
-                            <TextBlock Text="{l:Tr 'Record'}" Style="{StaticResource CardHeader}"/>
+                        <StackPanel x:Name="RecordBody">
+                            <TextBlock x:Name="RecordHeader" Text="{l:Tr 'Record'}" Style="{StaticResource CardHeader}"/>
                             <WrapPanel x:Name="SourcePanel" Margin="0,0,0,10">
                                 <RadioButton x:Name="SourceMonitor" GroupName="Source" Content="{l:Tr 'A monitor'}" Margin="0,0,18,4" Checked="Source_Changed"/>
                                 <RadioButton x:Name="SourceRegion" GroupName="Source" Content="{l:Tr 'A region'}" Margin="0,0,18,4" Checked="Source_Changed"/>
-                                <RadioButton x:Name="SourceApp" GroupName="Source" Content="{l:Tr 'A game or program'}" Margin="0,0,0,4" Checked="Source_Changed"/>
+                                <RadioButton x:Name="SourceApp" GroupName="Source" Content="{l:Tr 'App'}" Margin="0,0,0,4" Checked="Source_Changed"/>
                             </WrapPanel>
                             <DockPanel x:Name="MonitorRow" Margin="0,0,0,10">
                                 <TextBlock Text="{l:Tr 'Monitor'}" Style="{StaticResource Label}"/>

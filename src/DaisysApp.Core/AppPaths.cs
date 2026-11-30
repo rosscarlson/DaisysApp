@@ -40,7 +40,7 @@ public static class AppPaths
         public string Icon => Path.Combine(AppContext.BaseDirectory, "app.ico");
 
         /// <summary>(since 0.2.1) Its tabs, each a group's sub-tab ("SimEffects/Analysis"), in order before Settings;
-        /// null: the modules' tabs as in Daisy's App.</summary>
+        /// (since 0.6.1) "SimEffects/Analysis=Sessions" titles it; null: the modules' tabs as in Daisy's App.</summary>
         public List<string>? Tabs { get; init; }
 
         /// <summary>Sub-tabs made but not shown (one a tab needs: Video's Overlay for Recording). Any other is left out.</summary>
@@ -73,7 +73,16 @@ public static class AppPaths
         public bool Hides(string part) => Hide?.Contains(part, StringComparer.OrdinalIgnoreCase) == true;
 
         /// <summary>A group's sub-tab is a tab of its own.</summary>
-        public bool Shows(string group, string tool) => Tabs == null || Tabs.Contains($"{group}/{tool}", StringComparer.OrdinalIgnoreCase);
+        public bool Shows(string group, string tool) => Tabs == null || Tabs.Any(t => TabId(t).Equals($"{group}/{tool}", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>A tab's sub-tab ("SimEffects/Analysis") and its own title, if it has one ("Sessions").</summary>
+        public static string TabId(string tab) => tab.Split('=', 2)[0].Trim();
+
+        public static string? TabTitle(string tab) => tab.Split('=', 2) is [_, var title] ? title.Trim() : null;
+
+        /// <summary>(since 0.6.1) Settings has this part's card ("Video/Recording"), alone or joined.</summary>
+        public bool Lists(string part) => Settings?.Any(row => row.Any(column => column.Any(name =>
+            name.Split('=', 2)[^1].Split('+').Any(n => n.Trim().Equals(part, StringComparison.OrdinalIgnoreCase))))) == true;
 
         /// <summary>A group's sub-tab is made (shown, or one a shown one needs).</summary>
         public bool Makes(string group, string tool) => Shows(group, tool) || Hidden?.Contains($"{group}/{tool}", StringComparer.OrdinalIgnoreCase) == true;
