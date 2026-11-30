@@ -42,7 +42,8 @@ internal sealed class AccountWindow
 /// one (another, such as its LAN address, for testing), and (since 4.18.3) its Port beside it (since SimEffects
 /// Analysis 0.3.0 not in a product that hides "SimEffects/Analysis/SharePort": the one set is used). Never a key: the
 /// built-in one is pinned whatever the address (4.18.0's key and Default went in 4.18.1). In <see cref="AccountWindow"/>,
-/// and (since SimEffects Analysis 0.3.0) a card on a product's Settings ("SimEffects/Analysis/Account").
+/// and (since SimEffects Analysis 0.3.0) a card on a product's Settings ("SimEffects/Analysis/Account"). (since 4.26.6)
+/// Signed in: only who as, and Sign Out.
 /// </summary>
 internal sealed class AccountPanel : StackPanel
 {
@@ -51,6 +52,7 @@ internal sealed class AccountPanel : StackPanel
     private readonly TextBox port = new() { Width = 62, Margin = new Thickness(8, 0, 0, 0) };
     private readonly TextBox user = new();
     private readonly PasswordBox password = new();
+    private readonly Grid rows = new() { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { MaxWidth = 300 }, new ColumnDefinition { Width = new GridLength(0.01, GridUnitType.Star) } } };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) };
     /// <summary>(since SimEffects Analysis 0.3.3) Sign in, or Sign out while signed in; Sign up only while not.</summary>
     private readonly Button signIn = new() { Content = T("Sign In"), Padding = new Thickness(16, 4, 16, 4) };
@@ -73,7 +75,6 @@ internal sealed class AccountPanel : StackPanel
         Children.Add(status);
         System.Windows.Automation.AutomationProperties.SetName(port, T("Port"));
         port.ToolTip = T("Port");
-        var rows = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { MaxWidth = 300 }, new ColumnDefinition { Width = new GridLength(0.01, GridUnitType.Star) } } };
         Row(rows, T("Server"), server, AppPaths.Product?.Hides("SimEffects/Analysis/SharePort") == true ? null : port);
         Row(rows, T("User"), user);
         Row(rows, T("Password"), password);
@@ -132,7 +133,7 @@ internal sealed class AccountPanel : StackPanel
         signIn.Content = signedIn ? T("Sign Out") : T("Sign In");
         if (signedIn) signIn.ClearValue(FrameworkElement.StyleProperty);
         else signIn.SetResourceReference(FrameworkElement.StyleProperty, "AccentButton");
-        signUp.Visibility = signedIn ? Visibility.Collapsed : Visibility.Visible;
+        signUp.Visibility = rows.Visibility = signedIn ? Visibility.Collapsed : Visibility.Visible;
         bool bad = problem != null || !Link.Connected && Link.Problem.Length > 0;
         status.Text = problem
             ?? (!Link.Connected && Link.Problem.Length > 0 ? T("Can't reach ForzaLeaderBoard")

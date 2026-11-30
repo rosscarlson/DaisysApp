@@ -152,7 +152,7 @@ public sealed class AnalysisApplet : IApplet
         // (since 4.18.0) "daisysapp://session/…", a website's Open in Daisy's App
         OpenFiles.Links["session"] = uri => Sessions.SessionLinks.Open(uri, view.RaceAnalysis);
         // (since SimEffects Analysis 0.3.0) the ForzaLeaderBoard account as a card on a product's Settings
-        SettingsCards.Offer(AccountCard, () => Ui.Card(new Sessions.AccountPanel(() => { }), T("ForzaLeaderBoard")));
+        SettingsCards.Offer(AccountCard, () => Ui.Card(new Sessions.AccountPanel(() => { }), T("Forza Leader Boards")));
     }
 
     private const string AccountCard = "SimEffects/Analysis/Account";

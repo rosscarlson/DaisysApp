@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.6**
+- **SimEffects → Analysis → Share Manager → Account**: signed in, it shows who as and **Sign Out** only (no Server,
+  User or Password boxes). In SimEffects Analysis, the account's card is titled "Forza Leader Boards".
+
 **4.26.5**
 - For SimEffects Analysis 0.6.2 (nothing changes in Daisy's App): Recording's settings card can take Record's options
   and Analysis' race video options ("Video Recording"), and Analysis' tab there is only Uploads.
