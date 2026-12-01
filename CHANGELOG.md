@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.9a** (local)
+- **SimEffects → Analysis** (FH5): the roads of 30 tracks a driver confirmed in the Track Manager, and the starts and
+  laps of 16 of them, so a finished race is put on the track whose road it drove even when the track it was taken for
+  at its start has no road yet: Copper Canyon Cross Country (taken for Lookout Circuit), Las Granjas Cross Country
+  (for Cordillera Trail) and Panoramica Sprint (for Urban Cross Country Circuit).
+
 **4.26.9**
 - **SimEffects → Analysis**: Forza Horizon 5's Lab event **Festival High Speed Circuit** (2 laps of 5963 m) is one
   of the app's tracks. It starts on Reservorio Sprint's grid and drives its road, so its races were kept as

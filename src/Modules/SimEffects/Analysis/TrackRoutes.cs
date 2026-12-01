@@ -104,12 +104,14 @@ internal static class TrackRoutes
     /// <summary>The track whose road <paramref name="path"/> drove, when it isn't <paramref name="own"/> (null: it is,
     /// or the roads don't say): of <paramref name="others"/> (the app's tracks starting near), one with
     /// <see cref="Match"/> of its road driven while <paramref name="own"/>'s hardly is (<see cref="Miss"/>). Only when
-    /// <paramref name="own"/>'s road is known. Tracks on one road: the one starting nearest (laps say nothing: an event's change).
+    /// <paramref name="own"/>'s road is known, or (since 4.26.9a: FH5's Copper Canyon Cross Country taken for Lookout
+    /// Circuit, 82 m nearer) the race was driven to its finish. Tracks on one road: the one starting nearest (laps say nothing: an event's change).
     /// <paramref name="whole"/>: driven to its finish (else only how much of it was on the road counts).</summary>
     public static (Track Track, float Score, float OwnScore)? Better(Track own, IEnumerable<Track> others, Path path, bool whole)
     {
-        if (path.Points.Count < 10 || Of(own) is not { } route) return null;
-        float ownScore = route.Score(path, whole);
+        var route = Of(own);
+        if (path.Points.Count < 10 || route == null && !whole) return null;
+        float ownScore = route?.Score(path, whole) ?? 0;
         if (ownScore >= Miss) return null;
         var scored = others.Where(o => o != own).Select(o => (Track: o, Route: Of(o))).Where(x => x.Route != null)
             .Select(x => (x.Track, Score: x.Route!.Score(path, whole))).OrderByDescending(x => x.Score).ToList();

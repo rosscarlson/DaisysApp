@@ -206,7 +206,7 @@ public sealed class LapStore
         var moved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (race, whole) in finished.Select(r => (r, true)).Concat(left.Select(r => (r, false))).Where(x => x.Item1.Session != null && x.Item1.Game.StartsWith("FH", StringComparison.OrdinalIgnoreCase)))
         {
-            if (tracks.FirstOrDefault(t => t.Id == race.Track) is not { Key: null } own || TrackRoutes.Of(own) == null) continue;
+            if (tracks.FirstOrDefault(t => t.Id == race.Track) is not { Key: null } own || TrackRoutes.Of(own) == null && !whole) continue;
             string file = System.IO.Path.Combine(SessionLog.Folder, race.Session!);
             if (!File.Exists(file) || TrackRoutes.Read(file) is not { Points.Count: > 0 } path) continue;
             var (sx, sz) = path.Points[0];

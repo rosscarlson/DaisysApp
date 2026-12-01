@@ -595,8 +595,8 @@ file hasn't got is taken off (its laps then "Unknown track"). A file track with 
 learnt from its first race here. A track's laps say only whether it's a lap race (2 or more) or a sprint (1), never
 how many: an event's laps change with its kind (a seasonal one's) or the driver's choice, so they don't tell tracks
 apart (4.21.15-4.23.1b did, then by the race's time) or cap a race's laps. Since 4.23.1b the road a Forza Horizon race drove decides it at the finish (`Routes.json`, the
-roads of all 83 of FH6's tracks from the developer's rig): a race taken for a track at its start whose road it hardly
-drove (under half) is put on the one whose road it did (90% of the race on it and, finished, of the road driven),
+roads of all 83 of FH6's tracks from the developer's rig; since 4.26.9a 30 of FH5's from a driver's Track Manager export): a race taken for a track at its start whose road it hardly
+drove (under half; since 4.26.9a, finished, also one whose road isn't known) is put on the one whose road it did (90% of the race on it and, finished, of the road driven),
 starting within 2 km; of tracks on one road, the one starting nearest (since 4.23.1c; their laps before). A race left partway counts
 only how much of it was on the road. The races kept before are put right the same way from their logs, once and again whenever the roads change (since
 4.23.1d, `AnalysisSettings.RoutesChecked`). Nothing adds, renames or deletes them: Current Location's name box only shows the

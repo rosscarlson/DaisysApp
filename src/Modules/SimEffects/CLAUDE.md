@@ -38,7 +38,11 @@ Read only when working in this folder. Current state and lessons; history is in 
 
 - **Road rule** (`TrackRoutes`, `Routes.json`: 83 roads, 20 m cells, ±2 reach). `Better` moves a race when its own
   road is under 50% and another's is 90% or more (finished: min of on-road and road-driven); ties go to the nearest
-  start. Kept races are re-checked whenever `Stamp` (the file's hash) changes (`RoutesChecked`).
+  start. Kept races are re-checked whenever `Stamp` (the file's hash) changes (`RoutesChecked`). 4.26.9a: FH5 has 30
+  roads (scott's export 2026-12-01: 28 confirmed, 3 renames; 16 places given his start, lap, laps; Las Granjas' place
+  was 7 km off), and a finished race taken for a track with no road moves too (all 31 of his and the rig's 12 checked:
+  `da-route-an/routecheck.py`). Lookout Circuit, Cordillera Trail have no road: their grids next to Copper Canyon's
+  and Las Granjas' still pick the nearest start.
 - **Laps never count** (4.23.1c): they only say lap race (2 or more) vs sprint; lap races keep their whole laps.
 - Tracks.json's 10-30/10-31 names often sat on a neighbour's grid; fixed by the user's drives (4.23.1d–i, 4.24.0
   Shirakawa). A rename keeps `Found`, so races follow. A race at a grid with no track isn't kept (its log stays).
