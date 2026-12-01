@@ -3,10 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.8**
+- **SimEffects → Analysis**: Forza Horizon 5's **Estadio Cross Country** has its own grid (3 laps of 5954 m, entered
+  at the same marker as Estadio Circuit, whose grid is 82 m on): its races were taken for Estadio Circuit, or for no
+  track when the event wasn't entered at its marker. Checked by replaying GAMER11's 2026-11-30 race through the
+  tracker: kept as Estadio Cross Country, 3 laps, 3:59.594, 4th of 12.
+
 **4.26.7**
-- **SimEffects → Analysis**: a race is kept through a car reset that puts the car up to 400 m back along the route (was
-  100 m): Forza Horizon 5's Estadio Cross Country (235 m back) was taken as ended at its reset, so neither the race nor
-  its video was kept.
+- **SimEffects → Analysis**: a race is kept when the game's data stops for a few seconds mid-race and comes back with
+  the car up to 400 m back along the route (was 100 m): Forza Horizon 5's Estadio Cross Country (3.6 s, 235 m back,
+  33 s in, the race driven straight through) was taken as ended there, so neither the race nor its video was kept.
 
 **4.26.6**
 - **SimEffects → Analysis → Share Manager → Account**: signed in, it shows who as and **Sign Out** only (no Server,
