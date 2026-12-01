@@ -41,7 +41,8 @@ small window since 4.13.1, from the compass on the Session card's title row (its
   the Session card ends "INCOMPLETE" (in AnalysisIncomplete.jsonl, in no table or stat). Only a race against others
   (Rivals, time trials and practice aren't) past its first 5 s, and not one that drove all of its track's known laps
   (a finish missed; since 4.20.2 known before this race, so the first race on a track, quit, counts); in iRacing and
-  the Assetto Corsas, a race session left (not a tow). Since 4.20.2 the app closing in a race ends it as the data
+  the Assetto Corsas, a race session left (not a tow); since 4.26.9 in FH4 and FH5 not one on no track, or on one
+  not named yet (kept, for the Track Manager). Since 4.20.2 the app closing in a race ends it as the data
   stopping would (finished, or left).
   Since 4.13.3 **Left Foot Braking** under it (off at first): throttle and brake together only count (the time split's
   Both, a brake zone's "throttle on too", the Both pedals mark) when both are over 40%; less is braking with the left
@@ -616,6 +617,9 @@ finished from the developer's rig); only races kept from 4.24.0 on count (`Track
   length and laps) is taken back (since 4.26.3). **Correct** marks its name right.
 - A race on none of the app's tracks, in FH4 and FH5, is kept now (on a new track, "Track n") and the app asks for its
   name: a sound, a notification, the Track Manager opened without taking the focus from the game. **Add** names it.
+  Since 4.26.9 also one the tracker had no track for at its finish, and a race taken for a sprint ("… Sprint",
+  "… Trail") that starts a second lap, unless a circuit starts on the same grid (60 m; FH5's Lab "Festival High
+  Speed Circuit", Reservorio Sprint's road twice): its laps move to it.
 - Two sides below it (since 4.25.1), FH4's and FH5's named tracks (filtered by Game), by game, main map first:
   **To Drive**, the tracks not confirmed yet, the ones raced on since 4.24.0 at the top with how many races: pick one,
   drive it, then **Confirm** (marks its newest race correct; only once it's been raced). **Done**, the tracks

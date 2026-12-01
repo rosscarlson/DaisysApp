@@ -846,6 +846,8 @@ public sealed class LapTracker
     /// <summary>(since 3.28.1) A race finished: its result (where the car started and finished) recorded.</summary>
     private void Result(TelemetryFrame f, int laps, float time)
     {
+        // (since 4.26.9) on none of the app's tracks: one added, to be named in the Track Manager (its session and video kept)
+        if (Recording && Track == null && time > 0 && TrackManager.Editable(game)) Track = Add(firstLength > 0 ? firstLength : f.Distance - raceStartDistance);
         if (!Recording || Track == null || !(time > 0))
         {
             Logging.Log.Here.Info($"Analysis: race not kept ({(!Recording ? "not recording" : Track == null ? "no track" : "no time")})");
@@ -907,6 +909,18 @@ public sealed class LapTracker
                 return;
             }
         }
+        else if (lapNo == 2 && Sprint(Track))
+        {
+            // (since 4.26.9) a sprint has no second lap: a circuit on its grid (FH5's Lab "Festival High Speed Circuit",
+            // Reservorio Sprint's road twice), or one to name in the Track Manager
+            var sprint = Track;
+            var circuit = settings.Tracks.FirstOrDefault(o => OnMap(o, game, sprint.Map) && o.Length > 0 && !Sprint(o)
+                && Flat(o.X - sprint.X, o.Z - sprint.Z) <= SameGrid) ?? Add(firstLength > 0 ? firstLength : length);
+            if (circuit == null) return;
+            Logging.Log.Here.Info($"Analysis: a second lap: not {settings.TrackName(sprint.Id)} (a sprint), {settings.TrackName(circuit.Id)}");
+            store.Retrack(sprint.Id, circuit.Id, raceAt);
+            Track = circuit;
+        }
         else if (madeHere && lapNo == 2)
         {
             Track.Length = length; // (a flying lap measures it better than the first)
@@ -925,6 +939,13 @@ public sealed class LapTracker
         store.Add(lap);
         recorded = Math.Max(recorded, lapNo);
     }
+
+    /// <summary>(since 4.26.9) A track named a sprint (Horizon's "… Sprint", "… Trail"), never raced with laps.</summary>
+    private static bool Sprint(Track? t) => t is { Key: null, Laps: <= 1 } && (t.Name.Contains("Sprint", StringComparison.OrdinalIgnoreCase)
+        || t.Name.Contains("Trail", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>(since 4.26.9) Tracks starting this close share a grid, metres.</summary>
+    private const float SameGrid = 60;
 
     /// <summary>The tracks whose races start where this one did (a named place with no race yet isn't one).</summary>
     private IEnumerable<Track> Near() => settings.Tracks.Where(t => OnMap(t, game, raceMap) && t.Length > 0 && Apart(t) <= StartRadius).OrderBy(Apart);
@@ -1006,7 +1027,8 @@ public sealed class LapTracker
     {
         if (!Recording || time <= 5 || racers <= 1) return;
         // (since 4.21.6 not one with a whole lap: it's shared, not finished, its laps counted)
-        if (settings.DeleteIncomplete && laps == 0)
+        // (since 4.26.9 not one on no track, or one not named yet: kept, for the Track Manager)
+        if (settings.DeleteIncomplete && laps == 0 && !(TrackManager.Editable(game) && (Track == null || Track is { Added: true } a && string.IsNullOrWhiteSpace(a.Name))))
         {
             Logging.Log.Here.Info($"Analysis: race left before its finish ({laps} laps, {time:0.0} s): its session deleted");
             if (Drop?.Invoke(raceAt) is { } dropped) Left?.Invoke(dropped);

@@ -3005,6 +3005,19 @@
     {
       "Game": "FH5",
       "Map": null,
+      "Name": "Festival High Speed Circuit",
+      "Type": "Road",
+      "X": -5050.36,
+      "Y": 179.39098,
+      "Z": -373.80997,
+      "Length": 5963.134,
+      "Laps": 2,
+      "Racers": 11,
+      "Found": "2026-11-30T21:24:40-05:00"
+    },
+    {
+      "Game": "FH5",
+      "Map": null,
       "Name": "Ribera Rocosa Cross Country",
       "Type": null,
       "X": -8637.086,

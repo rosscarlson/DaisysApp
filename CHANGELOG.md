@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.26.9**
+- **SimEffects → Analysis**: Forza Horizon 5's Lab event **Festival High Speed Circuit** (2 laps of 5963 m) is one
+  of the app's tracks. It starts on Reservorio Sprint's grid and drives its road, so its races were kept as
+  Reservorio Sprint. Now a race taken for a sprint that starts a second lap moves to the circuit on the same grid, or
+  to a new track to name in the Track Manager. Checked by replaying GAMER11's 2026-11-30 race: kept as Festival High
+  Speed Circuit, 2 laps, 4:25.262, 1st of 11.
+- A race on none of the app's tracks (FH4, FH5) is never dropped: finished, it's kept on a new track with no name;
+  left before its finish, **Delete Incomplete Sessions** no longer deletes it. Its session and video are kept and
+  uploaded, and the Track Manager names it and sets its type.
+
 **4.26.8**
 - **SimEffects → Analysis**: Forza Horizon 5's **Estadio Cross Country** has its own grid (3 laps of 5954 m, entered
   at the same marker as Estadio Circuit, whose grid is 82 m on): its races were taken for Estadio Circuit, or for no
