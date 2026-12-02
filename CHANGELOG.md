@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.27.2**
+- **Video → Recording**: with **Record overlays** off, the app's overlays (widgets such as SimEffects' overlays, the
+  FPS overlay, Mini Mirror's mirrors) are left out of the recorded file only: Discord's stream, screenshots and the
+  virtual webcam show them again. The recorder records the window under them on its own (the program being recorded,
+  or the game filling the screen or area; Windows 11); with no such window it records the screen as it is, overlays
+  in it.
+
 **4.27.1**
 - **SimEffects → Wheel** (Moza): connecting to a Moza base no longer stops its force feedback (from ForzaWheel or a
   game) until the game and the app are restarted. The base answers every message, and only a little of that was read,

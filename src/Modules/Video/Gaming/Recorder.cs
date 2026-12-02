@@ -262,17 +262,42 @@ internal sealed class Recorder : IDisposable
         bool cursorVisible = false;
         int cursorX = 0, cursorY = 0;
         var cursorShape = new CursorShape();
-
+        // Record overlays off (since 4.27.2): the window under them recorded on its own (the program's, or the one
+        // filling what's recorded: a game), so they're left out of the file only, not out of Discord's stream
+        WindowCapture? own = null;
+        var refused = new HashSet<IntPtr>();
+        long nextPick = 0;
+        try
+        {
         while (!stopping)
         {
             long nowTicks = Stopwatch.GetTimestamp();
             double now = (nowTicks - t0) / (double)freq;
             double due = slot * interval;
 
+            if (nowTicks >= nextPick)
+            {
+                nextPick = nowTicks + freq / 4;
+                var target = Shell.ScreenRecordings.RecordOverlays ? IntPtr.Zero : Underneath(request, monitor, crop);
+                if (target != (own?.Window ?? IntPtr.Zero))
+                {
+                    own?.Dispose();
+                    own = null;
+                    if (target != IntPtr.Zero && !refused.Contains(target))
+                    {
+                        own = WindowCapture.Open(target, s.Device!, s.Capture!.Hdr, request.Cursor);
+                        if (own == null) refused.Add(target);
+                    }
+                    if (own == null) log.Debug("Recording the screen (overlays in it)");
+                }
+            }
+
             if (now < due - 0.001)
             {
                 // wait for the next frame on screen, or the next slot
-                s.Capture!.Next((uint)Math.Max(1, (due - now) * 1000), s.Device!, s.Context!, s.Converter!, request.Cursor, cursorShape,
+                uint wait = (uint)Math.Max(1, (due - now) * 1000);
+                if (own != null) own.Next(wait, s.Context!, s.Converter!, monitor.Bounds);
+                else s.Capture!.Next(wait, s.Device!, s.Context!, s.Converter!, request.Cursor, cursorShape,
                     ref cursorVisible, ref cursorX, ref cursorY);
                 continue;
             }
@@ -309,12 +334,30 @@ internal sealed class Recorder : IDisposable
                 if (!area.IsEmpty)
                 {
                     var frameMode = s.Converter.SourceIsHdr ? mode : FrameConverter.Mode.Sdr;
-                    if (!WriteVideo(s, video, frameMode, white, area, request.Cursor && cursorVisible, cursorX, cursorY, slot, fps)) FramesDropped++;
+                    // (a window's own picture has Windows' pointer in it already)
+                    if (!WriteVideo(s, video, frameMode, white, area, request.Cursor && cursorVisible && own == null, cursorX, cursorY, slot, fps)) FramesDropped++;
                     else FramesWritten++;
                 }
             }
             slot++;
         }
+        }
+        finally { own?.Dispose(); }
+    }
+
+    /// <summary>
+    /// The window to record on its own, under the overlays: the program's, or the one in front filling what's recorded
+    /// (a game; not the app's own windows); none while nothing does (the screen, overlays in it).
+    /// </summary>
+    private static IntPtr Underneath(RecordingRequest request, MonitorInfo monitor, PixelRect crop)
+    {
+        if (request.Source == CaptureSource.App)
+            return Native.IsWindowAlive(request.Window) && !Native.IsMinimized(request.Window) ? request.Window : IntPtr.Zero;
+        var (front, pid) = Native.Foreground();
+        if (front == IntPtr.Zero || pid == Environment.ProcessId || Native.IsMinimized(front)) return IntPtr.Zero;
+        var area = new PixelRect(crop.X + monitor.Bounds.X, crop.Y + monitor.Bounds.Y, crop.Width, crop.Height);
+        var r = WindowTools.GetBounds(front);
+        return r.X <= area.X && r.Y <= area.Y && r.Right >= area.Right && r.Bottom >= area.Bottom ? front : IntPtr.Zero;
     }
 
     private bool WriteVideo(Session s, int stream, FrameConverter.Mode mode, float white, PixelRect crop, bool cursor, int cx, int cy, long slot, int fps)

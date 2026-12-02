@@ -78,7 +78,6 @@ public static class ScreenRecordings
     /// <summary>The recorder says it is (or no longer is) recording; any thread.</summary>
     public static void SetRecording(bool on)
     {
-        starting = false;
         if (recording != on)
         {
             recording = on;
@@ -89,11 +88,12 @@ public static class ScreenRecordings
 
     // ---------------------------------------------------------------- the app's overlays (since Core 0.68, 4.21.11)
 
-    private static volatile bool starting, recordOverlays = true, overlaysHidden;
+    private static volatile bool recordOverlays = true, overlaysHidden;
     private static readonly object overlayGate = new();
 
-    /// <summary>Video → Recording's Record overlays: off, the app's overlays (widgets, the FPS overlay, mirrors) are
-    /// left out of the picture while a recording runs (Windows' exclude-from-capture, set once at the start and end).</summary>
+    /// <summary>Video → Recording's Record overlays: off, the recorder records the window under the app's overlays
+    /// (widgets, the FPS overlay, mirrors) on its own, so they're left out of the file only (since 4.27.2: Windows'
+    /// exclude-from-capture, used before, left them out of Discord's stream, screenshots and the webcam too).</summary>
     public static bool RecordOverlays
     {
         get => recordOverlays;
@@ -110,7 +110,6 @@ public static class ScreenRecordings
     /// <see cref="SetRecording"/> ends it.</summary>
     public static void Starting()
     {
-        starting = true;
         UpdateOverlays();
     }
 
@@ -118,7 +117,8 @@ public static class ScreenRecordings
     {
         lock (overlayGate)
         {
-            bool hide = (starting || recording) && !recordOverlays;
+            // (never for Record overlays since 4.27.2: the recorder leaves them out itself; kept for a module's own use)
+            bool hide = false;
             if (hide == overlaysHidden) return;
             overlaysHidden = hide;
         }

@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.27.2 (Record overlays off, Discord sees them):** a harness captured a window; not a real recording. To try:
+  record a game with Record overlays off and a SimEffects overlay up, Discord streaming the screen: the overlay in
+  Discord, not in the file; HDR; alt-tab to the desktop mid-recording (the screen, overlays in).
+
 - **4.27.1 (Moza Wheel vs FFB):** built, no Moza here. To try (the friend, Pit House closed): Wheel on with ForzaWheel's
   FFB running: lights work and FFB stays; Refresh while it says it can't find the wheel.
 

@@ -135,9 +135,11 @@ Windows' communications microphone) as a **second
 audio track** (most editors show both; players play the first). The mouse pointer is recorded unless you untick it.
 **Record overlays** (Settings → Video → Recording, on to start; since 4.21.11): off, the app's own overlays (every
 widget, such as SimEffects' overlays and Performance's graphs, the FPS overlay and Mini Mirror's mirrors) are left out
-of the picture while a recording runs, so it's the screen alone. Windows leaves them out as it builds the picture
-(exclude-from-capture, set on each window as the recording starts and ends), so it costs nothing; while it records,
-they're out of the virtual webcam, screenshots and screen shares too.
+of the file, so it's the game alone; Discord's stream, screenshots and the virtual webcam still show them (since
+4.27.2; before, Windows' exclude-from-capture left them out of everything). The recorder records the window under them
+on its own (Windows' window capture, Windows 11): the program's when recording one, else the window in front while it
+fills what's recorded (a game, full screen or not). While no window does (the desktop, a program in a window smaller
+than the area), the screen is recorded as it is, overlays in it.
 
 **For other modules** (since 4.8.0): SimEffects → [Analysis](../../SimEffects/Analysis/README.md) records each race
 with what Record has chosen (Core's `Shell/ScreenRecordings`, offered while Recording is switched on): a region's
@@ -316,6 +318,7 @@ This folder is the **Overlay** and **Recording** sub-tabs (one service, two page
 | `GamingService.cs` | The game in front, its frame rate from event traces (`FrameMonitor.cs`), the PC's load (`Telemetry.cs`), logging each app's sessions (`GameLog.cs`), benchmarks |
 | `GamingView.xaml(.cs)`, `Pages.cs` | The two pages (Overlay: what's running and the overlay; Recording: load, record, benchmark, history) |
 | `OverlayWindow.cs` | The FPS overlay over games |
+| `WindowCapture.cs` | Record overlays off: one window's own picture (Windows.Graphics.Capture, through its COM interfaces), put where it is on a monitor-sized picture |
 | `Recorder.cs`, `FrameConverter.cs`, `Encoders.cs`, `AudioTrack.cs`, `RecordingImpact.cs` | Recording: desktop duplication, the GPU's crop / scale / pointer / cameras, Media Foundation's encoders, the sound tracks, what a recording costs |
 | `CameraFeed.cs`, `CameraOverlay.cs`, `CameraPlacement.cs`, `CameraLayoutWindow.cs` | Webcams over the picture, and placing them |
 | `VirtualCamera.cs`, `WebcamStartWindow.cs`, `MutedFrame.cs`, `AudioRelay.cs` | The virtual webcam (softcam), its start window, its muted picture, and its sound to a virtual cable |
