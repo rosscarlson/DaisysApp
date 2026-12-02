@@ -7,7 +7,8 @@ namespace DaisysApp.Applets.Gaming.ForzaWheel;
 /// The emulator: reads the bound controllers (about a thousand times a second while it feeds vJoy) and drives the vJoy
 /// device: its axes from the steering and pedals, its buttons from everything bound to them, its hat from the d-pad.
 /// It also reads (slowly, without feeding) while the ForzaWheel tab shows, so each binding's live value can be seen.
-/// Controllers that are unplugged are looked for again every two seconds.
+/// The controllers are Core's one reading of each (<see cref="ControllerFeed"/>, since 4.27.0), which looks for one
+/// that's unplugged every two seconds.
 /// </summary>
 internal sealed class WheelEmulator : IDisposable
 {
@@ -18,8 +19,10 @@ internal sealed class WheelEmulator : IDisposable
     private volatile bool quit, feeding, preview;
     private IntPtr window;
 
-    private readonly Dictionary<Guid, GameControllers.Reader> readers = new();
+    private readonly Dictionary<Guid, ControllerFeed.Lease> leases = new();
     private readonly Dictionary<Guid, ControllerState> states = new();
+    /// <summary>The devices whose last look gave a reading.</summary>
+    private readonly HashSet<Guid> reading = new();
     private long nextOpen;
     /// <summary>
     /// Stop's and Reopen's work left for the emulator's thread when it held the lock past a second (4.17.24): stuck in a
@@ -104,7 +107,7 @@ internal sealed class WheelEmulator : IDisposable
             try
             {
                 var wanted = settings.Config.Devices.Select(d => d.Device).ToList();
-                int open = wanted.Count(readers.ContainsKey);
+                int open = wanted.Count(reading.Contains);
                 return devices = (open, wanted.Count - open);
             }
             finally { Monitor.Exit(gate); }
@@ -186,8 +189,7 @@ internal sealed class WheelEmulator : IDisposable
         Locked(() =>
         {
             DropFfb();
-            foreach (var r in readers.Values) Close(r);
-            readers.Clear();
+            CloseAll();
             nextOpen = 0;
         });
         wake.Set();
@@ -210,10 +212,7 @@ internal sealed class WheelEmulator : IDisposable
     }
     private readonly object pendingLock = new();
 
-    /// <summary>Readers of a wheel whose driver stopped answering: kept (letting go would wait on the driver too) until the app closes.</summary>
-    private static readonly List<GameControllers.Reader> abandoned = new();
-
-    /// <summary>Force feedback stopped; if the wheel's driver didn't answer, its reader is set aside, not disposed.</summary>
+    /// <summary>Force feedback stopped; if the wheel's driver didn't answer, its reader is kept, never let go (the feed's <see cref="ControllerFeed.Lease.Keep"/>).</summary>
     private void DropFfb()
     {
         var f = ffb;
@@ -222,17 +221,16 @@ internal sealed class WheelEmulator : IDisposable
         f.Dispose();
         if (!f.Stuck) return;
         // (still read: its input works while its forces are stuck; opening it again would wait on the driver)
-        foreach (var (device, r) in readers)
-            if (r == f.Reader) ffbStuck = device;
-        lock (abandoned) abandoned.Add(f.Reader);
+        foreach (var (device, l) in leases)
+            if (l.ForceFeedback == f.Reader) { ffbStuck = device; l.Keep(); }
         Problem = F("{0} stopped taking force feedback: switch the wheel base off and on.", f.Device);
     }
 
-    private static void Close(GameControllers.Reader r)
+    private void CloseAll()
     {
-        bool kept;
-        lock (abandoned) kept = abandoned.Contains(r);
-        if (!kept) r.Dispose();
+        foreach (var l in leases.Values) l.Dispose();
+        leases.Clear();
+        reading.Clear();
     }
 
     private void EnsureThread()
@@ -290,37 +288,35 @@ internal sealed class WheelEmulator : IDisposable
                 var wheel = config.For("Steering")?.Inputs.FirstOrDefault()?.Device;
                 foreach (var (device, product, name) in config.Devices)
                 {
-                    if (readers.ContainsKey(device)) continue;
+                    if (leases.ContainsKey(device)) continue;
                     var instance = Resolve(device, product, name);
                     if (instance is not { } inst || window == IntPtr.Zero) continue;
                     // the steering wheel, while feeding with force feedback on: exclusively, with its forces made
                     bool forForce = feeding && settings.Ffb.Enabled && device == wheel && device != ffbStuck;
-                    var r = forForce ? GameControllers.Open(inst, window, forceFeedback: true) : null;
-                    if (r != null)
+                    int every = feeding ? 1 : 30;
+                    var l = forForce ? ControllerFeed.WatchForceFeedback(inst, window, every) : ControllerFeed.Watch(inst, window, every);
+                    if (l.Gone) { l.Dispose(); continue; }
+                    if (forForce)
                     {
                         ffbTried = true;
-                        ffb = ForceFeedback.Create(r, name, settings.Ffb, () => rawSteer);
+                        if (l.ForceFeedback is { } r) ffb = ForceFeedback.Create(r, name, settings.Ffb, () => rawSteer);
+                        else Logging.Log.Here.Warn($"ForzaWheel: {name} couldn't be opened exclusively for force feedback; reading it without");
                     }
-                    else if (forForce)
-                    {
-                        ffbTried = true;
-                        Logging.Log.Here.Warn($"ForzaWheel: {name} couldn't be opened exclusively for force feedback; reading it without");
-                    }
-                    r ??= GameControllers.Open(inst, window);
-                    if (r == null) continue;
-                    readers[device] = r;
+                    leases[device] = l;
                     states.TryAdd(device, new ControllerState());
                     Logging.Log.Here.Info($"ForzaWheel reading {name}{(ffb != null && device == wheel ? " (with force feedback)" : "")}");
                 }
             }
-            foreach (var (device, reader) in readers.ToList())
+            foreach (var (device, lease) in leases.ToList())
             {
-                if (reader.Read(states[device])) continue;
+                if (lease.Read(states[device])) { reading.Add(device); continue; }
+                reading.Remove(device);
+                if (!lease.Gone) continue; // (not read yet)
                 Logging.Log.Here.Warn($"ForzaWheel lost {config.Devices.FirstOrDefault(d => d.Device == device).Name}");
-                if (ffb?.Reader == reader) DropFfb();
-                Close(reader);
+                if (ffb != null && ffb.Reader == lease.ForceFeedback) DropFfb();
+                lease.Dispose();
                 if (device == ffbStuck) ffbStuck = null; // (switched off and on: its forces may be taken again)
-                readers.Remove(device);
+                leases.Remove(device);
                 nextOpen = 0;
             }
             Compute(config);
@@ -392,7 +388,7 @@ internal sealed class WheelEmulator : IDisposable
     private double? AxisValue(Binding b, bool centred)
     {
         var input = b.Inputs[0];
-        if (!states.TryGetValue(input.Device, out var s) || !readers.ContainsKey(input.Device)) return null;
+        if (!states.TryGetValue(input.Device, out var s) || !reading.Contains(input.Device)) return null;
         double x = input.Kind switch
         {
             InputRef.InputKind.Axis => s.Axes[input.Index],
@@ -416,7 +412,7 @@ internal sealed class WheelEmulator : IDisposable
     {
         foreach (var input in b.Inputs)
         {
-            if (!states.TryGetValue(input.Device, out var s) || !readers.ContainsKey(input.Device)) continue;
+            if (!states.TryGetValue(input.Device, out var s) || !reading.Contains(input.Device)) continue;
             bool on = input.Kind switch
             {
                 InputRef.InputKind.Button => s.Buttons[input.Index],
@@ -485,8 +481,7 @@ internal sealed class WheelEmulator : IDisposable
         thread?.Join(500);
         Locked(() =>
         {
-            foreach (var r in readers.Values) Close(r);
-            readers.Clear();
+            CloseAll();
         });
     }
 }

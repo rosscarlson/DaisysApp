@@ -210,7 +210,7 @@ if `ToolSwitches.IsOn(moduleId, toolId)`. Switches take effect at the next start
   results go back through a file. Tools → Disk Usage reads a drive's file table this way (`FileTableTask`). Code two modules
   need goes in Core (or DaisysApp.Shared, if it needs packages), never in another module: each module only depends on
   those. Game controllers are **DaisysApp.Controllers** (`src/DaisysApp.Controllers`, referenced as Shared is):
-  `GameControllers.List()` (made once), `Open`, `RefreshButton` and `Changed`, one DirectInput and one lock for every
+  `GameControllers.List()` (made once), `ControllerFeed.Watch` (a device's readings, read once for every module: never `Open` one to read it), `RefreshButton` and `Changed`, one DirectInput and one lock for every
   module; never list them on a timer. Watching for a game or program is Core's `Shared/RunningPrograms` (`Get()` /
   `GetAsync()`: one process list for every module, `Has`, `FirstOf`, `PidsOf`; `Foreground()`; `Windowed()` for a
   picker), never a module's own `Process.GetProcesses()` on a timer. Sound the app plays or records for itself (not

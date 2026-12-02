@@ -24,7 +24,7 @@ public static class Capture
     private sealed class Device
     {
         public required ControllerInfo Info;
-        public required GameControllers.Reader Reader;
+        public required ControllerFeed.Lease Reader;
         public ControllerState Base = new(), Now = new();
         public readonly ControllerState Last = new();
         public bool Awake;
@@ -48,9 +48,9 @@ public static class Capture
         };
         try
         {
+            // (Core's one reading of each, since 4.27.0)
             foreach (var c in GameControllers.List())
-                if (GameControllers.Open(c.Instance, window) is { } r)
-                    open.Add(new Device { Info = c, Reader = r });
+                open.Add(new Device { Info = c, Reader = ControllerFeed.Watch(c.Instance, window, 5) });
             // where everything rests: three good readings in a row (a device that never gives them is left out)
             var good = new int[open.Count];
             for (int tries = 0; tries < 25 && good.Any(g => g < 3); tries++)

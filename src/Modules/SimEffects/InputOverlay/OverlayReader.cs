@@ -12,8 +12,8 @@ public readonly record struct OverlayValues(double Steer, double Throttle, doubl
 /// <summary>
 /// Reads what the overlay draws, on its own thread while it's wanted: the module's telemetry (<see cref="SimData"/>: the
 /// profile in use's game, read once for every tool), for the speed always and for the
-/// pedals and wheel in Game mode; in Device mode the pedals and wheel from the controllers' axes (DirectInput, as
-/// ForzaWheel reads them). (Until 4.5.0 it wrote the session log Forza Analysis read; since then Analysis writes one a race.)
+/// pedals and wheel in Game mode; in Device mode the pedals and wheel from the controllers' axes (Core's one reading of
+/// each, <see cref="ControllerFeed"/>, the same one ForzaWheel reads, since 4.27.0). (Until 4.5.0 it wrote the session log Forza Analysis read; since then Analysis writes one a race.)
 /// </summary>
 internal sealed class OverlayReader : IDisposable
 {
@@ -86,8 +86,10 @@ internal sealed class OverlayReader : IDisposable
     // ---------------------------------------------------------------- the thread
 
     private ITelemetrySource? lease;
-    private readonly Dictionary<Guid, GameControllers.Reader> readers = new();
+    private readonly Dictionary<Guid, ControllerFeed.Lease> readers = new();
     private readonly Dictionary<Guid, ControllerState> states = new();
+    /// <summary>The devices whose last look gave a reading.</summary>
+    private readonly HashSet<Guid> reading = new();
     private long nextOpen;
 
     private void Loop()
@@ -140,7 +142,7 @@ internal sealed class OverlayReader : IDisposable
         {
             now = v;
             status = s;
-            receiving = device ? readers.Count > 0 : live;
+            receiving = device ? reading.Count > 0 : live;
             paused = !device && hold;
             if (live) frame.CopyTo(dash);
             dashHas = live || (hold && dashHas);
@@ -155,7 +157,7 @@ internal sealed class OverlayReader : IDisposable
     {
         var names = settings.Axes.Values.Where(a => a.Input != null).Select(a => a.Input!).GroupBy(i => i.Device).ToList();
         if (names.Count == 0) return T("No axes set");
-        var missing = names.Where(g => !readers.ContainsKey(g.Key)).Select(g => g.First().DeviceName).ToList();
+        var missing = names.Where(g => !reading.Contains(g.Key)).Select(g => g.First().DeviceName).ToList();
         return missing.Count == 0 ? F("Reading {0}", string.Join(", ", names.Select(g => g.First().DeviceName)))
             : F("{0} isn't plugged in", string.Join(", ", missing));
     }
@@ -169,15 +171,17 @@ internal sealed class OverlayReader : IDisposable
             foreach (var input in inputs.Where(a => a?.Input != null).Select(a => a!.Input!).DistinctBy(i => i.Device))
             {
                 if (readers.ContainsKey(input.Device) || window == IntPtr.Zero) continue;
-                if (Resolve(input) is not { } instance || GameControllers.Open(instance, window) is not { } r) continue;
-                readers[input.Device] = r;
+                if (Resolve(input) is not { } instance) continue;
+                readers[input.Device] = ControllerFeed.Watch(instance, window, SessionRecorder.IntervalMs / 2);
                 states.TryAdd(input.Device, new ControllerState());
                 Logging.Log.Here.Info($"Input Overlay reading {input.DeviceName}");
             }
         }
         foreach (var (device, reader) in readers.ToList())
         {
-            if (reader.Read(states[device])) continue;
+            if (reader.Read(states[device])) { reading.Add(device); continue; }
+            reading.Remove(device);
+            if (!reader.Gone) continue; // (not read yet)
             Logging.Log.Here.Warn($"Input Overlay lost {inputs.FirstOrDefault(a => a?.Input?.Device == device)?.Input?.DeviceName}");
             reader.Dispose();
             readers.Remove(device);
@@ -185,7 +189,7 @@ internal sealed class OverlayReader : IDisposable
         }
         double Value(int i)
         {
-            if (inputs[i]?.Input is not { } input || !readers.ContainsKey(input.Device) || input.Index is < 0 or > 7) return double.NaN;
+            if (inputs[i]?.Input is not { } input || !reading.Contains(input.Device) || input.Index is < 0 or > 7) return double.NaN;
             double x = states[input.Device].Axes[input.Index];
             return double.IsNaN(x) ? x : inputs[i]!.Invert ? 1 - x : x;
         }
@@ -208,6 +212,7 @@ internal sealed class OverlayReader : IDisposable
     {
         foreach (var r in readers.Values) r.Dispose();
         readers.Clear();
+        reading.Clear();
         nextOpen = 0;
     }
 

@@ -181,7 +181,11 @@ internal sealed unsafe class DiController : IController
 
     public bool Read(int[] rawValues, double[] output)
     {
-        lock (Calibrator.gate) return ReadLocked(rawValues, output);
+        // (read on the tab's tick, on the UI thread: while another call into a driver (a game's force feedback) holds
+        // the lock, this tick keeps the last reading rather than the window waiting; since 4.27.0)
+        if (!Monitor.TryEnter(Calibrator.gate, 3)) return true;
+        try { return ReadLocked(rawValues, output); }
+        finally { Monitor.Exit(Calibrator.gate); }
     }
 
     private bool ReadLocked(int[] rawValues, double[] output)

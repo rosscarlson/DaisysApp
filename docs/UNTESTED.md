@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.27.0 (controllers read once):** built and started; not run with a controller (none on PLEX). To try on the
+  rig: ForzaWheel feeding with force feedback (steering, pedals, forces, Test FFB), Button2Key, the Inputs overlay
+  in Device mode, Set, Devices' picture and Device Widget; then after hours of a game, is Devices' wheel still smooth?
+
 - **4.26.0 (Analysis' Output, races in Recordings):** tested in DaisysDev with a fake FH race (its `.frames` kept;
   Play in Analysis; the Shaker "(recording): driving", on its own tab too; pause, Output off, a log-only race). To
   try: a real race played with the shakers on (do the effects match the video?), at 2× and ½×, a race video popped out.

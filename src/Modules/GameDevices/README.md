@@ -178,7 +178,7 @@ one pretend device of each type, moving by themselves (calibrated only in memory
 | `GameDevicesApplet.cs` | The module: its sub-tab on the Gaming tab (described in Core's `Shell/TabGroups.cs`), and a hidden window for DirectInput and Windows' device messages |
 | `JoyOrder.cs` | Changing the numbers: `JoyOrder` (DirectInput's way), `ReorderTask` (as administrator, off and on in order) |
 | `DevicesHub.cs` | `Device`, `DevicesHub`: the list (Core's `GameControllers.ListAll` in `src/DaisysApp.Controllers`, with winmm's 16 numbers), a device matched to what's kept (`KnownFor`), numbers (`Numbers`), alerts (`Compare`), Set as Normal, the bubble, widgets, the read timer |
-| `LiveDevices.cs` | Reading every device on a thread of its own; the green dot |
+| `LiveDevices.cs` | Every device's readings, from Core's one reading of each (`ControllerFeed` in `src/DaisysApp.Controllers`, since 4.27.0: the same readings ForzaWheel, Button2Key and the Overlays get), looked at on a thread of its own; the green dot |
 | `DeviceKinds.cs` | The types, their roles, the guess, which axis does what (`Assign`) |
 | `DeviceActivity.cs` | The Device Widget's body: the main control (wheel, stick, lever, handbrake), and a tile per axis, buttons and hat as they're used, each fading out |
 | `DeviceArt.cs` | The pictures: one element drawn in a 480 × 280 space, shown at that size in the tab |

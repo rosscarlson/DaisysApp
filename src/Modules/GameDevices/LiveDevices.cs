@@ -3,8 +3,9 @@ using DaisysApp.Controllers;
 namespace DaisysApp.Applets.GameDevices;
 
 /// <summary>
-/// Every device plugged in, read about 30 times a second on a thread of its own while the tab or a widget shows (a slow
-/// driver holds up this thread, not the window), non-exclusively so games still see them. <see cref="Active"/> is the
+/// Every device plugged in, looked at about 30 times a second on a thread of its own while the tab or a widget shows,
+/// from Core's one reading of each (<see cref="ControllerFeed"/>, since 4.27.0: the same readings ForzaWheel, Button2Key
+/// and the Overlays get, not a copy of the device of its own). <see cref="Active"/> is the
 /// green dot: an axis that moved, or a button or hat that changed. Noise and a switch left on don't light it.
 /// </summary>
 internal sealed class LiveDevices : IDisposable
@@ -20,8 +21,8 @@ internal sealed class LiveDevices : IDisposable
         public readonly double[] Rest = new double[8];
         public readonly bool[] Last = new bool[GameControllers.MaxButtons];
         public readonly int[] LastPovs = { -1, -1, -1, -1 };
-        public GameControllers.Reader? Reader;
-        public bool Read, Failed, Remove;
+        public ControllerFeed.Lease? Lease;
+        public bool Read, Remove;
         public long LitAt = long.MinValue / 2, ChangedAt = long.MinValue / 2;
     }
 
@@ -46,7 +47,7 @@ internal sealed class LiveDevices : IDisposable
         }
     }
 
-    /// <summary>What's plugged in now; one that couldn't be read is tried again.</summary>
+    /// <summary>What's plugged in now.</summary>
     public void Follow(IEnumerable<ControllerInfo> devices)
     {
         lock (slots)
@@ -55,7 +56,6 @@ internal sealed class LiveDevices : IDisposable
             foreach (var (id, s) in slots)
             {
                 s.Remove = !now.ContainsKey(id);
-                s.Failed = false;
             }
             foreach (var (id, c) in now)
                 if (!slots.ContainsKey(id)) slots[id] = new Slot { Info = c };
@@ -88,27 +88,24 @@ internal sealed class LiveDevices : IDisposable
             {
                 foreach (var gone in slots.Where(p => p.Value.Remove).ToList())
                 {
-                    gone.Value.Reader?.Dispose();
+                    gone.Value.Lease?.Dispose();
                     slots.Remove(gone.Key);
                 }
                 list = slots.Values.ToList();
             }
             foreach (var s in list)
             {
-                if (s.Failed) continue;
                 bool fake = FakeDevices.Is(s.Info);
-                if (s.Reader == null && !fake)
-                {
-                    s.Reader = GameControllers.Open(s.Info.Instance, window);
-                    if (s.Reader == null) { s.Failed = true; continue; }
-                }
                 if (fake) FakeDevices.Read(s.Info, s.Reading);
-                else if (!s.Reader!.Read(s.Reading))
+                else
                 {
-                    s.Reader.Dispose();
-                    s.Reader = null;
-                    s.Failed = true;
-                    continue;
+                    s.Lease ??= ControllerFeed.Watch(s.Info.Instance, window, 15); // (fresher than it's looked at: no beat between the two)
+                    if (!s.Lease.Read(s.Reading))
+                    {
+                        // (not read yet, or unplugged: the feed looks for it again)
+                        if (s.Lease.Gone) lock (slots) s.Read = false;
+                        continue;
+                    }
                 }
                 lock (slots) Update(s);
             }
@@ -118,8 +115,8 @@ internal sealed class LiveDevices : IDisposable
         {
             foreach (var s in slots.Values)
             {
-                s.Reader?.Dispose();
-                s.Reader = null;
+                s.Lease?.Dispose();
+                s.Lease = null;
                 s.Read = false;
             }
         }

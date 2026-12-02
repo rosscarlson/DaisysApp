@@ -3,9 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
-**4.26.9a** (local)
-- **SimEffects → Analysis** (FH5): the roads of 30 tracks a driver confirmed in the Track Manager, and the starts and
-  laps of 16 of them, so a finished race is put on the track whose road it drove even when the track it was taken for
+**4.27.0**
+- **Game controllers are read once** for the whole app: each controller is opened once and read on one thread, and
+  ForzaWheel's emulator, Button2Key, SimEffects' Overlays, Gaming → Devices (its pictures and Device Widgets) and every
+  Set button read from that. Before, each of them opened the controller itself and read it on a thread of its own,
+  all waiting their turn for DirectInput beside the game's force feedback, so with a game running for hours the
+  Devices tab's wheel turned in jumps. A controller is read as often as the quickest of them needs (ForzaWheel's
+  emulator: every millisecond) and not at all once none is looking. Devices' Calibration no longer holds up the window
+  while the game's force feedback has DirectInput.
+- **SimEffects → Analysis** (FH5; in the 4.26.9a LAN build): the roads of 30 tracks a driver confirmed in the Track
+  Manager, and the starts and laps of 16 of them, so a finished race is put on the track whose road it drove even when the track it was taken for
   at its start has no road yet: Copper Canyon Cross Country (taken for Lookout Circuit), Las Granjas Cross Country
   (for Cordillera Trail) and Panoramica Sprint (for Urban Cross Country Circuit).
 

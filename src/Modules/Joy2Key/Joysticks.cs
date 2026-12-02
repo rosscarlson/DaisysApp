@@ -70,7 +70,7 @@ public static class Joysticks
     /// <summary>A window DirectInput reads controllers in the background for (set by the applet, on the UI thread).</summary>
     public static IntPtr Window { get; set; }
 
-    private static readonly Dictionary<Guid, GameControllers.Reader> readers = new();
+    private static readonly Dictionary<Guid, ControllerFeed.Lease> readers = new();
     public static readonly string[] AxisLetters = { "X", "Y", "Z", "R", "U", "V" };
     public static readonly string[] PovIds = { "PovUp", "PovUpRight", "PovRight", "PovDownRight", "PovDown", "PovDownLeft", "PovLeft", "PovUpLeft" };
 
@@ -249,21 +249,19 @@ public static class Joysticks
     /// it couldn't be read).</summary>
     private static bool ReadDirectInput(JoyInfo j, Guid instance, ref JoyState state)
     {
-        GameControllers.Reader? reader;
+        // (Core's one reading of the device, since 4.27.0: the same one ForzaWheel, the Overlays and Devices read)
+        ControllerFeed.Lease? reader;
         lock (readers)
         {
             if (!readers.TryGetValue(instance, out reader))
             {
                 if (Window == IntPtr.Zero) return false;
-                reader = GameControllers.Open(instance, Window);
-                if (reader == null) return false;
-                readers[instance] = reader;
+                readers[instance] = reader = ControllerFeed.Watch(instance, Window, 4);
             }
         }
         var cs = new ControllerState();
-        bool ok;
-        lock (reader) ok = reader.Read(cs);
-        if (!ok)
+        // (not read yet: read as nothing pressed, centred)
+        if (!reader.Read(cs) && reader.Gone)
         {
             lock (readers) { readers.Remove(instance); }
             reader.Dispose();

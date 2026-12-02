@@ -6,6 +6,13 @@ short (under ~8 KB): condense what's done.
 
 ## Latest
 
+- **4.27.0 (2026-12-01, the user and a friend: Devices' wheel jumpy after hours of a game, fine after a restart):**
+  Controllers 0.3 `ControllerFeed`: each controller opened once, read on one thread ("DaisysApp-Controllers") at the
+  quickest lease's rate, idle when no lease asked for 1 s; ForzaWheel (FFB lease: exclusive, `Keep()` for a stuck
+  driver; the FFB reader is disposed by its lease, after the effects), Button2Key's DI part, Overlays, Devices, Capture
+  read from it. Left on their own: Calibration (raw-mode device objects; UI-thread read now `TryEnter` 3 ms), FFB Test's
+  vJoy open, winmm (`ControllerButtons`, Button2Key's joystick-API reads). Not proven on the rig (no wheel on PLEX):
+  the cause was inferred (6+ readers per device queueing on `Gate` beside FFB, Calibration on the UI thread).
 - **4.23.0 (asked 2026-11-28: updates for PLEX, GAMER11 and Yoga from the share, not GitHub; the user still clicks
   Update):** `Updates/LanUpdates.cs`. `UpdateService.CheckAsync` = GitHub + share, newer wins (same version: later
   `Published`/`Built`); the app stages the changed files in `%LOCALAPPDATA%\DaisysApp\lan-update`, the Update task

@@ -1,6 +1,6 @@
 # Daisy's App
 
-**Version 4.26.9a** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
+**Version 4.27.0** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
 
 A multitool app for Windows: one window of small tools, each on its own tab: hardware monitoring, audio levels and
 EQ, window and screen tools, recording, network monitoring, file tools, controller mapping and racing, and AI coding
@@ -377,7 +377,8 @@ src/
                           Audio (devices, speaker layouts, mic volume, a device's volume: EndpointVolume; NAudio), Voicemeeter, Hardware (NVIDIA's GPU
                           library, Windows' counters, HDR monitors' SDR brightness, the LibreHardwareMonitor connection)
   DaisysApp.Controllers/  game controllers through DirectInput, for every module that reads them (ForzaWheel, Button2Key,
-                          SimEffects, Devices; brought as Shared is): one list, made once and again on Refresh, one lock; a control and capturing it
+                          SimEffects, Devices; brought as Shared is): one list, made once and again on Refresh, one lock; each controller opened and
+                          read once for all of them (ControllerFeed, since 4.27.0); a control and capturing it
                           (InputRef, Capture); Actions/, Button2Key's keys, actions and profiles, which Button2Key Remote uses too
   Modules/
     Directory.Build.props   makes each folder here a module (output to modules\<Name>\, references Core)
