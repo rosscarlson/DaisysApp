@@ -61,7 +61,7 @@ internal interface IWheelLights : IDisposable
 /// <summary>
 /// SimEffects → Wheel: the shift lights on a wheel's rev LEDs, from the shared <see cref="LightsRunner"/>: a Fanatec
 /// rim's (the ClubSport Steering Wheel RS's nine, and the other single-colour ones; the gear on its display if wanted)
-/// or a Moza rim's ten. Looks for the wheel when switched on, on a Refresh, and every 3 s after losing it.
+/// or a Moza rim's ten. Looks for the wheel when switched on, on its Refresh (or another module's), and every 3 s after losing it.
 /// </summary>
 public sealed class WheelApplet : IApplet
 {
@@ -139,6 +139,12 @@ public sealed class WheelApplet : IApplet
         runner.Want(Who, settings.On);
         finder.Change(settings.On ? 0 : Timeout.Infinite, Timeout.Infinite);
         if (!settings.On) Found = "";
+    }
+
+    /// <summary>Refresh: the wheel looked for now, if it isn't connected.</summary>
+    internal void LookAgain()
+    {
+        if (settings.On && !Connected) finder.Change(0, Timeout.Infinite);
     }
 
     /// <summary>The settings changed: everything sent again.</summary>
@@ -267,7 +273,9 @@ internal sealed class WheelView : UserControl
         top.Children.Add(status);
 
         var wheelPanel = new StackPanel();
-        var refresh = GameControllers.RefreshButton(T("Look for the wheel again"));
+        // (only the wheel looked for, since 4.27.1: not every controller listed again, which every module answers, beside
+        // a game's force feedback; neither make is found through that list)
+        var refresh = Ui.IconButton("", "", T("Look for the wheel again"), applet.LookAgain);
         refresh.Margin = new Thickness(0);
         wheelPanel.Children.Add(Ui.HeaderRow(T("Wheel"), refresh));
         var brand = new ComboBox { MinWidth = 140, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8) };

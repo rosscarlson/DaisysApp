@@ -2,6 +2,9 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.27.1 (Moza Wheel vs FFB):** built, no Moza here. To try (the friend, Pit House closed): Wheel on with ForzaWheel's
+  FFB running: lights work and FFB stays; Refresh while it says it can't find the wheel.
+
 - **4.27.0 (controllers read once):** built and started; not run with a controller (none on PLEX). To try on the
   rig: ForzaWheel feeding with force feedback (steering, pedals, forces, Test FFB), Button2Key, the Inputs overlay
   in Device mode, Set, Devices' picture and Device Widget; then after hours of a game, is Devices' wheel still smooth?

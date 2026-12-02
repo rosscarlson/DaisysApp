@@ -156,6 +156,15 @@ internal sealed class SerialLink : IBoardLink
         return read;
     }
 
+    /// <summary>Reads and drops whatever has come in, without waiting (a device that answers every message, read only
+    /// now and then, backs up: a Moza base stops, its force feedback too, since 4.27.1).</summary>
+    public void Drain()
+    {
+        var buffer = new byte[512];
+        for (int i = 0; i < 16 && ClearCommError(handle, out _, out var stat) && stat.cbInQue > 0; i++)
+            if (!ReadFile(handle, buffer, (int)Math.Min(stat.cbInQue, (uint)buffer.Length), out int read, IntPtr.Zero) || read == 0) break;
+    }
+
     /// <summary>Changes the speed without closing the port (closing it would restart an Uno).</summary>
     public void SetBaud(int baud)
     {
@@ -181,6 +190,9 @@ internal sealed class SerialLink : IBoardLink
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct COMSTAT { public uint Flags, cbInQue, cbOutQue; }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct COMMTIMEOUTS
     {
         public uint ReadIntervalTimeout, ReadTotalTimeoutMultiplier, ReadTotalTimeoutConstant, WriteTotalTimeoutMultiplier, WriteTotalTimeoutConstant;
@@ -194,6 +206,8 @@ internal sealed class SerialLink : IBoardLink
     private static extern bool SetCommState(SafeFileHandle h, ref DCB dcb);
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool SetCommTimeouts(SafeFileHandle h, ref COMMTIMEOUTS t);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool ClearCommError(SafeFileHandle h, out uint errors, out COMSTAT stat);
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool PurgeComm(SafeFileHandle h, uint flags);
     [DllImport("kernel32.dll", SetLastError = true)]

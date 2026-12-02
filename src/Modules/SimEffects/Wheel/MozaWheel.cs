@@ -24,11 +24,13 @@ internal sealed class MozaWheel : IWheelLights
     private readonly byte device;
     private readonly bool newer;
     private readonly byte? mode;
+    /// <summary>The least time between two updates (since 4.27.1: one each frame, the base's answers unread, stopped the
+    /// base, and its force feedback with it, until the game and the app were restarted).</summary>
+    private const int MinGapMs = 50;
     private readonly (byte R, byte G, byte B)[] palette = new (byte, byte, byte)[10];
-    private readonly byte[] drain = new byte[256];
     private int lastBits = -1;
     private bool paletteSent;
-    private long lastSent, lastDrain;
+    private long lastSent;
 
     public string Name { get; }
     public int Leds => 10;
@@ -44,6 +46,7 @@ internal sealed class MozaWheel : IWheelLights
         Name = name;
         // the LEDs follow what's sent, not the wheel's own RPM
         Send(Write, device, newer ? ModeNew : ModeOld, 1);
+        link.Drain();
     }
 
     /// <summary>The first Moza rim answering on a Moza COM port, or null; <paramref name="why"/> when there's none.</summary>
@@ -132,6 +135,11 @@ internal sealed class MozaWheel : IWheelLights
     {
         try
         {
+            // (what the wheel says back isn't needed, but every message is answered: all of it read each time, so
+            // nothing backs up in the base)
+            link.Drain();
+            long now = Environment.TickCount64;
+            if (!force && now - lastSent < MinGapMs) return true;
             int bits = 0;
             bool recolour = force || !paletteSent;
             for (int i = 0; i < Math.Min(leds.Length, Leds); i++)
@@ -142,7 +150,6 @@ internal sealed class MozaWheel : IWheelLights
                 if (palette[i] != leds[i]) { palette[i] = leds[i]; recolour = true; }
             }
             // (sent again each second, as Pit House does, else when it changes)
-            long now = Environment.TickCount64;
             if (newer && recolour)
             {
                 for (int half = 0; half < 2; half++)
@@ -164,8 +171,6 @@ internal sealed class MozaWheel : IWheelLights
             else Send(Telemetry, device, LitOld, (byte)(bits >> 24), (byte)(bits >> 16), (byte)(bits >> 8), (byte)bits);
             lastBits = bits;
             lastSent = now;
-            // (what the wheel says back isn't needed: read once a second so it doesn't pile up; a read can wait 20 ms)
-            if (now - lastDrain >= 1000) { lastDrain = now; link.Read(drain); }
             return true;
         }
         catch (IOException) { return false; }

@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.27.1**
+- **SimEffects → Wheel** (Moza): connecting to a Moza base no longer stops its force feedback (from ForzaWheel or a
+  game) until the game and the app are restarted. The base answers every message, and only a little of that was read,
+  once a second, while the LEDs were sent every frame: now everything it says is read before each update, and the
+  LEDs are sent at most 20 times a second. The Wheel's **Refresh** only looks for the wheel again, rather than listing
+  every game controller again for every module.
+
 **4.27.0**
 - **Game controllers are read once** for the whole app: each controller is opened once and read on one thread, and
   ForzaWheel's emulator, Button2Key, SimEffects' Overlays, Gaming → Devices (its pictures and Device Widgets) and every

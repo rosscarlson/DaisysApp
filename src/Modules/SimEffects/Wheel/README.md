@@ -28,6 +28,11 @@ Fanatec wheels themselves). Switch the game's own wheel LEDs off, or set the Fan
 A Moza base's port is one program's at a time: while Moza Pit House has it, it says so (close Pit House, then
 Refresh); while the Wheel has it, Pit House can't reach the base.
 
+**A Moza base's force feedback** (since 4.27.1): the base answers every message, and Moza bases stop (force feedback
+too, until the game and the app were restarted) when those answers aren't read. Everything it says is now read before
+each update, and the LEDs are sent at most 20 times a second. Refresh only looks for the wheel again (until 4.27.0 it
+listed every game controller again too, which every module answers).
+
 **A Fanatec base that stops taking reports** (since 4.17.19): the LEDs are sent at most 20 times a second, and a
 report the base doesn't take within a quarter of a second stops the sending ("switch it off and on"; looked for again
 every 30 s). On the rig the base stopped taking them, and ForzaWheel's force feedback with them, twice in one evening

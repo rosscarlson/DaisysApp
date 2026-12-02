@@ -85,6 +85,10 @@ Read only when working in this folder. Current state and lessons; history is in 
 - PowerShell 5.1 mangles `"` in `git commit -m`: use `-F file`. Stage only your files (another session shares the
   index).
 - A HID write to the Fanatec base must never block (overlapped, 250 ms, `CancelIoEx`).
+- Moza (4.27.1, a friend, Pit House closed, FFB through ForzaWheel): the Wheel connecting killed FFB until game + app
+  restart. Cause inferred (no Moza here): `Show` wrote every frame and read 256 B of the base's answers a second;
+  now `SerialLink.Drain()` (ClearCommError, no wait) before each update, 50 ms minimum gap; Refresh = `LookAgain`
+  (no `GameControllers.RefreshAsync`). If it still happens: try without the mode write, or another rim id (21).
 
 ## Waiting on the user (`docs/UNTESTED.md`)
 
