@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.28.2**
+- **Hardware → GPU Assign**: a program kept on a GPU takes its helpers along (the other programs in its numbered
+  folder): Discord's stream is encoded by `gpu_encoder_helper.exe` (in `app-1.0.…\modules\discord_voice-1\`), which
+  started with each stream on Windows' default GPU while Discord stayed on the one picked. Its value is written with
+  Discord's (and an update's as it lands); a helper on another card shows the program as **On GPU *n*: restart it**
+  (the tooltip names the helper), and **Restart** ends the helpers too.
+
 **4.28.1**
 - **Hardware → GPU Assign**: **Add…** also lists every other running program (**Other running programs**: helpers
   without a window, such as Discord's `discord_clips.exe`, which starts with a stream) and takes a typed name (**Type

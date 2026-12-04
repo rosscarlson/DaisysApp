@@ -27,8 +27,11 @@ public sealed class GpuRule
 /// <summary>A graphics card: its number as the app counts them (GPU 0, GPU 1, as Performance shows), name and ids.</summary>
 public sealed record Gpu(long Luid, int Index, string Name, string Adapter);
 
-/// <summary>A kept program now: running or not, the card it's using (null: none yet, or not running), and whether that's the wrong one.</summary>
-public sealed record GpuStatus(bool Running, Gpu? On, bool Wrong);
+/// <summary>
+/// A kept program now: running or not, the card it's using (null: none yet, or not running), whether that's the wrong
+/// one, and (since 4.28.2) which of its helpers is on it (null: the program itself), such as Discord's gpu_encoder_helper.exe.
+/// </summary>
+public sealed record GpuStatus(bool Running, Gpu? On, bool Wrong, string? Who = null);
 
 /// <summary>Saved in %APPDATA%\DaisysApp\GpuAssign.json (since 4.28.0; Performance.json's GpuRules before).</summary>
 public sealed class GpuAssignSettings
@@ -62,7 +65,9 @@ public sealed class GpuAssignSettings
 /// Which graphics card a program runs on (GPU Assign, and Performance's Restart on…): Windows' own setting (Settings →
 /// Display → Graphics), a value per program file in <c>HKCU\Software\Microsoft\DirectX\UserGpuPreferences</c>, which a
 /// program reads as it starts. It's Windows' Specific GPU (<c>SpecificAdapter=VEN&amp;DEV&amp;SUBSYS;GpuPreference=1073741824;</c>),
-/// so any card can be picked, not only "power saving" or "high performance". A program that updates into a new folder
+/// so any card can be picked, not only "power saving" or "high performance". A program in a numbered folder takes the
+/// other programs in it along (since 4.28.2: its helpers, such as Discord's gpu_encoder_helper.exe, which encodes a
+/// stream, in <c>app-1.0.9268\modules\discord_voice-1\…</c>). A program that updates into a new folder
 /// each time (Discord's <c>app-1.0.9…</c>) would lose it, so the choice is kept by the program's name and written again
 /// for each copy of it in the folder above a numbered folder: at the start, as soon as an update puts a new one there,
 /// and for any copy seen running. While a kept program runs, the card it uses is read every 10 s (Windows' GPU Process
@@ -80,6 +85,8 @@ public sealed partial class GpuPrefs
     private const string BadgeId = "GpuAssign";
     private readonly GpuAssignSettings settings = GpuAssignSettings.Load();
     private readonly Dictionary<string, FileSystemWatcher> watchers = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Each kept program's helpers' file names (the other programs in its numbered folders), found as it's watched.</summary>
+    private readonly Dictionary<string, HashSet<string>> helpers = new(StringComparer.OrdinalIgnoreCase);
     private readonly object gate = new();
     private Dictionary<string, GpuStatus> statuses = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<Gpu>? gpus;
@@ -187,9 +194,13 @@ public sealed partial class GpuPrefs
         string name = System.IO.Path.GetFileName(path);
         if (!settings.Rules.Remove(name, out var rule)) return;
         settings.Save();
+        var helperFiles = Helpers(name, rule).ToList();
         lock (watchers)
+        {
             if (watchers.Remove(name, out var w)) w.Dispose();
-        foreach (var file in Copies(name, rule).Append(path).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)) Write(file, null);
+            helpers.Remove(name);
+        }
+        foreach (var file in Copies(name, rule).Concat(helperFiles).Append(path).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)) Write(file, null);
         Log.Here.Info($"GPU Assign: {name} no longer kept on a graphics card");
         Check();
     }
@@ -209,6 +220,9 @@ public sealed partial class GpuPrefs
     {
         var running = Process.GetProcessesByName(System.IO.Path.GetFileNameWithoutExtension(name)).ToList();
         string? path = running.Select(p => PerformanceView.ImagePath(p.Id)).FirstOrDefault(p => p != null) ?? settings.Rules.GetValueOrDefault(name)?.Path;
+        if (settings.Rules.GetValueOrDefault(name) is { } rule)
+            foreach (var (pid, _) in HelperPids(RunningPrograms.Get(0), name, rule))
+                try { running.Add(Process.GetProcessById(pid)); } catch { }
         if (path == null || !File.Exists(path)) throw new FileNotFoundException(F("{0} wasn't found", name));
         var pids = running.Select(p => p.Id).ToHashSet();
         foreach (var p in running.OrderBy(p => { try { return pids.Contains(ParentOf(p)) ? 0 : 1; } catch { return 0; } }))
@@ -275,6 +289,7 @@ public sealed partial class GpuPrefs
             {
                 var pids = snap.PidsOf(name);
                 if (pids.Count == 0) { now[name] = new GpuStatus(false, null, false); continue; }
+                var family = pids.Select(p => (Pid: p, Name: "")).Concat(HelperPids(snap, name, rule)).ToList();
                 foreach (var path in pids.Select(PerformanceView.ImagePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     Write(path, rule);
@@ -287,11 +302,20 @@ public sealed partial class GpuPrefs
                     }
                 }
                 memory ??= Memory();
-                var perCard = new Dictionary<long, double>();
-                foreach (var ((pid, luid), bytes) in memory)
-                    if (pids.Contains(pid)) perCard[luid] = perCard.GetValueOrDefault(luid) + bytes;
-                var on = perCard.Where(c => c.Value > 0).OrderByDescending(c => c.Value).Select(c => Gpus.FirstOrDefault(g => g.Luid == c.Key)).FirstOrDefault();
-                now[name] = new GpuStatus(true, on, on != null && !on.Adapter.Equals(rule.Adapter, StringComparison.OrdinalIgnoreCase));
+                // Each process's card (the one it has the most on): the program's own, or the first on another card
+                Gpu? on = null;
+                string? who = null;
+                bool off = false;
+                foreach (var (pid, helper) in family)
+                {
+                    var card = memory.Where(m => m.Key.Pid == pid && m.Value > 0).OrderByDescending(m => m.Value)
+                        .Select(m => Gpus.FirstOrDefault(g => g.Luid == m.Key.Luid)).FirstOrDefault();
+                    if (card == null) continue;
+                    off = !card.Adapter.Equals(rule.Adapter, StringComparison.OrdinalIgnoreCase);
+                    if (off || on == null) (on, who) = (card, helper.Length > 0 ? helper : null);
+                    if (off) break;
+                }
+                now[name] = new GpuStatus(true, on, off, off ? who : null);
             }
 
             bool changed;
@@ -300,7 +324,7 @@ public sealed partial class GpuPrefs
                 changed = now.Count != statuses.Count || now.Any(s => statuses.GetValueOrDefault(s.Key) != s.Value);
                 foreach (var (name, s) in now)
                     if (s.Wrong && statuses.GetValueOrDefault(name)?.Wrong != true)
-                        Log.Here.Warn($"GPU Assign: {name} is on GPU {s.On!.Index} {s.On.Name}, not {settings.Rules.GetValueOrDefault(name)?.Gpu}: restart it");
+                        Log.Here.Warn($"GPU Assign: {name}{(s.Who != null ? $" ({s.Who})" : "")} is on GPU {s.On!.Index} {s.On.Name}, not {settings.Rules.GetValueOrDefault(name)?.Gpu}: restart it");
                 statuses = now;
             }
             var wrong = now.Where(s => s.Value.Wrong).Select(s => System.IO.Path.GetFileNameWithoutExtension(s.Key)).ToList();
@@ -374,6 +398,46 @@ public sealed partial class GpuPrefs
     }
 
     /// <summary>
+    /// (Since 4.28.2) The folder above the numbered one a program's file is in itself (Discord.exe's, not a helper's),
+    /// else null: its helpers are the other programs in the numbered folders below it.
+    /// </summary>
+    private static string? HelperRoot(GpuRule rule)
+    {
+        string? folder = System.IO.Path.GetDirectoryName(rule.Path);
+        return folder != null && Regex.IsMatch(System.IO.Path.GetFileName(folder), @"\d+\.\d+") && Directory.GetParent(folder) is { Parent: not null } up
+            ? up.FullName : null;
+    }
+
+    /// <summary>A file one of <paramref name="name"/>'s helpers: a program in a folder below its root, another name, not kept itself.</summary>
+    private bool IsHelper(string name, string root, string path) =>
+        path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+        && path.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(System.IO.Path.GetDirectoryName(path), root, StringComparison.OrdinalIgnoreCase)
+        && !System.IO.Path.GetFileName(path).Equals(name, StringComparison.OrdinalIgnoreCase)
+        && !settings.Rules.ContainsKey(System.IO.Path.GetFileName(path));
+
+    /// <summary>A kept program's helpers' files (none for a program not in a numbered folder).</summary>
+    private IEnumerable<string> Helpers(string name, GpuRule rule) =>
+        rule.Path.Length > 0 && HelperRoot(rule) is { } root ? Find(root, "*.exe", true).Where(f => IsHelper(name, root, f)).ToList() : [];
+
+    /// <summary>A kept program's helpers running (their files checked: in its folder), each with its file's name; their values written.</summary>
+    private List<(int Pid, string Name)> HelperPids(RunningPrograms.Snapshot snap, string name, GpuRule rule)
+    {
+        var found = new List<(int, string)>();
+        if (rule.Path.Length == 0 || HelperRoot(rule) is not { } root) return found;
+        string[] names;
+        lock (watchers) names = helpers.GetValueOrDefault(name)?.ToArray() ?? [];
+        foreach (var helper in names)
+            foreach (var pid in snap.PidsOf(helper))
+                if (PerformanceView.ImagePath(pid) is { } path && IsHelper(name, root, path))
+                {
+                    Write(path, rule);
+                    found.Add((pid, helper));
+                }
+        return found;
+    }
+
+    /// <summary>
     /// Writes the rule for every copy there is, and watches for new ones: a file of its name, or a folder with one in it
     /// (an update unpacked elsewhere and moved into place).
     /// </summary>
@@ -381,6 +445,10 @@ public sealed partial class GpuPrefs
     {
         foreach (var file in Copies(name, rule)) Write(file, rule);
         if (rule.Path.Length == 0) return;
+        var found = Helpers(name, rule).ToList();
+        foreach (var file in found) Write(file, rule);
+        string? helperRoot = HelperRoot(rule);
+        lock (watchers) helpers[name] = found.Select(f => System.IO.Path.GetFileName(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         lock (watchers)
         {
             if (watchers.ContainsKey(name)) return;
@@ -393,7 +461,19 @@ public sealed partial class GpuPrefs
                 {
                     if (!settings.Rules.TryGetValue(name, out var r)) return;
                     if (System.IO.Path.GetFileName(path).Equals(name, StringComparison.OrdinalIgnoreCase)) Write(path, r);
-                    else if (Directory.Exists(path)) foreach (var file in Find(path, name, true)) Write(file, r);
+                    else if (Directory.Exists(path))
+                    {
+                        foreach (var file in Find(path, name, true)) Write(file, r);
+                        foreach (var file in Find(path, "*.exe", true)) Helper(file, r);
+                    }
+                    else Helper(path, r);
+                }
+                // A helper of an update (Discord's gpu_encoder_helper.exe in app-1.0.9269\modules\…)
+                void Helper(string path, GpuRule r)
+                {
+                    if (helperRoot == null || !IsHelper(name, helperRoot, path)) return;
+                    Write(path, r);
+                    lock (watchers) if (helpers.TryGetValue(name, out var names)) names.Add(System.IO.Path.GetFileName(path));
                 }
                 w.Created += (_, e) => Seen(e.FullPath);
                 w.Renamed += (_, e) => Seen(e.FullPath);

@@ -137,7 +137,7 @@ public sealed class GpuAssignApplet : IApplet
             { Wrong: true } => F("On GPU {0}: restart it", status.On.Index),
             _ => F("On GPU {0}", status.On.Index),
         };
-        now.ToolTip = status?.On?.Name;
+        now.ToolTip = status?.Who is { } who ? $"{who}: {status.On?.Name}" : status?.On?.Name;
         if (status?.Wrong == true) now.Foreground = Ui.Brush(TitleBadges.Amber);
         else now.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
 

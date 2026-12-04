@@ -21,3 +21,10 @@ Notes for work in this module (Claude Code reads this file only when it works in
   (clips: `app-x\modules\discord_clips-1\discord_clips\`); copies found recursively (depth 8); the watcher (one per
   name, a dictionary under a lock) also takes folders created/renamed in. The prompt is a child window of the main
   one in UIA.
+- **4.28.2 (asked: Discord still switched to GPU 0 as a stream started, discord_clips.exe kept too):** the stream's
+  encoder is `gpu_encoder_helper.exe` in `discord_voice-1` (Discord's own exes: also DiscordHookHelper(64),
+  DiscordSystemHelper, audio_effects_helper, discord_clips, sentry-crash, updater_launcher). A rule whose file is
+  directly in a numbered folder (`HelperRoot`) writes every other .exe below the root (not the root's own Update.exe
+  or stub, nor names kept themselves); names cached in `helpers` for the 10 s check, which now takes each process's
+  main card and flags the first on another (`GpuStatus.Who`). Whether Discord then encodes on that card is untested
+  (one GPU here); if not, Discord picks its encoder card itself and only Windows' default card would move it.

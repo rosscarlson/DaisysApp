@@ -16,9 +16,15 @@ GPU Assign keeps the choice by the program's name, and sets Windows' own setting
   so it starts on the card it should;
 - for any copy seen running, whatever folder it's in (one that came while the app wasn't running).
 
+**Its helpers too** (since 4.28.2). A program in a numbered folder takes the other programs in it along, its own and
+its updates': Discord's stream isn't encoded by `Discord.exe` but by `gpu_encoder_helper.exe`
+(`app-1.0.9268\modules\discord_voice-1\discord_voice\`), started with each stream, which stayed on Windows' default
+card; `discord_clips.exe`, `DiscordHookHelper.exe` and the others go with it too. A helper kept on its own card (added
+itself) keeps that one.
+
 **The list.** Each program, with its card (pick another in the list), and what it's on now: **Not running**,
-**Running** (not using a card yet), **On GPU *n*** or, in amber, **On GPU *n*: restart it** with **Restart**, which
-ends every copy of it and starts it again from the file it ran from, on its own card. **Add…** lists the programs with
+**Running** (not using a card yet), **On GPU *n*** or, in amber, **On GPU *n*: restart it** (the program or one of its helpers: the tooltip names
+which) with **Restart**, which ends every copy of it and its helpers and starts it again from the file it ran from, on its own card. **Add…** lists the programs with
 a window, then **Other running programs** (every other process, helpers without a window too), or **Type a name…**
 (`discord_clips.exe`, for one that isn't running now: its file is looked for in the folders of the programs already
 kept, Discord's for its helpers, else found when it first runs); then its card. **Remove** (Confirm?) hands the choice back to Windows, for every copy.

@@ -2,6 +2,11 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.28.2 (GPU Assign: helpers):** tested in DaisysDev with a fake app (`app-2.0.1\GpaMain.exe`, a GPU-using
+  helper in `modules\voice-1\voice\`): the helper's value written, one in a moved-in update and one written in place,
+  the helper on the wrong card shown (tooltip names it), Restart ends it, Remove clears them all. To try on the two-GPU
+  PC: with Discord.exe kept, start a stream: Task Manager shows `gpu_encoder_helper.exe` on the GPU picked, no bubble.
+
 - **4.28.1 (GPU Assign: any process, typed names):** tested in DaisysDev with a fake Discord tree: Other running
   programs (216, no System), Type a name… for a helper under `app-1.0.1\modules\clips-1\clips\` found through the
   kept program's folder, an update folder moved in and one unpacked in place. To try: Add… → Type a name… →
