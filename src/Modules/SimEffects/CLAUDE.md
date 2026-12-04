@@ -11,6 +11,7 @@ Read only when working in this folder. Current state and lessons; history is in 
   (exact, then without "N- ", then before " ("), L/R entries together. Volume shortcut ids are `Device:{Key}` now
   (ids aren't stored: keys live in the device). Tested in DaisysDev (fixture `%APPDATA%\DaisysDev\BassShaker.json`
   given fake ids, restored after; scripts `%LOCALAPPDATA%\Temp\da-4273-test\shot.ps1`, `edit.ps1`).
+- **Next:** the user tries it on the rig after a restart (docs/UNTESTED.md). Two identical devices stay for Hardware.
 
 ## 4.26.0: Analysis' Output, races in Recordings (asked and released 2026-11-29)
 
@@ -22,18 +23,11 @@ Read only when working in this folder. Current state and lessons; history is in 
   doesn't pause. Recordings lists `RaceFeed.Races()` (Analysis' `Items`, not imported), Play → `SimEffectsApplet.Current.Select` +
   `AnalysisApplet.PlayRace` (lap 0 = whole session). Tested in DaisysDev with `%TEMP%\da426\fake_race.py 8000 20 3`.
 
-## 4.25.0: every PC's tracks are GAMER11's (asked and released 2026-11-28)
+## 4.25.0: every PC's tracks are GAMER11's (released 2026-11-28)
 
-- **Asked:** after the user drove the last six FH6 tracks: update `Downloads\Tracks.md` (FH5 first), then "update to
-  4.25 and fully release, making sure ALL clients use the database from Gamer11", unless anything is uncertain.
-- **Did:** rig copy `D:\Temp\rig-2026-11-28i` (prompt11). All six recognised (Legend Island, Cherry Field Trail,
-  Hirosaki/Horizon Stadium/Sotoyama/Sunflower Scramble); their roads added (`Routes.json` 83 of 83). `Tracks.json`
-  made the rig's `Analysis.json` (13 FH5 starts, entries and lengths learnt on 11-26 solo runs, laps, racers; FH6
-  racers): `dbdiff.py` now shows no difference. Cherry Field Trail laps 3 → 1 (a sprint; its 3 came from an 11-23 Horizon
-  Stadium Scramble race kept on it, which `Rerouted` now moves: the only move, harness and Python agree). Tracks.md
-  regenerated (`tracksmd.py`). Scripts in `%LOCALAPPDATA%\Temp\da-route-an\` (apply25, cherry, bump25).
-- **Left as is:** FH5 Castillo Del Mar (1 lap; an 11-20 2-lap race kept on it) and Narai-Juku run as 1 lap: the Track
-  Manager's job. Not yet tried live: the Track Manager's popup, Rename/Add, Export→Import.
+- `Tracks.json` made the rig's `Analysis.json`; `Routes.json` 83 of 83 (scripts `%LOCALAPPDATA%\Temp\da-route-an\`).
+  Left: FH5 Castillo Del Mar and Narai-Juku run as 1 lap (the Track Manager's job). Not tried live: the Track
+  Manager's popup, Rename/Add, Export→Import.
 
 ## 4.24.0: Track Manager (released 2026-11-28)
 
