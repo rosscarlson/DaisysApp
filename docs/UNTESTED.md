@@ -2,6 +2,11 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.28.1 (GPU Assign: any process, typed names):** tested in DaisysDev with a fake Discord tree: Other running
+  programs (216, no System), Type a name… for a helper under `app-1.0.1\modules\clips-1\clips\` found through the
+  kept program's folder, an update folder moved in and one unpacked in place. To try: Add… → Type a name… →
+  `discord_clips.exe` (with Discord.exe kept already), start a stream: no bubble, Task Manager agrees.
+
 - **4.28.0 (Hardware → GPU Assign):** tested in DaisysDev on PLEX (one GPU): rules moved from Performance.json, the
   value written for an update's new copy (a fake `app-1.0.2`) within a second, the wrong-GPU bubble and amber row,
   Add… and Remove by UIA, Restart of a test program. Not tested with two GPUs. To try on the PC with two: Hardware →

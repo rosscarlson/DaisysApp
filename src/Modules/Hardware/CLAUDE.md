@@ -14,3 +14,10 @@ Notes for work in this module (Claude Code reads this file only when it works in
   DaisysDev on PLEX (one GPU; fake adapter `10DE&FFFF&0` to get "wrong"): migration, watcher (fake `app-1.0.2`),
   bubble (an owned window: PrintWindow of the main one misses it, UIA finds it), Add…/Remove (ConfirmButton:
   Invoke twice)/Restart by UIA. Untested with two GPUs.
+- **4.28.1 (asked: discord_clips.exe, started with a stream, on the wrong GPU, not in Add's list; all processes or a
+  typed name):** Add… menu: Type a name… (`Ui.Prompt`), windowed programs, Other running programs (`RunningPrograms`
+  names are bare: ".exe" added; Idle/System/Registry/… left out). `ChooseByName`: running file, else found under the
+  kept rules' roots, else Path "" until seen running (then watched). `Root` walks up 4 folders for `\d+\.\d+`
+  (clips: `app-x\modules\discord_clips-1\discord_clips\`); copies found recursively (depth 8); the watcher (one per
+  name, a dictionary under a lock) also takes folders created/renamed in. The prompt is a child window of the main
+  one in UIA.

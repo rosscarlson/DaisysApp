@@ -9,14 +9,19 @@ then `app-1.0.9269\…`): after each update it starts on Windows' default card a
 
 GPU Assign keeps the choice by the program's name, and sets Windows' own setting for every copy of it:
 
-- for each copy in the folder above a numbered one (`Discord\app-…`), when the app starts;
-- for an update's new copy as soon as it's written, before the program starts it, so it starts on the card it should;
+- for each copy anywhere in the folder above a numbered one (`Discord\app-…`, its helpers too, such as
+  `app-1.0.9268\modules\discord_clips-1\discord_clips\discord_clips.exe`, which starts with a stream), when the app
+  starts;
+- for an update's new copy as soon as it's written (or its folder moved into place), before the program starts it,
+  so it starts on the card it should;
 - for any copy seen running, whatever folder it's in (one that came while the app wasn't running).
 
 **The list.** Each program, with its card (pick another in the list), and what it's on now: **Not running**,
 **Running** (not using a card yet), **On GPU *n*** or, in amber, **On GPU *n*: restart it** with **Restart**, which
 ends every copy of it and starts it again from the file it ran from, on its own card. **Add…** lists the programs with
-a window: pick one, then its card. **Remove** (Confirm?) hands the choice back to Windows, for every copy.
+a window, then **Other running programs** (every other process, helpers without a window too), or **Type a name…**
+(`discord_clips.exe`, for one that isn't running now: its file is looked for in the folders of the programs already
+kept, Discord's for its helpers, else found when it first runs); then its card. **Remove** (Confirm?) hands the choice back to Windows, for every copy.
 
 **The title bar.** While a program is on another card than its own, an amber **GPU: Discord** bubble shows (all of them,
 by name); a click opens this tab. **Title bar bubble** turns it off.

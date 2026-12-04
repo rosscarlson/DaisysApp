@@ -79,7 +79,7 @@ public sealed partial class GpuPrefs
     private const string MemoryCounter = @"\GPU Process Memory(*)\Total Committed";
     private const string BadgeId = "GpuAssign";
     private readonly GpuAssignSettings settings = GpuAssignSettings.Load();
-    private readonly List<FileSystemWatcher> watchers = new();
+    private readonly Dictionary<string, FileSystemWatcher> watchers = new(StringComparer.OrdinalIgnoreCase);
     private readonly object gate = new();
     private Dictionary<string, GpuStatus> statuses = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<Gpu>? gpus;
@@ -141,8 +141,11 @@ public sealed partial class GpuPrefs
         lock (gate) if (users == 0 || --users > 0) return;
         timer?.Dispose();
         timer = null;
-        foreach (var w in watchers) w.Dispose();
-        watchers.Clear();
+        lock (watchers)
+        {
+            foreach (var w in watchers.Values) w.Dispose();
+            watchers.Clear();
+        }
         query?.Dispose();
         query = null;
         TitleBadges.Set(BadgeId, null);
@@ -152,15 +155,29 @@ public sealed partial class GpuPrefs
     public GpuRule? RuleFor(string path) => settings.Rules.GetValueOrDefault(System.IO.Path.GetFileName(path));
 
     /// <summary>Keeps <paramref name="path"/>'s program (and its copies after updates) on <paramref name="gpu"/>.</summary>
-    public void Choose(string path, Gpu gpu)
+    public void Choose(string path, Gpu gpu) => Choose(System.IO.Path.GetFileName(path), path, gpu);
+
+    /// <summary>
+    /// (Since 4.28.1) Keeps a program on <paramref name="gpu"/> by its name ("discord_clips.exe"), typed or picked:
+    /// its file is the one running, else one found in the folders of the programs kept already (Discord's helpers
+    /// are in its own), else none until it's seen running.
+    /// </summary>
+    public void ChooseByName(string name, Gpu gpu)
     {
-        string name = System.IO.Path.GetFileName(path);
+        string? path = RunningPrograms.Get().PidsOf(name).Select(PerformanceView.ImagePath).FirstOrDefault(p => p != null)
+            ?? settings.Rules.Values.Where(r => r.Path.Length > 0).Select(r => Root(r.Path, out _)).Distinct(StringComparer.OrdinalIgnoreCase)
+                .SelectMany(root => Find(root, name, true)).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        Choose(name, path ?? "", gpu);
+    }
+
+    private void Choose(string name, string path, Gpu gpu)
+    {
         var rule = new GpuRule { Path = path, Adapter = gpu.Adapter, Gpu = gpu.Name };
         settings.Rules[name] = rule;
         settings.Save();
-        Write(path, rule);
+        if (path.Length > 0) Write(path, rule);
         Watch(name, rule);
-        Log.Here.Info($"GPU Assign: {name} kept on GPU {gpu.Index} {gpu.Name} ({gpu.Adapter}, {path})");
+        Log.Here.Info($"GPU Assign: {name} kept on GPU {gpu.Index} {gpu.Name} ({gpu.Adapter}, {(path.Length > 0 ? path : "its file not found yet")})");
         Check();
     }
 
@@ -170,8 +187,9 @@ public sealed partial class GpuPrefs
         string name = System.IO.Path.GetFileName(path);
         if (!settings.Rules.Remove(name, out var rule)) return;
         settings.Save();
-        foreach (var w in watchers.Where(w => w.Filter.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList()) { w.Dispose(); watchers.Remove(w); }
-        foreach (var file in Copies(name, rule).Append(path).Distinct(StringComparer.OrdinalIgnoreCase)) Write(file, null);
+        lock (watchers)
+            if (watchers.Remove(name, out var w)) w.Dispose();
+        foreach (var file in Copies(name, rule).Append(path).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)) Write(file, null);
         Log.Here.Info($"GPU Assign: {name} no longer kept on a graphics card");
         Check();
     }
@@ -260,7 +278,13 @@ public sealed partial class GpuPrefs
                 foreach (var path in pids.Select(PerformanceView.ImagePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     Write(path, rule);
-                    if (!path.Equals(rule.Path, StringComparison.OrdinalIgnoreCase)) { rule.Path = path; settings.Save(); }
+                    if (!path.Equals(rule.Path, StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool first = rule.Path.Length == 0;
+                        rule.Path = path;
+                        settings.Save();
+                        if (first) Watch(name, rule);
+                    }
                 }
                 memory ??= Memory();
                 var perCard = new Dictionary<long, double>();
@@ -312,43 +336,72 @@ public sealed partial class GpuPrefs
     [GeneratedRegex(@"^pid_(\d+)_luid_(0x[0-9a-f]+)_(0x[0-9a-f]+)_", RegexOptions.IgnoreCase)]
     private static partial Regex InstanceName();
 
-    /// <summary>The folder a program's updates land in: the one above a numbered folder ("app-1.0.9205"), else its own.</summary>
+    /// <summary>
+    /// The folder a program's updates land in: the one above a numbered folder ("app-1.0.9205") its file is in, or in
+    /// a few folders down (Discord's helpers: <c>app-1.0.9268\modules\discord_clips-1\discord_clips\</c>), else its own.
+    /// </summary>
     private static string Root(string path, out bool deep)
     {
         string folder = System.IO.Path.GetDirectoryName(path) ?? "";
-        deep = Regex.IsMatch(System.IO.Path.GetFileName(folder), @"\d+\.\d+") && Directory.GetParent(folder) is not null;
-        return deep ? Directory.GetParent(folder)!.FullName : folder;
+        var d = new DirectoryInfo(folder);
+        for (int up = 0; up < 4 && d?.Parent?.Parent != null; up++, d = d.Parent)
+            if (Regex.IsMatch(d.Name, @"\d+\.\d+"))
+            {
+                deep = true;
+                return d.Parent!.FullName;
+            }
+        deep = false;
+        return folder;
     }
 
-    private static IEnumerable<string> Copies(string name, GpuRule rule)
+    /// <summary>The copies of a program (<paramref name="name"/>) in a folder, and in every folder in it if <paramref name="deep"/>.</summary>
+    private static IEnumerable<string> Find(string folder, string name, bool deep)
     {
         try
         {
-            string root = Root(rule.Path, out bool deep);
-            if (!Directory.Exists(root)) return [];
-            var found = Directory.EnumerateFiles(root, name).ToList();
-            if (deep) foreach (var sub in Directory.EnumerateDirectories(root)) found.AddRange(Directory.EnumerateFiles(sub, name));
-            return found;
+            return Directory.Exists(folder)
+                ? Directory.EnumerateFiles(folder, name, new EnumerationOptions { RecurseSubdirectories = deep, IgnoreInaccessible = true, MaxRecursionDepth = 8 }).ToList()
+                : [];
         }
         catch { return []; }
     }
 
-    /// <summary>Writes the rule for every copy there is, and watches for new ones.</summary>
+    private static IEnumerable<string> Copies(string name, GpuRule rule)
+    {
+        if (rule.Path.Length == 0) return [];
+        string root = Root(rule.Path, out bool deep);
+        return Find(root, name, deep);
+    }
+
+    /// <summary>
+    /// Writes the rule for every copy there is, and watches for new ones: a file of its name, or a folder with one in it
+    /// (an update unpacked elsewhere and moved into place).
+    /// </summary>
     private void Watch(string name, GpuRule rule)
     {
         foreach (var file in Copies(name, rule)) Write(file, rule);
-        if (watchers.Any(w => w.Filter.Equals(name, StringComparison.OrdinalIgnoreCase))) return;
-        try
+        if (rule.Path.Length == 0) return;
+        lock (watchers)
         {
-            string root = Root(rule.Path, out bool deep);
-            if (!Directory.Exists(root)) return;
-            var w = new FileSystemWatcher(root, name) { IncludeSubdirectories = deep, NotifyFilter = NotifyFilters.FileName };
-            w.Created += (_, e) => { if (settings.Rules.TryGetValue(name, out var r)) Write(e.FullPath, r); };
-            w.Renamed += (_, e) => { if (settings.Rules.TryGetValue(name, out var r)) Write(e.FullPath, r); };
-            w.EnableRaisingEvents = true;
-            watchers.Add(w);
+            if (watchers.ContainsKey(name)) return;
+            try
+            {
+                string root = Root(rule.Path, out bool deep);
+                if (!Directory.Exists(root)) return;
+                var w = new FileSystemWatcher(root) { IncludeSubdirectories = deep, NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName };
+                void Seen(string path)
+                {
+                    if (!settings.Rules.TryGetValue(name, out var r)) return;
+                    if (System.IO.Path.GetFileName(path).Equals(name, StringComparison.OrdinalIgnoreCase)) Write(path, r);
+                    else if (Directory.Exists(path)) foreach (var file in Find(path, name, true)) Write(file, r);
+                }
+                w.Created += (_, e) => Seen(e.FullPath);
+                w.Renamed += (_, e) => Seen(e.FullPath);
+                w.EnableRaisingEvents = true;
+                watchers[name] = w;
+            }
+            catch (Exception ex) { Log.Here.Debug(() => $"GPU Assign: watching for {name}: {ex.Message}"); }
         }
-        catch (Exception ex) { Log.Here.Debug(() => $"GPU Assign: watching for {name}: {ex.Message}"); }
     }
 
     /// <summary>Sets a program file's card (null takes it out), keeping the value's other settings (HDR and the like).</summary>

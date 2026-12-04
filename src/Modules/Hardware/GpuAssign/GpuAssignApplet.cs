@@ -23,7 +23,7 @@ public sealed class GpuAssignApplet : IApplet
     public GpuAssignApplet()
     {
         Button add = null!;
-        add = Ui.IconButton("", T("Add…"), T("Pick a running program, then its GPU"), () => Add(add), accent: true);
+        add = Ui.IconButton("", T("Add…"), T("Pick a program, then its GPU"), () => Add(add), accent: true);
         var bubble = new CheckBox { Content = T("Title bar bubble"), IsChecked = prefs.Settings.Bubble, Margin = new Thickness(0, 14, 0, 0),
             ToolTip = T("While a program is on the wrong GPU") };
         Ui.OnToggle(bubble, prefs.SetBubble);
@@ -47,22 +47,50 @@ public sealed class GpuAssignApplet : IApplet
 
     private void Changed() => view.Dispatcher.BeginInvoke(Show);
 
-    /// <summary>A running program (the programs with a window), then the GPU to keep it on.</summary>
+    /// <summary>
+    /// A program: typed (Type a name…), one with a window, or any other running (since 4.28.1: helpers such as
+    /// discord_clips.exe have none); then the GPU to keep it on.
+    /// </summary>
     private void Add(FrameworkElement anchor)
     {
-        Ui.ProgramMenu(anchor, prefs.Settings.Rules.Keys, name =>
+        var kept = prefs.Settings.Rules.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
+        MenuItem Item(string text, Action click, bool on = true)
         {
-            string? path = RunningPrograms.Get().PidsOf(name).Select(PerformanceView.ImagePath).FirstOrDefault(p => p != null);
-            if (path == null) { Problem(F("{0}'s file couldn't be read", name)); return; }
-            var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
-            foreach (var g in prefs.Gpus)
-            {
-                var item = new MenuItem { Header = Label(g) };
-                item.Click += (_, _) => prefs.Choose(path, g);
-                menu.Items.Add(item);
-            }
-            menu.IsOpen = true;
-        });
+            var item = new MenuItem { Header = text, IsEnabled = on };
+            item.Click += (_, _) => click();
+            return item;
+        }
+        menu.Items.Add(Item(T("Type a name…"), () =>
+        {
+            var typed = Ui.Prompt(view, T("Add a program"), T("Its file's name, e.g. discord_clips.exe"), "", T("Next"));
+            var list = new List<string>();
+            if (typed != null && Ui.AddPrograms(list, [typed])) PickGpu(anchor, list[0]);
+        }));
+        menu.Items.Add(new Separator());
+        var windowed = RunningPrograms.Windowed();
+        foreach (var n in windowed) menu.Items.Add(Item(n, () => PickGpu(anchor, n), !kept.Contains(n)));
+        var others = new MenuItem { Header = T("Other running programs") };
+        foreach (var n in RunningPrograms.Get().Processes.Where(p => p.Pid > 4 && !NotPrograms.Contains(p.Name)).Select(p => p.Name + ".exe")
+                     .Distinct(StringComparer.OrdinalIgnoreCase).Where(n => !windowed.Contains(n, StringComparer.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase))
+            others.Items.Add(Item(n, () => PickGpu(anchor, n), !kept.Contains(n)));
+        menu.Items.Add(others);
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Windows' own processes that have no program file.</summary>
+    private static readonly HashSet<string> NotPrograms = new(StringComparer.OrdinalIgnoreCase) { "Idle", "System", "Registry", "Secure System", "Memory Compression" };
+
+    private void PickGpu(FrameworkElement anchor, string name)
+    {
+        var menu = new ContextMenu { PlacementTarget = anchor, Placement = PlacementMode.Bottom };
+        foreach (var g in prefs.Gpus)
+        {
+            var item = new MenuItem { Header = Label(g) };
+            item.Click += (_, _) => prefs.ChooseByName(name, g);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
     }
 
     private static string Label(Gpu g) => F("GPU {0}: {1}", g.Index, g.Name);

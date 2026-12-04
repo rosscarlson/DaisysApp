@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.28.1**
+- **Hardware → GPU Assign**: **Add…** also lists every other running program (**Other running programs**: helpers
+  without a window, such as Discord's `discord_clips.exe`, which starts with a stream) and takes a typed name (**Type
+  a name…**), found in the folders of the programs already kept when it isn't running. A program's copies are found
+  anywhere below its numbered folder (Discord's helpers are in `app-1.0.…\modules\…`), and an update moved into
+  place as a whole folder is caught too.
+
 **4.28.0**
 - **Hardware → GPU Assign** (new): programs kept on the graphics card you pick, on a PC with more than one, even a
   program that updates into a new folder each time, as Discord does (which then starts on Windows' default card again
