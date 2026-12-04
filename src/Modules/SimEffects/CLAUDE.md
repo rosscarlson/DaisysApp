@@ -2,6 +2,16 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.27.3: Shaker devices found again (asked and released 2026-12-03)
+
+- **Asked:** after a reboot the devices are "re-ordered" and invalid; removing and adding loses the effects' per-device
+  levels. Track them by something stable, and a Name field plus a Hardware drop-down on an opened device.
+- **Did:** effects key devices by `ShakerDevice.Key` already; only `DeviceId` (Windows' endpoint id) went stale.
+  `HardwareMatch.Relink` moves entries whose id isn't active onto the one active device with their `Hardware` name
+  (exact, then without "N- ", then before " ("), L/R entries together. Volume shortcut ids are `Device:{Key}` now
+  (ids aren't stored: keys live in the device). Tested in DaisysDev (fixture `%APPDATA%\DaisysDev\BassShaker.json`
+  given fake ids, restored after; scripts `%LOCALAPPDATA%\Temp\da-4273-test\shot.ps1`, `edit.ps1`).
+
 ## 4.26.0: Analysis' Output, races in Recordings (asked and released 2026-11-29)
 
 - **Asked:** play a recorded race in Analysis as input to the module (the Shaker reacting as while driving); all

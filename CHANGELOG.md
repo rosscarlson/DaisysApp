@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.27.3**
+- **SimEffects → Shaker**: a device whose playback device Windows gave a new id (after a restart, a USB port, a
+  driver), which then said *Not connected* and had to be removed and added again, losing its levels in the effects,
+  is found again by the device's name (Windows' "2-" in front of it, or the driver's name after it, aside) and keeps
+  its levels, volume shortcuts and settings. Opened, a device has a **Name** of its own (its device's name until it's
+  renamed) and **Hardware**, the playback device it plays on, to pick another by hand.
+
 **4.27.2**
 - **Video → Recording**: with **Record overlays** off, the app's overlays (widgets such as SimEffects' overlays, the
   FPS overlay, Mini Mirror's mirrors) are left out of the recorded file only: Discord's stream, screenshots and the

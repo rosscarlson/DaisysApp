@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using DaisysApp.Shared.Audio;
 using DaisysApp.Shared.Hotkeys;
 using DaisysApp.Shell;
 using DaisysApp.Shared.Widgets;
@@ -369,6 +370,18 @@ internal sealed class BassShakerView : UserControl
 
         if (d.Expanded)
         {
+            var label = new TextBox { Text = d.Name, VerticalContentAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(label, T("Name"));
+            label.LostFocus += (_, _) =>
+            {
+                string n = label.Text.Trim();
+                if (n.Length == 0 || n == d.Name) { label.Text = d.Name; return; }
+                d.Name = n;
+                Structure();
+            };
+            label.KeyDown += (_, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); };
+            body.Children.Add(Field(T("Name"), label));
+            body.Children.Add(Field(T("Hardware"), HardwareBox(d)));
             var type = new ComboBox { ItemsSource = TransducerType.All, DisplayMemberPath = nameof(TransducerType.Name), SelectedItem = TransducerType.Of(d.Type) };
             type.SelectionChanged += (_, _) =>
             {
@@ -408,6 +421,47 @@ internal sealed class BassShakerView : UserControl
             body.Children.Add(buttons);
         }
         return Row(body);
+    }
+
+    /// <summary>The playback device a device plays on: Windows' devices listed as it opens (with Voicemeeter's
+    /// that can take a second); one that isn't plugged in shows as it.</summary>
+    private ComboBox HardwareBox(ShakerDevice d)
+    {
+        var current = new DeviceChoice(d.DeviceId, d.Hardware, F("{0} (not connected)", d.Hardware));
+        var box = new ComboBox { ItemsSource = new[] { current }, DisplayMemberPath = nameof(DeviceChoice.Display), SelectedIndex = 0,
+            ToolTip = T("The playback device it plays on") };
+        AutomationProperties.SetName(box, T("Hardware"));
+        bool listed = false;
+        void List()
+        {
+            if (listed) return;
+            listed = true;
+            List<DeviceInfo> list;
+            try { using var service = new DeviceService(); list = service.GetDevices(); }
+            catch (Exception ex) { Logging.Log.Here.Warn("Shaker: devices not listed: " + ex.Message); return; }
+            var items = list.Select(i => new DeviceChoice(i.Id, i.Name, i.Name)).ToList();
+            if (items.All(i => i.Id != d.DeviceId)) items.Insert(0, current);
+            box.ItemsSource = items;
+            box.SelectedItem = items.First(i => i.Id == d.DeviceId);
+        }
+        box.DropDownOpened += (_, _) => List();
+        box.GotKeyboardFocus += (_, _) => List();
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedItem is not DeviceChoice c || c.Id == d.DeviceId) return;
+            var was = d.Name;
+            HardwareMatch.Move(d, c.Id, c.Name);
+            Logging.Log.Here.Info($"Shaker: device {was} now plays on {c.Name}");
+            ShakerDevice.Relinked();
+            // (after the drop-down has closed)
+            Dispatcher.BeginInvoke(Structure);
+        };
+        return box;
+    }
+
+    private sealed record DeviceChoice(string Id, string Name, string Display)
+    {
+        public override string ToString() => Display;
     }
 
     // ---- right: the effects ----

@@ -24,6 +24,8 @@ public sealed class BassShakerApplet : IApplet
         deviceVolumes = new DeviceVolumes(settings);
         // a device's volume changed in Windows: its slider shows it
         deviceVolumes.Changed += () => { VolumeControl.Refresh(); settings.Save(); };
+        // a device found again under a new id (after a restart, say): played and shown on it
+        deviceVolumes.Relinked += () => { engine.Apply(view!.Active); settings.Save(); view.Render(); };
         hotkeys = new VolumeHotkeys(settings, Volumes, () => view!.SetEnabled(!settings.Enabled));
         LevelWizard.AddKeys(settings);
         SimProfiles.Register(new ToolScope
@@ -53,7 +55,7 @@ public sealed class BassShakerApplet : IApplet
     private IEnumerable<(string Id, string Title, IVolume Volume)> Volumes()
     {
         yield return ("Master", T("Master"), settings.Master);
-        foreach (var d in settings.Devices) yield return ($"Device:{d.DeviceId}:{d.Name}", d.Name, d);
+        foreach (var d in settings.Devices) yield return ($"Device:{d.Key}", d.Name, d);
         if (view?.Active is { } p)
             for (int i = 0; i < p.Effects.Count; i++)
                 yield return ($"Effect:{i}:{p.Effects[i].Kind}", EffectKinds.Of(p.Effects[i].Kind).Title, p.Effects[i]);

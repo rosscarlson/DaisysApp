@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.27.3 (Shaker devices found again):** tested in DaisysDev with Voicemeeter's devices given made-up ids (both
+  found again, one with "2- " in its name), a rename and a Hardware picked by UIA. To try on the rig: after a restart
+  that loses the shakers, they play again with their effects' levels; Name and Hardware on an opened device.
+
 - **4.27.2 (Record overlays off, Discord sees them):** a harness captured a window; not a real recording. To try:
   record a game with Record overlays off and a SimEffects overlay up, Discord streaming the screen: the overlay in
   Discord, not in the file; HDR; alt-tab to the desktop mid-recording (the screen, overlays in).

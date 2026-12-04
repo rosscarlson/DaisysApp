@@ -19,10 +19,12 @@ internal sealed class DeviceVolumes : IDisposable
     private readonly HashSet<string> missing = new();
     private MMDeviceEnumerator? enumerator;
     private DeviceService? devices;
-    private bool started, syncing, queued;
+    private bool started, syncing, queued, relinking;
 
     /// <summary>Windows changed a device's volume or mute (on the UI thread).</summary>
     public event Action? Changed;
+    /// <summary>A device's entry was found again under a new id (on the UI thread; <see cref="HardwareMatch"/>).</summary>
+    public event Action? Relinked;
 
     public DeviceVolumes(ShakerSettings settings) => this.settings = settings;
 
@@ -34,10 +36,33 @@ internal sealed class DeviceVolumes : IDisposable
         {
             devices = new DeviceService();
             // (a device plugged in, or back: looked for again)
-            devices.DevicesChanged += () => Application.Current?.Dispatcher.BeginInvoke(() => { missing.Clear(); Sync(); });
+            devices.DevicesChanged += () => Application.Current?.Dispatcher.BeginInvoke(() => { missing.Clear(); Relink(); Sync(); });
         }
         catch (Exception ex) { Logging.Log.Here.Debug(() => "Shaker: device notifications: " + ex.Message); }
+        Relink();
         Sync();
+    }
+
+    /// <summary>Entries whose device has a new id moved onto it, by its name (listed off the UI thread: with
+    /// Voicemeeter's devices it can take a second).</summary>
+    private void Relink()
+    {
+        if (relinking || settings.Devices.Count == 0) return;
+        relinking = true;
+        Task.Run(() =>
+        {
+            List<DeviceInfo>? active = null;
+            try { using var service = new DeviceService(); active = service.GetDevices(); }
+            catch (Exception ex) { Logging.Log.Here.Debug(() => "Shaker: devices not listed: " + ex.Message); }
+            Application.Current?.Dispatcher.BeginInvoke(() =>
+            {
+                relinking = false;
+                if (!started || active == null || !HardwareMatch.Relink(settings.Devices, active)) return;
+                missing.Clear();
+                Sync();
+                Relinked?.Invoke();
+            });
+        });
     }
 
     // (several changes at once, a slider dragged: one sync after them, on the UI thread)

@@ -44,7 +44,7 @@ internal sealed class AddDeviceWindow : Window
             if (device.SelectedItem is not DeviceInfo d || type.SelectedItem is not TransducerType t) return;
             Added = new ShakerDevice
             {
-                DeviceId = d.Id, Name = d.Name, Type = t.Id, MinHz = t.MinHz, MaxHz = t.MaxHz,
+                DeviceId = d.Id, Name = d.Name, Hardware = d.Name, Type = t.Id, MinHz = t.MinHz, MaxHz = t.MaxHz,
                 Channels = channels.SelectedValue is Channels c ? c : Channels.All,
                 Position = position.SelectedValue is Position at ? at : Position.All,
             };

@@ -20,6 +20,11 @@ more audio devices, so the rig feels the car: as SimHub's ShakeIt Bass Shakers.
   The transducer sets the range of frequencies the device is ever sent (*Low* / *High*): effects are kept inside it, so
   a ButtKicker gets its deep 10–80 Hz and a small puck isn't sent rumble it can't make. Two shakers on one stereo amp
   are two devices, **Left** and **Right**; **LFE** plays on a surround card's subwoofer channel.
+  Opened, a device has a **Name** of its own (its playback device's name until you rename it) and **Hardware**: the
+  playback device it plays on, to pick another (since 4.27.3). Windows sometimes gives a device a new id after a
+  restart or on another USB port; the Shaker then finds it again by its name (Windows' number in front, "2- ", and the
+  driver's name in brackets aside, when only one device has it), so its levels in the effects, its shortcuts and
+  settings stay; if it can't tell which, pick it in Hardware.
   **Position** (since 3.3.2) is which wheels a device stands for: **All Wheels**, **Front**, **Rear**, **Left Side**,
   **Right Side**, or one corner. Every effect is worked out wheel by wheel, so a device only feels its wheels: a kerb
   under the front left wheel shakes a Front device and not a Rear one. **Split (left / right wheels)** channels play
@@ -165,7 +170,7 @@ The games' telemetry (`Game`, `TelemetryFrame`, each game's reader) is the modul
 | `BassShakerApplet.cs` | The tool: settings, engine, shortcuts, the view; its part in the SimEffects profiles (`SimProfiles.Register`: on / off; `Renamed`: its effects follow a profile's name); the tray item |
 | `BassShakerApplet.cs` (settings page) | Settings → SimEffects → Shaker: the Test level (`ShakerSettings.TestLevel`, handed to `EffectSignal.TestLevel` / `ShakerOutput.TestLevel` at each Test) |
 | `BassShakerView.cs` | The tab: the top line (on/off, the title bar bubble (`ShowBadge`), status, profile, New, Master), devices, the meters, the Effects card (Reset Effects, Level Wizard, Add Effect), the effect rows (fold/open, settings sliders, Plays On, Test, Remove, drag by the grip to reorder), Confirm? buttons |
-| `ShakerSettings.cs` | `BassShaker.json`: master, devices (`ShakerDevice`: Windows' device id, transducer, Low/High, channels, position, volume), `Position`, `Wheels` (each position's wheels), each SimEffects profile's effects by its name (`ShakerProfile`, `ForProfile()`), effects (`ShakerEffect`: kind, volume, settings, the devices it's off on, its level on each), the on / off shortcut; `IVolume` and `VolumeKeys` |
+| `ShakerSettings.cs` | `BassShaker.json`: master, devices (`ShakerDevice`: Windows' device id, its own `Name`, `Hardware` (Windows' name of the device, since 4.27.3; filled from the name once), transducer, Low/High, channels, position, volume), `Position`, `Wheels` (each position's wheels), each SimEffects profile's effects by its name (`ShakerProfile`, `ForProfile()`), effects (`ShakerEffect`: kind, volume, settings, the devices it's off on, its level on each), the on / off shortcut; `IVolume` and `VolumeKeys` |
 | `Effects.cs` | `EffectKind`, `EffectParam` (with the `Knob` the Level Wizard's shortcuts move), `EffectKinds` (each kind's title, sound, settings and default values per game), `EffectSignal` (an effect as it plays, read by the outputs: `Wheel` per wheel and `KnockWheel` per knock, `For`/`KnockFor` a device's wheels; `Gains` per device from `Route`), `EffectRunner` (the effects worked out from a frame; knocks with a cooldown; the meters' levels; Test) |
 | `DefaultProfiles.cs` | Each game's profile: its effects in order, port and programs |
 | `ShakerEngine.cs` | The thread: the module's telemetry (`SimData.Open()`: the profile in use's game, read once for every tool), the effects, an output per device (reopened when one is plugged in or changed); runs while on, or for a Test |
@@ -176,4 +181,5 @@ The games' telemetry (`Game`, `TelemetryFrame`, each game's reader) is the modul
 | `Volume.cs` | `VolumeHotkeys` (every volume's shortcuts and the on / off one as Core `Hotkeys`, put in place again when devices, effects or the profile change; `For(volume)` for Core's `HotkeyWindow`), `VolumeControl` (mute, slider, %, shortcut button) |
 | `EffectPicker.cs` | The Effects card's shortcuts (`EffectKeys`, Core `Hotkeys`): the picked effect (`Current`), Highlight (several; mutes saved at the first, put back by `Restore`), Mute and Effect + / - |
 | `Meters.cs` | `SpectrumMeter` (a column per device first, its volume marker, a spacer, then the column per effect with held peaks; the Level Wizard's effect bright, its label bold; a second one is the meters' widget, in Core's `Widget`) and `MiniMeter` (the line in a row; `Bright`) |
+| `HardwareMatch.cs` | A device found again when Windows gave its playback device a new id: by its `Hardware` name (the same, without Windows' "2- ", then without the brackets; only when one device has it), its `Key` kept so effects' `Off`/`Levels` and its shortcuts stay; `Move` for the Hardware box. `DeviceVolumes` runs it at the start and when devices change (listed off the UI thread), then `Relinked` |
 | `AddDeviceWindow.cs` | Add Device: device, transducer, channels |

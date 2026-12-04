@@ -66,9 +66,12 @@ public sealed class ShakerDevice : IVolume
 {
     /// <summary>This entry's own id (one Windows device can be two entries, Left and Right).</summary>
     public string Key { get; set; } = Guid.NewGuid().ToString("N")[..8];
-    /// <summary>Windows' id of the playback device.</summary>
+    /// <summary>Windows' id of the playback device (it can change after a restart: found again by <see cref="Hardware"/>).</summary>
     public string DeviceId { get; set; } = "";
+    /// <summary>The entry's own name (Windows' name of its device until it's renamed).</summary>
     public string Name { get; set; } = "";
+    /// <summary>Windows' name of the playback device, as last seen (since 4.27.3; <see cref="HardwareMatch"/>).</summary>
+    public string Hardware { get; set; } = "";
     public string Type { get; set; } = "generic";
     public int MinHz { get; set; } = 20;
     public int MaxHz { get; set; } = 100;
@@ -90,6 +93,9 @@ public sealed class ShakerDevice : IVolume
 
     /// <summary>Some device's volume or mute was changed (a slider, a shortcut, Windows): what DeviceVolumes sends on.</summary>
     internal static event Action? Edited;
+
+    /// <summary>Its playback device changed: Windows' volume for the new one is taken.</summary>
+    internal static void Relinked() => Edited?.Invoke();
 }
 
 /// <summary>One effect of a profile, with its own volume and settings (which of them a kind uses: <see cref="EffectKinds"/>).</summary>
@@ -157,6 +163,8 @@ public sealed class ShakerSettings
     {
         var s = JsonStore.Load<ShakerSettings>(FileName);
         if (s.Profiles.Count == 0) s.Profiles.AddRange(DefaultProfiles.All());
+        // (before 4.27.3 the name was Windows' name of the device)
+        foreach (var d in s.Devices.Where(d => d.Hardware.Length == 0)) d.Hardware = d.Name;
         if (!s.HorizonOn8000)
         {
             foreach (var p in s.Profiles.Where(p => p.Game == Game.ForzaHorizon && p.Port == 5300)) p.Port = 8000;
