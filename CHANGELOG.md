@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.28.0**
+- **Hardware → GPU Assign** (new): programs kept on the graphics card you pick, on a PC with more than one, even a
+  program that updates into a new folder each time, as Discord does (which then starts on Windows' default card again
+  after each update, whatever Windows' Graphics settings say). The choice is kept by the program's name and Windows'
+  own setting is written for each new copy as soon as an update puts it there, before it starts; any card can be
+  picked (Windows' Specific GPU), not only "power saving" or "high performance". While one runs on another card than
+  its own, an amber **GPU: Discord** bubble shows in the title bar; a click opens the tab, where **Restart** starts it
+  again on its own card. Performance's **Restart on GPU** (its process list's right-click menu) offers every card and
+  shares the same list.
+
 **4.27.3**
 - **SimEffects → Shaker**: a device whose playback device Windows gave a new id (after a restart, a USB port, a
   driver), which then said *Not connected* and had to be removed and added again, losing its levels in the effects,

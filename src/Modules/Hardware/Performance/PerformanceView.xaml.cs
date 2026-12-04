@@ -11,6 +11,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using DaisysApp.Applets.Hardware.GpuAssign;
 using static DaisysApp.Shared.Win32.Native;
 
 namespace DaisysApp.Applets.Hardware.Performance;

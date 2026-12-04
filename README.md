@@ -1,6 +1,6 @@
 # Daisy's App
 
-**Version 4.27.3** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
+**Version 4.28.0** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
 
 A multitool app for Windows: one window of small tools, each on its own tab: hardware monitoring, audio levels and
 EQ, window and screen tools, recording, network monitoring, file tools, controller mapping and racing, and AI coding
@@ -20,7 +20,7 @@ so the two never say the same thing twice.
 
 | Tab | Its tools | Guide |
 |---|---|---|
-| Hardware | Performance · USB Monitor · Devices · Sensors | [src/Modules/Hardware](src/Modules/Hardware/README.md) |
+| Hardware | Performance · USB Monitor · Devices · Sensors · GPU Assign | [src/Modules/Hardware](src/Modules/Hardware/README.md) |
 | Audio | Volume · Levels · Delay | [src/Modules/AudioTools](src/Modules/AudioTools/README.md) |
 | Video | Resizer ([its own module](src/Modules/Resizer/README.md)) · Mini Mirror · Overlay · Recording | [src/Modules/Video](src/Modules/Video/README.md) |
 | Network | Zabbix | [src/Modules/Network](src/Modules/Network/README.md) |
@@ -384,7 +384,7 @@ src/
     Directory.Build.props   makes each folder here a module (output to modules\<Name>\, references Core)
     modules.json            which modules go in Daisy's App and which the wrapper offers
     Template/               a hello-world module, and the guide to writing one
-    Hardware/ (Performance/ UsbMonitor/ Sensors/)   AudioTools/ (Levels/ = Volume, Tests/ = Levels, Delay/)
+    Hardware/ (Performance/ UsbMonitor/ Sensors/ GpuAssign/)   AudioTools/ (Levels/ = Volume, Tests/ = Levels, Delay/)
     Video/ (MiniMirror/ Gaming/)   Resizer/   Network/ (Zabbix/)   HomeAssistant/ (the HA tab)   Plex/ (Scanner/)   Tools/ (FileSync/ DiskUsage/ DiskMark/ Renamer/ Notepad/ Terminal/ Screen/ Keyboard/)
     SimEffects/ (Profiles/ BassShaker/ Arduino/ Notify/ Wheel/ AmbiLight/ InputOverlay/ Analysis/  Recordings/; Telemetry/ Lights/ shared)
     Support/ (Networking/: Connection/ Ping/ SpeedTest/ Traceroute/ WiFi/ PortScan/ DeviceScan/ HostScan/ Probes/ Events/; StressTests/ Logs/ QuickTools/)

@@ -2,6 +2,12 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.28.0 (Hardware → GPU Assign):** tested in DaisysDev on PLEX (one GPU): rules moved from Performance.json, the
+  value written for an update's new copy (a fake `app-1.0.2`) within a second, the wrong-GPU bubble and amber row,
+  Add… and Remove by UIA, Restart of a test program. Not tested with two GPUs. To try on the PC with two: Hardware →
+  GPU Assign → Add… → Discord.exe → the GPU it should use; Restart; after Discord's next update it starts on that
+  GPU (no bubble). Task Manager's GPU column should agree with the row.
+
 - **4.27.3 (Shaker devices found again):** tested in DaisysDev with Voicemeeter's devices given made-up ids (both
   found again, one with "2- " in its name), a rename and a Hardware picked by UIA. To try on the rig: after a restart
   that loses the shakers, they play again with their effects' levels; Name and Hardware on an opened device.

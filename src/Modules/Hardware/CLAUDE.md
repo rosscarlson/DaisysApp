@@ -1,0 +1,16 @@
+# Session notes: Hardware
+
+Notes for work in this module (Claude Code reads this file only when it works in this folder). Keep it short.
+
+- **4.28.0 (asked 2026-12-04: a Tools sub-module "GPU Assign" to keep Discord on GPU1 though its path changes with
+  each update; alert in the header, click → restart it):** put in **Hardware**, not Tools, because Performance's
+  "Restart on GPU" (3.34.0, `GpuPrefs`) already kept programs by name and watched Discord's `app-*` folders, but
+  only as Windows' 1/2 (power saving / high performance), only on iGPU+dGPU PCs, with no check. `GpuAssign/GpuPrefs`
+  is now one shared instance (`GpuPrefs.Shared`, Start/Stop counted by Performance and GPU Assign), rules in
+  `GpuAssign.json` (moved from `Performance.json`'s `GpuRules` once, `Moved`; 1/2 rules made the card DXGI ranked
+  then). Values are Windows' Specific GPU: `SpecificAdapter=VEN&DEV&SUBSYS(X, no leading zeros);GpuPreference=1073741824;`
+  (community-documented, not Microsoft's: GPU_Preference_Manager's REGISTRY_FORMAT.md, a Level1Techs post). What a
+  program is on: `\GPU Process Memory(*)\Total Committed` summed per LUID over its pids, the most wins. Tested in
+  DaisysDev on PLEX (one GPU; fake adapter `10DE&FFFF&0` to get "wrong"): migration, watcher (fake `app-1.0.2`),
+  bubble (an owned window: PrintWindow of the main one misses it, UIA finds it), Add…/Remove (ConfirmButton:
+  Invoke twice)/Restart by UIA. Untested with two GPUs.
