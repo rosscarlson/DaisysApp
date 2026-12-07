@@ -7,7 +7,7 @@ Read only when working in this folder. Current state and lessons; history is in 
 - 4.28.3: Edamame Circuit's grid races Yukimi Circuit now (renamed, Found kept; its road one lap of the rig's 19.34.35).
 - 4.28.4: Time Attack sends no lap number, lap time or place; RaceTime runs on across runs. `LapTracker.TimeAttack`
   cuts laps at the run's first fed frame's line. Replay (`%LOCALAPPDATA%\Temp\lapreplay2 <Analysis.json> <frames>
-  FH6`): 0:58.838; 45.084, 44.586, 45.266, 43.282; races unchanged. Rig data `D:\Tempig-2026-12-06a`/`b`.
+  FH6`): 0:58.838; 45.084, 44.586, 45.266, 43.282; races unchanged. Rig data `D:\Temp\rig-2026-12-06a`/`b`.
 - **Next:** the user tries Time Attack live. Offered: drop the rig's wrong 19.49.15 race (1:44.990, a sprint).
 
 ## 4.27.3: Shaker devices found again (asked and released 2026-12-03)
