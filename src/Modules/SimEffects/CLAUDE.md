@@ -2,6 +2,11 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.28.3: FH6 Edamame Circuit is Yukimi Circuit (asked and released 2026-12-06)
+
+- The rig's 12-06 19.34.35 race at Edamame's grid drove 63% of its road (a 52-point, partial road): renamed in
+  Tracks.json (Found kept, Laps 4, Racers 10) and its road made one lap of that race (65 points, scores 1.0).
+
 ## 4.27.3: Shaker devices found again (asked and released 2026-12-03)
 
 - **Asked:** after a reboot the devices are "re-ordered" and invalid; removing and adding loses the effects' per-device

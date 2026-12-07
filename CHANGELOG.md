@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.28.3**
+- **SimEffects → Analysis** (Forza Horizon 6): the event at Edamame Circuit's grid by the stadium is Yukimi Circuit
+  now (a 1.6 km lap, its road from the rig's race on 2026-12-06); the races kept there are Yukimi Circuit's.
+
 **4.28.2**
 - **Hardware → GPU Assign**: a program kept on a GPU takes its helpers along (the other programs in its numbered
   folder): Discord's stream is encoded by `gpu_encoder_helper.exe` (in `app-1.0.…\modules\discord_voice-1\`), which

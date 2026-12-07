@@ -3814,14 +3814,14 @@
     {
       "Game": "FH6",
       "Map": null,
-      "Name": "Edamame Circuit",
+      "Name": "Yukimi Circuit",
       "Type": null,
       "X": -7353.99,
       "Y": 158.68448,
       "Z": -2127.42,
       "Length": 5952.522,
-      "Laps": 3,
-      "Racers": 7,
+      "Laps": 4,
+      "Racers": 10,
       "Found": "2026-10-30T22:12:16.9361197-04:00",
       "Entry": [
         -7220.02,
