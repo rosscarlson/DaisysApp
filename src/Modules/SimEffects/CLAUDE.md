@@ -8,8 +8,7 @@ Read only when working in this folder. Current state and lessons; history is in 
   start, on across runs); Distance ~5,952 a lap from the line. Was taken for a sprint (19.49.15: 1:44.990 kept, really
   0:58.838: still in the rig's data) or dropped. `LapTracker.TimeAttack`: line = the run's first fed frame.
 - Replayed (`%LOCALAPPDATA%\Temp\lapreplay2`, `<Analysis.json> <frames> FH6`, Feed at 10 Hz): 0:58.838; 45.084,
-  44.586, 45.266, 43.282; the 19.34.35 race unchanged. Rig data `D:\Temp
-ig-2026-12-06a`/`b`.
+  44.586, 45.266, 43.282; the 19.34.35 race unchanged. Rig data `D:\Tempig-2026-12-06a`/`b`.
 
 ## 4.28.3: FH6 Edamame Circuit is Yukimi Circuit (asked and released 2026-12-06)
 
