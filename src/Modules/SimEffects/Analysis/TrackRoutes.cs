@@ -122,6 +122,20 @@ internal static class TrackRoutes
         return (pick, scored[0].Score, ownScore);
     }
 
+    /// <summary>(since 4.28.4) The track of <paramref name="tracks"/> whose road a whole lap (<paramref name="path"/>)
+    /// drove, <see cref="Match"/> of it or more (null: none). Tracks on one road: the one starting nearest
+    /// <paramref name="x"/>, <paramref name="z"/>.</summary>
+    public static (Track Track, float Score)? Best(IEnumerable<Track> tracks, Path path, float x, float z)
+    {
+        if (path.Points.Count < 10) return null;
+        var scored = tracks.Select(t => (Track: t, Route: Of(t))).Where(r => r.Route != null)
+            .Select(r => (r.Track, Score: r.Route!.Score(path, true))).OrderByDescending(r => r.Score).ToList();
+        if (scored.Count == 0 || scored[0].Score < Match) return null;
+        var pick = scored.Where(r => r.Score >= scored[0].Score - Tie).Select(r => r.Track)
+            .OrderBy(t => (t.X - x) * (t.X - x) + (t.Z - z) * (t.Z - z)).First();
+        return (pick, scored[0].Score);
+    }
+
     /// <summary>A race log's road (its rows with a lap time: the race), null if it can't be read.</summary>
     public static Path? Read(string file)
     {

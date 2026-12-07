@@ -400,6 +400,19 @@ public sealed class LapTracker
     private const long EntryMs = 180_000;
     /// <summary>When this race started (its session log is found by it).</summary>
     private DateTime raceAt;
+    /// <summary>(since 4.28.4) Horizon's Time Attack: the race clock runs (on from before it started, through restarts)
+    /// but the game sends no lap number, lap time or place, so a lap is the car crossing the line again: the line where
+    /// the run started (the car's place, across the way it drove off), its time the race clock between two crossings.
+    /// Undecided for its first <see cref="AttackSecs"/>: a lap number, lap time or place makes it a race.</summary>
+    private bool timeAttack, attackUndecided, attackLap;
+    private float lineX, lineZ, lineDX, lineDZ, attackStartRt, attackLapRt, attackLapDistance;
+    private float attackPrevX, attackPrevZ, attackPrevRt, attackPrevDistance;
+    private int attackLaps;
+    /// <summary>The road of the Time Attack lap being driven, for its track (<see cref="TrackRoutes.Best"/>).</summary>
+    private readonly TrackRoutes.Path lapPath = new();
+    private const float AttackSecs = 5;
+    /// <summary>How far to the side of where the run started the car can cross its line, metres.</summary>
+    private const float LineReach = 30;
 
     public LapTracker(AnalysisSettings settings, LapStore store)
     {
@@ -617,6 +630,16 @@ public sealed class LapTracker
             furthestDriven = furthestStep = 0;
             seenCount = 0;
             f.CopyTo(furthest);
+            timeAttack = false;
+            attackUndecided = game.StartsWith("FH", StringComparison.OrdinalIgnoreCase) && f.TrackKey.Length == 0
+                && f.RacePosition == 0 && f.LapNumber == 0 && f.LastLap <= 0;
+            lineX = attackPrevX = f.PosX; lineZ = attackPrevZ = f.PosZ; lineDX = lineDZ = 0;
+            attackStartRt = attackLapRt = attackPrevRt = rt;
+            attackLapDistance = attackPrevDistance = f.Distance;
+            attackLap = true;
+            attackLaps = 0;
+            lapPath.Clear();
+            lapPath.Add(f.PosX, f.PosZ);
             var last = Track;
             bool lastByEntry = byEntry;
             int nearCount = 0;
@@ -677,7 +700,7 @@ public sealed class LapTracker
         // (since 4.26.3) not a car reset: a few seconds, the clock run on as long, the car put back on the road near
         // where it was, a little less driven (FH5's The Gauntlet: 3.5 s, 143 m away, 13 m less; it was taken for its end;
         // since 4.26.7 up to 400 m less: Estadio Cross Country's 3.6 s, 124 m away, 235 m less)
-        else if (!finished && now - lastLiveAt >= GapMs && rt >= lastRaceTime - 1
+        else if (!finished && !timeAttack && !attackUndecided && now - lastLiveAt >= GapMs && rt >= lastRaceTime - 1
             && !CarReset(now, rt, f)
             && (rt < lastRaceTime + 1
                 ? lastRace.Distance - f.Distance > 100 || Dist(f.PosX - lastRace.PosX, f.PosY - lastRace.PosY, f.PosZ - lastRace.PosZ) > SeriesRadius
@@ -708,6 +731,21 @@ public sealed class LapTracker
         {
             lastPos = f.RacePosition;
             if (startPos == 0) startPos = f.RacePosition;
+        }
+        if (attackUndecided)
+        {
+            if (f.RacePosition > 0 || f.LapNumber != lastLap || f.LastLap > 0) attackUndecided = false;
+            else if (rt - attackStartRt >= AttackSecs)
+            {
+                attackUndecided = false;
+                timeAttack = true;
+                Logging.Log.Here.Info("Analysis: Time Attack (no lap, lap time or place from the game): laps cut at the line where it started");
+            }
+        }
+        if (timeAttack || attackUndecided)
+        {
+            TimeAttack(f, rt);
+            if (timeAttack) return;
         }
         if (lapsEnded == 0 && f.LapNumber == lastLap && rt > 5 && f.Distance - lapStartDistance > 100 && Whole(f.Distance - lapStartDistance))
         {
@@ -750,8 +788,74 @@ public sealed class LapTracker
     private void Stopped(long now)
     {
         if (finished) return;
+        if (timeAttack)
+        {
+            finished = true;
+            Logging.Log.Here.Info($"Analysis: Time Attack ended ({attackLaps} laps)");
+            return;
+        }
         Judge(now);
         if (!finished) Unfinished(furthest, lapsEnded, lastRaceTime);
+    }
+
+    /// <summary>(since 4.28.4) A Time Attack frame: a lap ends where the car crosses the line where the run started,
+    /// going the way it drove off, a whole lap on (<see cref="Whole"/>); its time the race clock between the crossings
+    /// (each found between two frames). The car put back (a restart, a rewind: less driven, or somewhere else) breaks the
+    /// lap being driven: the next starts at the line.</summary>
+    private void TimeAttack(TelemetryFrame f, float rt)
+    {
+        float px = attackPrevX, pz = attackPrevZ, prt = attackPrevRt, pd = attackPrevDistance;
+        attackPrevX = f.PosX; attackPrevZ = f.PosZ; attackPrevRt = rt; attackPrevDistance = f.Distance;
+        if (pd - f.Distance > 100 || Flat(f.PosX - px, f.PosZ - pz) > SeriesRadius)
+        {
+            if (timeAttack && attackLap) Logging.Log.Here.Info($"Analysis: Time Attack lap {attackLaps + 1} broken (the car put back): the next from the line");
+            attackLap = false;
+            return;
+        }
+        lapPath.Add(f.PosX, f.PosZ);
+        if (lineDX == 0 && lineDZ == 0)
+        {
+            float away = Flat(f.PosX - lineX, f.PosZ - lineZ);
+            if (away >= 10) { lineDX = (f.PosX - lineX) / away; lineDZ = (f.PosZ - lineZ) / away; }
+            return;
+        }
+        float before = (px - lineX) * lineDX + (pz - lineZ) * lineDZ, after = (f.PosX - lineX) * lineDX + (f.PosZ - lineZ) * lineDZ;
+        if (!(before < 0 && after >= 0) || MathF.Abs((f.PosZ - lineZ) * lineDX - (f.PosX - lineX) * lineDZ) > LineReach) return;
+        float driven = f.Distance - attackLapDistance;
+        // (a road passing the line again within the lap: not its end)
+        if (attackLap && !Whole(driven)) return;
+        float at = prt + (rt - prt) * (-before / (after - before));
+        if (attackLap) AttackLap(f, at - attackLapRt, driven);
+        attackLap = true;
+        attackLapRt = at;
+        attackLapDistance = f.Distance;
+        lapPath.Clear();
+        lapPath.Add(f.PosX, f.PosZ);
+    }
+
+    /// <summary>(since 4.28.4) A Time Attack lap: on the track whose road it drove (none: not kept), its number in the
+    /// run; the track's laps and field aren't learnt from it.</summary>
+    private void AttackLap(TelemetryFrame f, float time, float length)
+    {
+        attackLaps++;
+        if (!Recording || !(time > 0)) return;
+        if (TrackRoutes.Best(settings.Tracks.Where(t => OnMap(t, game, raceMap) && t.Length > 0 && Flat(t.X - lineX, t.Z - lineZ) <= EntryReach),
+                lapPath, lineX, lineZ) is { } road)
+            Track = road.Track;
+        else if (Track == null || attackLaps == 1)
+        {
+            Track = null;
+            Logging.Log.Here.Info($"Analysis: Time Attack lap {attackLaps} ({Blocks.LapTime(time)}) on none of the app's tracks' roads: not kept");
+            return;
+        }
+        var lap = new LapRecord
+        {
+            At = DateTime.Now, Game = game, Track = Track.Id, Car = f.CarOrdinal, Class = f.CarClass, Pi = f.CarPi, Drive = f.Drivetrain,
+            Lap = attackLaps, Time = time, Length = length, Session = Claim?.Invoke(raceAt),
+        };
+        Logging.Log.Here.Info($"Analysis: Time Attack lap {attackLaps} on {settings.TrackName(Track.Id)} in {settings.CarName(game, f.CarOrdinal)}: {Blocks.LapTime(time)}");
+        store.Add(lap);
+        recorded = Math.Max(recorded, attackLaps);
     }
 
     /// <summary>(since 4.13.6) The race left now: its entry kept for the next if nothing of it was driven (an intro).</summary>

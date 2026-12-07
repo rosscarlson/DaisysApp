@@ -662,7 +662,11 @@ again; its lap kept once), and its session log and video go on in one file, the 
 read (a gap left where it was; the video lines up by the clock). A track's length is measured again on its first flying lap. While a race's first lap runs, Track shows
 the track only if one starts there.
 
-A lap is recorded when LapNumber goes up, with LastLap as its time. A sprint (since 3.24.5) ends no lap: its finish is
+A lap is recorded when LapNumber goes up, with LastLap as its time. (since 4.28.4) Horizon's Time Attack sends no lap
+number, lap time or place for 5 s from its start (the race clock runs on from before it): a lap is the car crossing the
+line where it started (across the way it drove off, within 30 m) a whole lap on, its time the race clock between the
+two crossings (each found between two frames); its track the one whose road it drove (`TrackRoutes.Best`, ≥ 90%); the
+car put back (less driven, or 150 m away in a frame) breaks the lap; the track's laps and field aren't learnt. A sprint (since 3.24.5) ends no lap: its finish is
 the race clock (more than 5 s in, over 100 m driven) standing still for a second while the car still sends, or LastLap
 set to the race's time, or (since 3.24.7) the data stopping: Forza sends nothing after the finish line (its Data Out
 guide says so), so a race whose data stops for 1.5 s and comes back in free roam (or in another race starting

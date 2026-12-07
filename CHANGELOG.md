@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.28.4**
+- **SimEffects → Analysis** (Forza Horizon): Time Attack laps are recorded. The game sends no lap number, lap time or
+  place there (its race clock just runs), so a lap ends where the car crosses the line it started from again, a whole
+  lap on, timed by the race clock between the crossings; on the track whose road it drove (Yukimi Circuit). A restart
+  breaks the lap being driven, and the next starts at the line. Before, a run was taken for one sprint with a wrong time,
+  or dropped.
+
 **4.28.3**
 - **SimEffects → Analysis** (Forza Horizon 6): the event at Edamame Circuit's grid by the stadium is Yukimi Circuit
   now (a 1.6 km lap, its road from the rig's race on 2026-12-06); the races kept there are Yukimi Circuit's.
