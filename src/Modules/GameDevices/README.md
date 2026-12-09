@@ -16,7 +16,8 @@ one is, a warning when that changes, a live picture of what each one is doing, a
   first four. **Drag a block** to change its number (below). **Double-click the name** to rename it (Enter keeps it, Esc doesn't; empty goes back to Windows' name).
   **Refresh** (top right) looks for devices again. A device in the profile in use but not plugged in stays, greyed.
 - **Profiles** (above the devices, since 4.29.0): each [profile](#profiles), ticked for the one in use (green while
-  what's plugged in matches it), its devices in its tooltip, and the trash can to delete it.
+  what's plugged in matches it), its devices in its tooltip, the pencil to rename it (or double-click its name; Enter
+  keeps it, Esc doesn't; since 4.29.1) and the trash can to delete it.
 - **Details** (the arrow on a block): the **type** at the top right, the pencil to rename, **Alert on Change**, then its number, DirectInput
   order, its place in the profile in use, Windows' name, VID:PID, whether the joystick API has it, axes, buttons, hats and force feedback.
 - **The device picked** (right): its picture on the left at its full size (since 4.17.26; the left third in 4.17.25) and its axes on the rest, each with a
@@ -191,7 +192,7 @@ one pretend device of each type, moving by themselves (calibrated only in memory
 |---|---|
 | `GameDevicesApplet.cs` | The module: its sub-tab on the Gaming tab (described in Core's `Shell/TabGroups.cs`), and a hidden window for DirectInput and Windows' device messages |
 | `JoyOrder.cs` | Changing the numbers: `JoyOrder` (DirectInput's way), `ReorderTask` (as administrator, off and on in order) |
-| `DevicesHub.cs` | `Device`, `DevicesHub`: the list (Core's `GameControllers.ListAll` in `src/DaisysApp.Controllers`, with winmm's 16 numbers), a device matched to what's kept (`KnownFor`), numbers (`Numbers`), profiles (`Compare` finds the one matching, or the alerts: `Differences`; `SaveProfile`, `DeleteProfile`), the bubble, widgets, the read timer |
+| `DevicesHub.cs` | `Device`, `DevicesHub`: the list (Core's `GameControllers.ListAll` in `src/DaisysApp.Controllers`, with winmm's 16 numbers), a device matched to what's kept (`KnownFor`), numbers (`Numbers`), profiles (`Compare` finds the one matching, or the alerts: `Differences`; `SaveProfile`, `RenameProfile`, `DeleteProfile`), the bubble, widgets, the read timer |
 | `LiveDevices.cs` | Every device's readings, from Core's one reading of each (`ControllerFeed` in `src/DaisysApp.Controllers`, since 4.27.0: the same readings ForzaWheel, Button2Key and the Overlays get), looked at on a thread of its own; the green dot |
 | `DeviceKinds.cs` | The types, their roles, the guess, which axis does what (`Assign`) |
 | `DeviceActivity.cs` | The Device Widget's body: the main control (wheel, stick, lever, handbrake), and a tile per axis, buttons and hat as they're used, each fading out |

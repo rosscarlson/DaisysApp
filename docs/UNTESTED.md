@@ -2,6 +2,9 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.29.1 (Devices: rename a profile):** tested on the private copy by UIA (Rig → Racing, still in use). To try:
+  the pencil beside Normal, type Racing, Enter.
+
 - **4.29.0 (Devices: profiles):** tested on a private copy with the pretend devices: the old Normal migrated (and
   alerting on a swapped number), Save as Profile by UIA, a switch to the matching profile at the start with no alert,
   Delete. Not tried with real devices. To try on the rig: Gaming → Devices shows **Normal** ticked; plug in a

@@ -392,6 +392,20 @@ internal sealed class DevicesHub : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>A profile renamed (not to nothing, nor to another's name: false).</summary>
+    public bool RenameProfile(DeviceProfile p, string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0 || settings.Profiles.Any(x => x != p && x.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) return false;
+        if (name == p.Name) return true;
+        Logging.Log.Here.Info($"Profile {p.Name} renamed {name}");
+        if (settings.Profile == p.Name) settings.Profile = name;
+        p.Name = name;
+        settings.Save();
+        Changed?.Invoke();
+        return true;
+    }
+
     /// <summary>A profile deleted; if it was the one in use, what's plugged in is compared with the rest.</summary>
     public void DeleteProfile(DeviceProfile p)
     {

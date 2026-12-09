@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.29.1**
+- **Gaming → Devices:** a profile can be renamed (the pencil beside its trash can, or a double-click on its name;
+  Enter keeps it, Esc doesn't), so Normal can become Racing, Flight or FPS. A name another profile has isn't taken.
+
 **4.29.0**
 - **Gaming → Devices: profiles** in place of Set as Normal. A profile is a set of game controllers with their numbers
   and DirectInput order. When what's plugged in matches one, that profile is in use and nothing alerts, whichever was in

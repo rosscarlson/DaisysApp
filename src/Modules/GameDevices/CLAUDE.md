@@ -2,7 +2,7 @@
 
 Read only when working in this folder. Keep it short.
 
-**Where things stand (2026-12-09):** 4.29.0 released (profiles). Waiting on the user (rig): 4.29.0's profiles with
+**Where things stand (2026-12-09):** 4.29.1 released (profiles renamed). Waiting on the user (rig): 4.29.x's profiles with
 real devices (Normal ticked after the update; a different set → alert → Save as Profile; back and forth: no alert,
 the tick follows); 4.6.7's Calibration (Find Ranges, Apply) on the SimJack pedals and the PXN-HB; the Device Widget
 with real devices; Apply Order with a real veto; thrusters (4.17.25) on a real device. If Apply Order fails, read
@@ -19,8 +19,12 @@ Profiles rows on the left (tick, count, tooltip, `Widget.DeleteButton`). Decisio
 Alert-off devices (as alerts did); a silent switch is only logged (the user said "do nothing"). Tested: private copy
 `%TEMP%\DaisysDevProf` (the bin with `DaisysApp.exe` copied to `DaisysDevProf.exe`: settings
 `%APPDATA%\DaisysDevProf`, only GameDevices on), fakes, `%LOCALAPPDATA%\Temp\da-devprofiles-tmp\save.ps1`/`shot.ps1`:
-migration, Save as Profile, a switch at start, Delete. Next: nothing asked; maybe rename a profile, or a notification
-on a switch, if the user wants them.
+migration, Save as Profile, a switch at start, Delete. Next: nothing asked; maybe a notification
+on a switch, if the user wants it.
+
+**4.29.1 (asked 2026-12-09: rename a profile, "Normal" means nothing: Racing, Flight, FPS):** a pencil left of the
+trash can, or a double-click on the name (an inline TextBox, as a device's rename); `RenameProfile` refuses empty or
+another's name (the edit just closes) and moves `Profile` with it. Tested by UIA (`da-devprofiles-tmp\rename.ps1`).
 
 **Layout (4.17.25–26):** art fixed `DeviceArt.W×H` (480×280) in an Auto column, axes the rest; buttons under
 Calibration with a count drop-down (`KnownDevice.ButtonCount`, null = all); `DeviceKinds.Thruster` roles

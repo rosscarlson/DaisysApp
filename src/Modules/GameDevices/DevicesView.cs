@@ -244,7 +244,8 @@ internal sealed class DevicesView : Grid
         ShowDevice();
     }
 
-    /// <summary>A row per profile: the one in use ticked (bold while it matches), its devices in its tooltip, Delete.</summary>
+    /// <summary>A row per profile: the one in use ticked (bold while it matches), its devices in its tooltip, Rename (the
+    /// pencil, or a double-click on its name: Enter keeps it, Esc doesn't), Delete.</summary>
     private void ShowProfiles()
     {
         profileRows.Children.Clear();
@@ -257,6 +258,12 @@ internal sealed class DevicesView : Grid
             delete.ToolTip = T("Delete");
             DockPanel.SetDock(delete, Dock.Right);
             row.Children.Add(delete);
+            var rename = Ui.IconButton(Pencil, "", T("Rename"));
+            rename.Padding = new Thickness(8, 4, 8, 4);
+            rename.Margin = new Thickness(0, 0, 4, 0);
+            AutomationProperties.SetName(rename, F("Rename {0}", p.Name));
+            DockPanel.SetDock(rename, Dock.Right);
+            row.Children.Add(rename);
             var tick = Ui.Icon(active ? Check : "", 13);
             tick.Width = 18;
             tick.VerticalAlignment = VerticalAlignment.Center;
@@ -268,8 +275,35 @@ internal sealed class DevicesView : Grid
             count.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(count, Dock.Right);
             row.Children.Add(count);
-            row.Children.Add(new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-                FontWeight = active && hub.Alerts.Count == 0 ? FontWeights.SemiBold : FontWeights.Normal });
+            var name = new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                FontWeight = active && hub.Alerts.Count == 0 ? FontWeights.SemiBold : FontWeights.Normal, Background = Brushes.Transparent };
+            var edit = new TextBox { Text = p.Name, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(edit, T("Profile name"));
+            void Editing(bool on)
+            {
+                name.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+                edit.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+                if (!on) return;
+                edit.Text = p.Name;
+                edit.Focus();
+                edit.SelectAll();
+            }
+            bool done = false;
+            void Finish(bool keep)
+            {
+                if (done) return;
+                done = true;
+                if (!keep || !hub.RenameProfile(p, edit.Text) || edit.Text.Trim() == p.Name) Editing(false);   // (renamed: drawn again)
+                done = false;
+            }
+            rename.Click += (_, _) => Editing(true);
+            name.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) { e.Handled = true; Editing(true); } };
+            edit.KeyDown += (_, e) =>
+            {
+                if (e.Key is Key.Enter or Key.Escape) { e.Handled = true; Finish(e.Key == Key.Enter); }
+            };
+            edit.LostKeyboardFocus += (_, _) => { if (edit.IsVisible) Finish(true); };
+            row.Children.Add(new Grid { Children = { name, edit } });
             row.ToolTip = string.Join("\n", p.Slots.OrderBy(x => x.Number ?? int.MaxValue).ThenBy(x => x.Position)
                 .Select(x => $"{DevicesHub.Show(x.Number)}: {hub.NameOf(x.Key)}"));
             AutomationProperties.SetName(row, active ? F("{0} (in use)", p.Name) : p.Name);
