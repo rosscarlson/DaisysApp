@@ -559,5 +559,13 @@
   "{0} isn't there": "{0} isn't there",
   "{0} is in use by another program": "{0} is in use by another program",
   "{0} couldn't be opened: {1}": "{0} couldn't be opened: {1}",
-  "{0} stopped answering": "{0} stopped answering"
+  "{0} stopped answering": "{0} stopped answering",
+  "Icons: Material Design Icons, by Pictogrammers (Apache 2.0).": "Icons: Material Design Icons, by Pictogrammers (Apache 2.0).",
+  "Names and words, e.g. car, arrow, music, volume, mic": "Names and words, e.g. car, arrow, music, volume, mic",
+  "No icon": "No icon",
+  "OK": "OK",
+  "Pick an icon": "Pick an icon",
+  "Search the icons": "Search the icons",
+  "{0} icon": "{0} icon",
+  "{0} icons": "{0} icons"
 }

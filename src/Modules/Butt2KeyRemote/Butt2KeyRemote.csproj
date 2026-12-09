@@ -6,8 +6,6 @@
     <ProjectReference Include="..\..\DaisysApp.Controllers\DaisysApp.Controllers.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- the icon library: Material Design Icons (Pictogrammers, Apache 2.0), one 24x24 path each -->
-    <EmbeddedResource Include="Icons\mdi.txt.gz" LogicalName="mdi.txt.gz" />
     <!-- the built-in templates (the template wizard; yours go in %APPDATA%\DaisysApp\Butt2KeyRemote\Templates) -->
     <EmbeddedResource Include="Templates\*.json" LogicalName="templates/%(Filename)%(Extension)" />
   </ItemGroup>

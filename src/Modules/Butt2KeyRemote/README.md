@@ -213,8 +213,8 @@ it working as a library:
 | `PopOutWindow.cs` | A ButtScreen as a widget (Core's `Widget`, keeping its shape through `Aspect`): pressing (mouse and multi-touch), dragging by the gaps, a held finger to edit, its strip's Locked and Edit ButtScreen; `PopOutPlace` (Model.cs) is its `IWidgetPlace` |
 | `PressEngine.cs` | Presses and let-gos from anywhere, done on a thread of its own through Button2Key's `ActionRunner` |
 | `ButtServer.cs` | `ButtWire` (the encrypted connection) and `ButtServer` (listening, the UDP answer for finding PCs, the messages) |
-| `IconLibrary.cs`, `Icons/mdi.txt.gz` | The icon library (name, words, path a line each, built into the DLL) and its search |
-| `IconPickerWindow.cs` | Picking an icon (search, rows of icons made only as they scroll into view) |
+| `IconLibrary.cs`, `Icons/mdi.txt.gz` (`DaisysApp.Controllers/Icons/` since 4.29.1b, shared with ButtonBox's knob pages) | The icon library (name, words, path a line each, built into the DLL) and its search |
+| `IconPickerWindow.cs` (`DaisysApp.Controllers/Icons/`) | Picking an icon (search, rows of icons made only as they scroll into view) |
 | `ColorBox.cs` | A colour: palette, #RRGGBB box and how solid |
 | `Model.cs` | The settings, BigButts, ButtScreens and buttons, where they're saved, pictures of your own |
 | `Butt2KeyRemote.csproj` | References `DaisysApp.Controllers`, whose `Actions/` are Button2Key's actions, keys, profiles and binding window, so the two work the same |

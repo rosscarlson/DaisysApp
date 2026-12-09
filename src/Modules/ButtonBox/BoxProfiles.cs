@@ -18,6 +18,9 @@ public sealed class ButtonBoxSettings
     /// <summary>A game starting picks its profile.</summary>
     public bool AutoSwitch { get; set; } = true;
 
+    /// <summary>The round knob's address on the network (its firmware: <c>firmware/knob</c> in the ButtonBox repo).</summary>
+    public string KnobHost { get; set; } = "bbknob.local";
+
     public static ButtonBoxSettings Load() => JsonStore.Load<ButtonBoxSettings>(FileName);
     public void Save() => JsonStore.Save(FileName, this);
 }
@@ -32,6 +35,20 @@ public sealed class BoxProfile
     public List<string> Programs { get; set; } = new();
 
     public Dictionary<string, J2KAction> Inputs { get; set; } = new();
+
+    /// <summary>Its place in the list and on the knob (lowest first).</summary>
+    public int Order { get; set; }
+
+    /// <summary>A page on the round knob, to pick it there.</summary>
+    public bool OnKnob { get; set; } = true;
+
+    /// <summary>The knob page's big name (null: the profile's name in capitals), the line under it, and its icon (the
+    /// icon library's name, e.g. "steering").</summary>
+    public string? KnobTitle { get; set; }
+    public string? KnobCaption { get; set; }
+    public string? KnobIcon { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore] public string Title => string.IsNullOrWhiteSpace(KnobTitle) ? Name.ToUpperInvariant() : KnobTitle;
 
     public BoxProfile Clone() => JsonSerializer.Deserialize<BoxProfile>(JsonSerializer.Serialize(this, ProfileStore.Options), ProfileStore.Options)!;
 
@@ -82,7 +99,9 @@ public static class BoxProfileStore
         return Sort(list);
     }
 
-    public static List<BoxProfile> Sort(IEnumerable<BoxProfile> list) => list.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    /// <summary>In the user's order (then by name, for profiles from before 4.29.1b, all 0).</summary>
+    public static List<BoxProfile> Sort(IEnumerable<BoxProfile> list) =>
+        list.OrderBy(p => p.Order).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     private static string PathOf(string name) => Path.Combine(Folder, ProfileStore.SafeFileName(name) + ".json");
 

@@ -660,7 +660,7 @@ internal sealed class EditorWindow : Window
         var iconButtons = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         iconButtons.Children.Add(SmallButton(T("Icon…"), () =>
         {
-            var w = new IconPickerWindow(b.Icon, screen.IconColor, b.Style.Background) { Owner = this };
+            var w = new IconPickerWindow(b.Icon, ColorText.Brush(screen.IconColor, Colors.White), ColorText.Brush(b.Style.Background, Color.FromRgb(0x2D, 0x35, 0x40))) { Owner = this };
             if (w.ShowDialog() != true) return;
             Change(() => { b.Icon = w.Result; b.Image = null; }, redrawAll: false);
             ShowButton();

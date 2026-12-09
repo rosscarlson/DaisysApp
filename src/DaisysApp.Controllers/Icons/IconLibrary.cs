@@ -2,14 +2,15 @@ using System.IO;
 using System.IO.Compression;
 using System.Windows.Media;
 
-namespace DaisysApp.Applets.Gaming.ButtRemote;
+namespace DaisysApp.Controllers;
 
 /// <summary>
 /// The icon library: Material Design Icons (Pictogrammers, pictogrammers.com; Apache 2.0), about 7,000 icons in one
 /// style, each a single path on a 24 × 24 grid, so it can be drawn in any colour, here and on any device. Built into the
-/// module (Icons/mdi.txt.gz: name, aliases and tags, path, a line each); read the first time it's needed.
+/// library (Icons/mdi.txt.gz: name, aliases and tags, path, a line each); read the first time it's needed. Button2Key
+/// Remote's buttons and ButtonBox's knob pages use it (Button2Key Remote's until 4.29.1b).
 /// </summary>
-internal static class IconLibrary
+public static class IconLibrary
 {
     public sealed record Icon(string Name, string Words, string Path);
 

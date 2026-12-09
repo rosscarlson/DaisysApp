@@ -4,16 +4,17 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using DaisysApp.Shared;
 using DaisysApp.Theming;
 
-namespace DaisysApp.Applets.Gaming.ButtRemote;
+namespace DaisysApp.Controllers;
 
 /// <summary>
 /// Picks an icon from the library: a search box (names, and words such as "car", "arrow", "music") over every icon,
-/// drawn in the ButtScreen's icon colour on the button's background, so you see how it will look. Double-click one (or
+/// drawn in the caller's colours (a ButtScreen's icon colour on the button's background), so you see how it will look. Double-click one (or
 /// select it and OK). <see cref="Result"/> is the icon's name, or null for none.
 /// </summary>
-internal sealed class IconPickerWindow : Window
+public sealed class IconPickerWindow : Window
 {
     private const int PerRow = 10, Tile = 52;
 
@@ -27,7 +28,7 @@ internal sealed class IconPickerWindow : Window
 
     public string? Result { get; private set; }
 
-    public IconPickerWindow(string? current, string iconColor, string background)
+    public IconPickerWindow(string? current, Brush iconBrush, Brush tileBrush)
     {
         Title = T("Pick an icon");
         Width = PerRow * (Tile + 4) + 70;
@@ -37,8 +38,8 @@ internal sealed class IconPickerWindow : Window
         SetResourceReference(BackgroundProperty, "WindowBrush");
         SetResourceReference(ForegroundProperty, "TextBrush");
         SourceInitialized += (_, _) => ThemeManager.ApplyTitleBar(this);
-        iconBrush = ColorText.Brush(iconColor, Colors.White);
-        tileBrush = ColorText.Brush(background, Color.FromRgb(0x2D, 0x35, 0x40));
+        this.iconBrush = iconBrush;
+        this.tileBrush = tileBrush;
         Result = current;
 
         var dock = new DockPanel { Margin = new Thickness(16) };

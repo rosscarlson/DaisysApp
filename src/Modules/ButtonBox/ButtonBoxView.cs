@@ -11,7 +11,7 @@ namespace DaisysApp.Applets.ButtonBox;
 /// <summary>
 /// The tab: on / off and the box's connection, the profile showing (its games) and the profiles on the left; the box's
 /// face in the middle, drawn as it's built (the touchscreen, then a row of buttons, two of switches, two of knobs, the
-/// round knob display), each control showing what it does; the control picked on the right, a line per input. Click a
+/// round knob, showing the page of the profile in use), each control showing what it does; the control picked on the right, a line per input. Click a
 /// control (or press it on the box) to pick it; double-click it, or Change, to set what it does (Button2Key's window,
 /// with Press a joystick button first).
 /// </summary>
@@ -21,10 +21,11 @@ internal sealed class ButtonBoxView : UserControl
 
     private readonly ButtonBoxSettings settings;
     private readonly BoxEngine engine;
+    private readonly KnobSync knob;
     private List<BoxProfile> profiles;
 
     private readonly ToggleButton onOff = new() { MinWidth = 70, Padding = new Thickness(12, 4, 12, 4) };
-    private readonly TextBlock connection = Ui.Secondary(wrap: true), activity = Ui.Secondary(wrap: true);
+    private readonly TextBlock connection = Ui.Secondary(wrap: true), activity = Ui.Secondary(wrap: true), knobState = Ui.Secondary(wrap: true);
     private readonly ListBox profileList = new() { MaxHeight = 260 };
     private readonly Border profileCard = Ui.Card(new StackPanel());
     private readonly StackPanel face = new() { Width = Cell * BoxLayout.Columns + 32 };
@@ -34,10 +35,11 @@ internal sealed class ButtonBoxView : UserControl
     private bool pausedForTab, filling;
     private long seenSince = Environment.TickCount64;
 
-    public ButtonBoxView(ButtonBoxSettings settings, BoxEngine engine, List<BoxProfile> profiles)
+    public ButtonBoxView(ButtonBoxSettings settings, BoxEngine engine, KnobSync knob, List<BoxProfile> profiles)
     {
         this.settings = settings;
         this.engine = engine;
+        this.knob = knob;
         this.profiles = profiles;
 
         // on / off, and the box
@@ -61,6 +63,25 @@ internal sealed class ButtonBoxView : UserControl
             IsChecked = settings.AutoSwitch, Margin = new Thickness(0, 8, 0, 0) };
         autoSwitch.Click += (_, _) => { settings.AutoSwitch = autoSwitch.IsChecked == true; settings.Save(); engine.Refresh(); };
         status.Children.Add(autoSwitch);
+        // the round knob: its address, and whether it's there
+        var knobLine = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var knobLabel = new TextBlock { Text = T("Knob"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        DockPanel.SetDock(knobLabel, Dock.Left);
+        knobLine.Children.Add(knobLabel);
+        var host = new TextBox { Text = settings.KnobHost, ToolTip = T("The knob's name or address on the network") };
+        AutomationProperties.SetName(host, T("Knob address"));
+        host.LostKeyboardFocus += (_, _) =>
+        {
+            if (host.Text.Trim() == settings.KnobHost) return;
+            settings.KnobHost = host.Text.Trim();
+            settings.Save();
+            knob.Link.Host = settings.KnobHost;
+            ShowStatus();
+        };
+        knobLine.Children.Add(host);
+        status.Children.Add(knobLine);
+        knobState.Margin = new Thickness(0, 4, 0, 0);
+        status.Children.Add(knobState);
 
         // the profiles
         var list = new StackPanel();
@@ -73,12 +94,17 @@ internal sealed class ButtonBoxView : UserControl
         list.Children.Add(profileList);
         var tools = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         tools.Children.Add(Ui.Spaced(Ui.Button(T("New"), () => Add(new BoxProfile { Name = BoxProfileStore.FreeName(T("New profile"), this.profiles) }))));
-        tools.Children.Add(Ui.Spaced(Ui.Button(T("Copy"), () => { var c = Showing.Clone(); c.Name = BoxProfileStore.FreeName(Showing.Name, this.profiles); Add(c); })));
+        tools.Children.Add(Ui.Spaced(Ui.Button(T("Copy"), () => { var c = Showing.Clone(); c.Name = BoxProfileStore.FreeName(Showing.Name, this.profiles); c.KnobTitle = null; Add(c); })));
         tools.Children.Add(Ui.Spaced(Ui.Button(T("Rename"), Rename)));
         var delete = new Button { Content = T("Delete") };
         ConfirmButton.Arm(delete, Delete, skip: null);
         tools.Children.Add(Ui.Spaced(delete));
         list.Children.Add(tools);
+        // the order: the list's and the knob's
+        var order = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+        order.Children.Add(Ui.Spaced(Ui.IconButton("\uE74A", T("Up"), T("Earlier in the list and on the knob"), () => Move(-1))));
+        order.Children.Add(Ui.Spaced(Ui.IconButton("\uE74B", T("Down"), T("Later in the list and on the knob"), () => Move(1))));
+        list.Children.Add(order);
 
         var left = new StackPanel();
         left.Children.Add(Ui.Card(status));
@@ -105,8 +131,11 @@ internal sealed class ButtonBoxView : UserControl
         Content = grid;
 
         Ui.Every(this, 40, Tick, shown: on => { if (on) Render(); else SetTabPause(false); });
-        engine.ActiveChanged += () => { if (IsVisible) Render(); };
+        engine.ActiveChanged += () => { knob.Update(this.profiles); if (IsVisible) Render(); };
         engine.Link.Changed += ShowStatus;
+        knob.Link.Changed += ShowStatus;
+        knob.Picked += Choose;
+        knob.Update(profiles);
         ShowStatus();
     }
 
@@ -120,6 +149,7 @@ internal sealed class ButtonBoxView : UserControl
         settings.Active = name;
         settings.Save();
         engine.Refresh();
+        knob.Update(profiles);
         if (IsVisible) Render();
     }
 
@@ -130,6 +160,7 @@ internal sealed class ButtonBoxView : UserControl
         connection.Text = engine.Link.Port is { } port
             ? F("Box connected on {0} (firmware {1})", port, engine.Link.Firmware ?? "?")
             : T("Box not connected: plug its USB-C into this PC");
+        knobState.Text = knob.Link.Firmware is { } fw ? F("Knob connected (firmware {0})", fw) : T("Knob not connected");
     }
 
     // ---- live ----
@@ -193,6 +224,30 @@ internal sealed class ButtonBoxView : UserControl
             ToolTip = T("Every input a button of joystick 1, in order (1–44)") };
         ConfirmButton.Arm(all, () => { p.AllJoystick(); Save(p); Render(); });
         s.Children.Add(all);
+
+        // its page on the round knob
+        var onKnob = new CheckBox { Content = T("A page on the knob"), IsChecked = p.OnKnob, Margin = new Thickness(0, 16, 0, 0),
+            ToolTip = T("Turn the knob to it and press to make this the profile in use") };
+        onKnob.Click += (_, _) => { p.OnKnob = onKnob.IsChecked == true; Save(p); Render(); };
+        s.Children.Add(onKnob);
+        if (p.OnKnob)
+        {
+            s.Children.Add(Field(T("Name on the knob"), p.KnobTitle ?? "", p.Title, v => p.KnobTitle = v.Length > 0 ? v : null, p));
+            s.Children.Add(Field(T("Line under it"), p.KnobCaption ?? "", T("e.g. Sim racing"), v => p.KnobCaption = v.Length > 0 ? v : null, p));
+            var icon = Ui.Button(p.KnobIcon is { } i ? F("Icon: {0}", i) : T("Pick an icon…"), () =>
+            {
+                var w = new IconPickerWindow(p.KnobIcon, Ui.Brush("#1EB2E6"), Brushes.Black) { Owner = Window.GetWindow(this) };
+                if (w.ShowDialog() != true) return;
+                p.KnobIcon = w.Result;
+                Save(p);
+                Render();
+            });
+            icon.HorizontalAlignment = HorizontalAlignment.Left;
+            icon.Margin = new Thickness(0, 8, 0, 0);
+            s.Children.Add(icon);
+            if (knob.Picture(p) is { } picture)
+                s.Children.Add(Round(picture, 200, new Thickness(0, 12, 0, 0)));
+        }
         profileCard.Child = s;
     }
 
@@ -216,14 +271,42 @@ internal sealed class ButtonBoxView : UserControl
             face.Children.Add(line);
         }
 
-        // the round knob display (its own ESP32: later)
-        var round = new Grid { Width = 170, Height = 170, Margin = new Thickness(0, 6, 0, 8), HorizontalAlignment = HorizontalAlignment.Center };
+        // the round knob: the page of the profile showing (the one in use)
+        var round = new Grid { Width = 170, Height = 170, Margin = new Thickness(0, 6, 0, 8), HorizontalAlignment = HorizontalAlignment.Center, ToolTip = T("The round knob") };
         var disc = new Ellipse { StrokeThickness = 6 };
         disc.SetResourceReference(Shape.FillProperty, "WindowBrush");
         disc.SetResourceReference(Shape.StrokeProperty, "CardBorderBrush");
         round.Children.Add(disc);
-        round.Children.Add(Centred(T("Round knob")));
+        if (knob.Picture(p) is { } picture) round.Children.Add(Round(picture, 158, new Thickness(0)));
+        else round.Children.Add(Centred(T("Not on the knob")));
         face.Children.Add(round);
+    }
+
+    /// <summary>A knob page, round as on the knob.</summary>
+    private static FrameworkElement Round(System.Windows.Media.Imaging.BitmapSource picture, double size, Thickness margin) =>
+        new Image
+        {
+            Source = picture, Width = size, Height = size, Margin = margin, HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center, Clip = new EllipseGeometry(new Point(size / 2, size / 2), size / 2, size / 2),
+        };
+
+    /// <summary>A labelled text box, saved as it's left (or on Enter).</summary>
+    private FrameworkElement Field(string label, string value, string hint, Action<string> set, BoxProfile p)
+    {
+        var s = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        s.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 2) });
+        var box = new TextBox { Text = value, ToolTip = hint };
+        AutomationProperties.SetName(box, label);
+        box.LostKeyboardFocus += (_, _) =>
+        {
+            if (box.Text.Trim() == value) return;
+            set(box.Text.Trim());
+            Save(p);
+            Render();
+        };
+        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); };
+        s.Children.Add(box);
+        return s;
     }
 
     private static TextBlock Centred(string text)
@@ -325,10 +408,27 @@ internal sealed class ButtonBoxView : UserControl
     {
         BoxProfileStore.Save(p);
         engine.SetProfiles(profiles);
+        knob.Update(profiles);
+    }
+
+    /// <summary>The profile showing, earlier (-1) or later (1) in the list and on the knob.</summary>
+    private void Move(int by)
+    {
+        var p = Showing;
+        int i = profiles.IndexOf(p), j = i + by;
+        if (j < 0 || j >= profiles.Count) return;
+        (profiles[i], profiles[j]) = (profiles[j], profiles[i]);
+        // the order is each profile's place (saved where it changed)
+        for (int k = 0; k < profiles.Count; k++)
+            if (profiles[k].Order != k) { profiles[k].Order = k; BoxProfileStore.Save(profiles[k]); }
+        engine.SetProfiles(profiles);
+        knob.Update(profiles);
+        Render();
     }
 
     private void Add(BoxProfile p)
     {
+        p.Order = profiles.Count == 0 ? 0 : profiles.Max(x => x.Order) + 1;
         profiles.Add(p);
         profiles = BoxProfileStore.Sort(profiles);
         Save(p);

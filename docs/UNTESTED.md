@@ -2,6 +2,12 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.29.1b (ButtonBox: the round knob picks the profile):** tested in DaisysDev with a stand-in knob (pages sent,
+  a pick switching the profile, only changed pages sent again). To try: flash the knob (ButtonBox repo,
+  `pio run -d firmware/knob -e knob-ota -t upload` while the old viewer is on WiFi), then ButtonBox shows "Knob
+  connected"; pages in the profiles' order (Up / Down), turning browses, pressing loads; a page's name, line and icon.
+  Button2Key Remote's icon picker (moved to Controllers) still works.
+
 - **4.29.1a (Gaming → ButtonBox, new):** seen in DaisysDev: the face, a control's inputs, Change… with Press a
   joystick button (and Press keys preset to Repeat on a button). Not tried with the box: its firmware doesn't speak the
   protocol yet (the module's README, The box). To try now: the layout and assigning; with the firmware's stage 2, the

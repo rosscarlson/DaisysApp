@@ -3,6 +3,14 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.29.1b** (local)
+- **Gaming → ButtonBox: the round knob picks the profile.** Each profile with **A page on the knob** is a page on the
+  box's round knob, in the profiles' order (**Up** / **Down**), drawn in the knob's own look (the ring, the red marker
+  where it is among the pages, an icon, its name, a line under it). Turn the knob to browse, press to load: that
+  profile is the one in use, and the buttons change with it; a game starting shows its page. The profile card sets the
+  page's name, line and icon (Button2Key Remote's icon library, now shared) and shows it; the knob's address is under
+  the on / off switch. The knob's firmware for it is in the ButtonBox project.
+
 **4.29.1a** (local)
 - **Gaming → ButtonBox** (new, between Button2Key and ForzaWheel): the button box (an ESP32-S3 on one USB-C cable) set
   up as a Stream Deck is, on a picture of the box: the touchscreen, a row of 4 buttons, 2 rows of 4 switches (up,
