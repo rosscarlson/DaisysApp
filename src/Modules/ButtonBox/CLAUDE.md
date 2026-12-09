@@ -20,5 +20,14 @@ Read only when working in this folder. Keep it short.
   the same picture. Icons: Button2Key Remote's library moved to `DaisysApp.Controllers/Icons` (shared).
 - Tested in DaisysDev with a stand-in knob (`%LOCALAPPDATA%\Temp\bbtest\fakeknob.py`, KnobHost 127.0.0.1): pages
   arrive (about 25 KB each), a `pick` makes that profile the one in use and only the 2 changed pages go again.
-  **Not tried on the real knob:** it was unplugged; `firmware/knob` is built, not flashed (OTA once it's on WiFi).
+- **4.29.1c:** the user asked: the profile list as Button2Key's (its row style moved to Core: `Ui.ListRow`); one name
+  (**Profile** = the name on the knob, as typed; KnobTitle gone; "Line under it" → **Subtext**); the knob kept in step
+  both ways; the knob updated from the app over WiFi (`Firmware\knob.bin` + `KnobSync.BundledFirmware`, POST /update);
+  and per-profile knob **functions** (Press / Dial, Button2Key actions through `BoxEngine.Fire`), HOME a touch button.
+  The knob (firmware 1.2, on the real knob at 192.168.1.51) keeps both page sets in flash and browses locally; DA sends
+  `mode fn` when a profile comes into use. Firmware 1.2 turns a second DA away (`busy`) while the first pings: two
+  copies stealing the knob from each other otherwise.
+- Tested: the whole flow with the stand-in knob (pick → fpages/fimg → mode fn; fn and turn reach the app, logged
+  "Knob: <function>"); Update the knob from DaisysDev on the real knob ("Updated to 1.2"). **Not tried:** turning and
+  touching the real knob in fn mode (needs the user's DA on 4.29.1c), the HOME touch area (y > 190, x 75–165).
 - Next the user wants the touchscreen managed here (later).

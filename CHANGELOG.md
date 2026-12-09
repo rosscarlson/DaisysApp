@@ -3,6 +3,15 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.29.1c** (local)
+- **Gaming → ButtonBox:** the round knob's **functions**: click the knob on the box's face to give the profile its own
+  pages on the knob (a name, subtext and icon each), a **Press** (pressing the knob does its action) or a **Dial**
+  (pressing starts adjusting; each click of a turn does Turn left or Turn right). Pick a profile on the knob and its
+  functions show; **HOME**, a touch button at the bottom of the knob's screen, goes back to the profiles. The knob and
+  the tab stay on the same profile both ways. **Update the knob** sends it the firmware that comes with the app, over
+  WiFi. One name per profile: **Profile** is its name here and on the knob (type to rename it); the line under it is
+  **Subtext**. The profile list looks like Button2Key's, and sits above the profile.
+
 **4.29.1b** (local)
 - **Gaming → ButtonBox: the round knob picks the profile.** Each profile with **A page on the knob** is a page on the
   box's round knob, in the profiles' order (**Up** / **Down**), drawn in the knob's own look (the ring, the red marker

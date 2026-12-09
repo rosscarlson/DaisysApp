@@ -11,7 +11,7 @@ namespace DaisysApp.Applets.ButtonBox;
 /// own: a TCP connection to its port <see cref="Port"/>, made again after a failure through Core's <see cref="RetryGuard"/>
 /// (5 s, doubling to a minute). Lines, both ways (the firmware's side: <c>firmware/knob</c> in the ButtonBox repo):
 /// <list type="bullet">
-/// <item>PC: <c>hello</c> → knob: <c>bbknob &lt;firmware&gt;</c>.</item>
+/// <item>PC: <c>hello</c> → knob: <c>bbknob &lt;firmware&gt;</c> (or <c>busy</c>: another copy of the app has it).</item>
 /// <item>PC: <c>pages &lt;n&gt;</c>, then <c>img &lt;i&gt; &lt;bytes&gt;</c> and that many bytes for each page that changed
 /// (the picture as <see cref="KnobPage.Runs"/>), and <c>show &lt;i&gt;</c>: the page in use (-1: none), which the knob
 /// goes back to after browsing.</item>
@@ -38,8 +38,8 @@ internal sealed class KnobLink : IDisposable
     /// <summary>Which connection this is (one more each time it connects): what was sent before is gone.</summary>
     public volatile int Connection;
 
-    /// <summary>A page was pressed on the knob (on the UI thread).</summary>
-    public event Action<int>? Picked;
+    /// <summary>A line from the knob (pick, fn, turn, home: <see cref="KnobSync"/>), on the UI thread.</summary>
+    public event Action<string>? Received;
 
     /// <summary>Connected or lost (on the UI thread): on connecting, every page has to be sent.</summary>
     public event Action? Changed;
@@ -88,8 +88,12 @@ internal sealed class KnobLink : IDisposable
                 long until = Environment.TickCount64 + 3000;
                 string? hello = null;
                 while (hello == null && Environment.TickCount64 < until)
-                    if (reader.Next() is { } l && l.StartsWith("bbknob")) hello = l;
+                {
+                    string? l = reader.Next();
+                    if (l == "busy") throw new IOException("in use by another copy of Daisy's App");
+                    if (l != null && l.StartsWith("bbknob")) hello = l;
                     else if (!reader.Open) throw new IOException("closed");
+                }
                 if (hello == null) throw new IOException("not the knob");
                 guard.Succeeded();
                 Drop = false;
@@ -108,7 +112,7 @@ internal sealed class KnobLink : IDisposable
                     while (reader.Next() is { } line)
                     {
                         heard = Environment.TickCount64;
-                        if (line.StartsWith("pick ") && int.TryParse(line[5..], out int i)) Post(() => Picked?.Invoke(i));
+                        if (line != "pong") Post(() => Received?.Invoke(line));
                     }
                     if (!reader.Open) throw new IOException("closed");
                 }

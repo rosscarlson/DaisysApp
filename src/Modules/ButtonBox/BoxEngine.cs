@@ -31,6 +31,9 @@ internal sealed class BoxEngine : IDisposable
     // the inputs held now (for the tab's lights), and a knob's detents still to play
     private readonly ConcurrentDictionary<string, long> lit = new();
     private readonly Dictionary<string, Turn> turns = new();
+    // the knob's functions: an action to do once (a press of PulseMs), and the ones being pressed
+    private readonly ConcurrentQueue<J2KAction> fires = new();
+    private readonly List<(ActionRunner.Input Input, long Until)> pulses = new();
     private Dictionary<string, ActionRunner.Input> runs = new();
 
     private sealed class Turn { public int Pending; public long Until; }
@@ -58,6 +61,13 @@ internal sealed class BoxEngine : IDisposable
         gameWatch = Shared.RunningPrograms.Watch(OnPrograms);
         thread = new Thread(Run) { IsBackground = true, Name = "DaisysApp-ButtonBox-Engine", Priority = ThreadPriority.AboveNormal };
         thread.Start();
+    }
+
+    /// <summary>Does an action once, as a short press (a knob function), unless off or paused.</summary>
+    public void Fire(J2KAction action)
+    {
+        fires.Enqueue(action);
+        wake.Set();
     }
 
     /// <summary>Lit in the tab: held, or a knob turned in the last moment.</summary>
@@ -113,7 +123,7 @@ internal sealed class BoxEngine : IDisposable
         long last = Environment.TickCount64;
         while (!stopping)
         {
-            bool busy = runner.Busy || turns.Count > 0 || runs.Values.Any(r => r.Down);
+            bool busy = runner.Busy || turns.Count > 0 || pulses.Count > 0 || runs.Values.Any(r => r.Down);
             // 1 ms timer resolution only while something's going on
             if (busy && fast == null) fast = Shared.Win32.HighResTimer.Hold();
             else if (!busy && fast != null) { fast.Dispose(); fast = null; }
@@ -148,6 +158,7 @@ internal sealed class BoxEngine : IDisposable
             reload = false;
             runner.ReleaseAll();
             turns.Clear();
+            pulses.Clear();
             var p = Active();
             bool on = settings.Enabled && Volatile.Read(ref paused) == 0;
             runs = on && p != null
@@ -184,6 +195,18 @@ internal sealed class BoxEngine : IDisposable
             }
             else turns.Remove(id);
         }
+
+        // the knob's functions (sent only while on, and not while the tab is in front)
+        bool sending = settings.Enabled && Volatile.Read(ref paused) == 0;
+        while (fires.TryDequeue(out var a))
+        {
+            if (!sending || a.IsEmpty || a.Kind == ActionKind.Joystick) continue;
+            var r = new ActionRunner.Input { Action = a };
+            runner.Step(r, 1, now, dt);
+            pulses.Add((r, now + PulseMs));
+        }
+        for (int i = 0; i < pulses.Count; i++)
+            if (now >= pulses[i].Until) { runner.Step(pulses[i].Input, 0, now, dt); pulses.RemoveAt(i--); }
 
         // held: repeats, long presses, macros over and over, the mouse
         foreach (var (id, r) in runs)

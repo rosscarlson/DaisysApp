@@ -10,7 +10,7 @@ namespace DaisysApp.Applets.ButtonBox;
 /// A knob page, drawn here and sent to the knob as a picture (240 × 240), in the look chosen for it (the ButtonBox
 /// repo's <c>scripts/knob_mockups.py</c>, v3): black, a thin ring from cyan to navy with a navy ring inside it, a red
 /// half-disc on the ring where this page is among the others, "PROFILES", the profile's icon, its name, the line under
-/// it, a dot per page, and PRESS TO LOAD (IN USE on the one in use). Segoe UI Black / Bold stand in for Nunito.
+/// it, a dot per page, and PRESS TO LOAD (IN USE on the one in use), and each function page of the profile in use. Segoe UI Black / Bold stand in for Nunito.
 /// </summary>
 internal static class KnobPage
 {
@@ -30,28 +30,45 @@ internal static class KnobPage
     public static double Angle(int index, int count) =>
         count < 2 ? 0 : (index - (count - 1) / 2.0) * Math.Min(60, 240.0 / (count - 1));
 
-    public static BitmapSource Render(BoxProfile p, int index, int count, bool inUse)
+    /// <summary>A profile's page among the profiles (the knob's home): its name (as typed), its subtext, PRESS TO LOAD
+    /// or IN USE.</summary>
+    public static BitmapSource Render(BoxProfile p, int index, int count, bool inUse) =>
+        Page("PROFILES", p.KnobIcon, p.Name, p.KnobCaption, index, count, d =>
+        {
+            if (inUse) Spaced(d, "IN USE", 120, 203, 9, Acc, 1.0);
+            else Spaced(d, "PRESS TO LOAD", 120, 203, 9, Grey, 1.0);
+        });
+
+    /// <summary>One of the profile in use's functions: the profile's name on top, the function's icon, name and subtext
+    /// (PRESS or PRESS TO ADJUST when there's none), and the HOME button (touched, back to the profiles).</summary>
+    public static BitmapSource RenderFunction(BoxProfile p, KnobFunction f, int index, int count) =>
+        Page(p.Name.ToUpperInvariant(), f.Icon, f.Name, f.Subtext ?? (f.Dial ? "Press to adjust" : "Press"), index, count, d =>
+        {
+            var pill = new Rect(120 - 30, 213 - 10, 60, 20);
+            d.DrawRoundedRectangle(null, new Pen(Brush(Sec), 1.4), pill, 10, 10);
+            Spaced(d, "HOME", 120, 213, 8.5, Sec, 1.0);
+        });
+
+    private static BitmapSource Page(string caption, string? iconName, string title, string? subtext, int index, int count, Action<DrawingContext> bottom)
     {
         var visual = new DrawingVisual();
         using (var d = visual.RenderOpen())
         {
             d.DrawRectangle(Brushes.Black, null, new Rect(0, 0, Size, Size));
             Ring(d, Angle(index, count));
-            Spaced(d, "PROFILES", 120, 40, 9.5, Sec, 1.6);
-            if (IconLibrary.GeometryOf(p.KnobIcon) is { } icon && !icon.IsEmpty())
+            Spaced(d, Fit(caption, 9.5, Bold, 150), 120, 40, 9.5, Sec, 1.6);
+            if (IconLibrary.GeometryOf(iconName) is { } icon && !icon.IsEmpty())
             {
                 d.PushTransform(new MatrixTransform(54 / 24.0, 0, 0, 54 / 24.0, 120 - 27, 86 - 27));
                 d.DrawGeometry(Brush(Sec), null, icon);
                 d.Pop();
             }
-            string title = p.Title;
             double size = 30;
             while (size > 8 && Text(title, size, Black, White).WidthIncludingTrailingWhitespace > 176) size--;
             Centred(d, Text(title, size, Black, White), 120, 140);
-            if (!string.IsNullOrWhiteSpace(p.KnobCaption)) Spaced(d, p.KnobCaption.ToUpperInvariant(), 120, 162, 10, Sec, 1.0);
+            if (!string.IsNullOrWhiteSpace(subtext)) Spaced(d, Fit(subtext.ToUpperInvariant(), 10, Bold, 170), 120, 162, 10, Sec, 1.0);
             Dots(d, 182, count, index);
-            if (inUse) Spaced(d, "IN USE", 120, 203, 9, Acc, 1.0);
-            else Spaced(d, "PRESS TO LOAD", 120, 203, 9, Grey, 1.0);
+            bottom(d);
             if (index > 0) Centred(d, Text("<", 16, Black, Dim), 32, 120);
             if (index < count - 1) Centred(d, Text(">", 16, Black, Dim), 208, 120);
         }
@@ -59,6 +76,14 @@ internal static class KnobPage
         bmp.Render(visual);
         bmp.Freeze();
         return bmp;
+    }
+
+    /// <summary>The text, cut short with … to fit a width.</summary>
+    private static string Fit(string s, double size, Typeface face, double width)
+    {
+        if (Text(s, size, face, White).WidthIncludingTrailingWhitespace * 1.15 <= width) return s;
+        while (s.Length > 1 && Text(s + "…", size, face, White).WidthIncludingTrailingWhitespace * 1.15 > width) s = s[..^1];
+        return s.TrimEnd() + "…";
     }
 
     /// <summary>The picture as the knob takes it: runs of one colour, each a count (2 bytes, little-endian) and an

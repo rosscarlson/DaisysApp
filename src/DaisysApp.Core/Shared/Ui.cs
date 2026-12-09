@@ -135,6 +135,31 @@ public static class Ui
         return new ControlTemplate(typeof(Button)) { VisualTree = border };
     }
 
+    /// <summary>A list's row (ListBoxItem) as Button2Key's profiles are: rounded, the hover and selected colours,
+    /// no box (since 4.29.1c; Button2Key's own before). The list: <c>BorderThickness</c> 0, <c>CardBrush</c>.</summary>
+    public static readonly Style ListRow = (Style)System.Windows.Markup.XamlReader.Parse("""
+        <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bg" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="0,0,0,2">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource RowHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource RowSelectedBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        """);
+
     /// <summary>The element, with the gap on its left that a row of buttons has.</summary>
     public static T Spaced<T>(T e) where T : FrameworkElement
     {

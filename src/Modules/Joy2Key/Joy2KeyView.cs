@@ -65,7 +65,7 @@ internal sealed class Joy2KeyView : UserControl
 
         // the profiles
         profileList.SetResourceReference(BackgroundProperty, "CardBrush");
-        profileList.ItemContainerStyle = RowStyle;
+        profileList.ItemContainerStyle = Ui.ListRow;
         // the profile picked here is the one in use (until a profile's game starts), like JoyToKey
         profileList.SelectionChanged += (_, _) => { if (!rendering && profileList.SelectedItem is ListBoxItem { Tag: J2KProfile p }) Choose(p.Name); };
         var profileButtons = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
@@ -649,29 +649,6 @@ internal sealed class Joy2KeyView : UserControl
     // ---- pieces ----
 
     // a list row like the app's other lists (the system one is light even in the dark theme)
-    private static readonly Style RowStyle = (Style)System.Windows.Markup.XamlReader.Parse("""
-        <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="ListBoxItem">
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bg" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}" Margin="0,0,0,2">
-                            <ContentPresenter/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource RowHoverBrush}"/>
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource RowSelectedBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        """);
-
     private static TextBlock Secondary(string text) => Ui.Note(text, 4);
 
     private static FrameworkElement Labeled(string label, FrameworkElement content)

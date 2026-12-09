@@ -2,6 +2,11 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.29.1c (ButtonBox: knob functions, one name, knob updates):** tested with a stand-in knob and the update on the
+  real knob. To try on the knob (on 1.2 already): Elite (or any profile) → click the round knob on the face → Add a
+  function (a Press with a key, a Dial with Left / Right keys); pick the profile on the knob: its functions show;
+  turn, press, a dial adjusting (TURN TO ADJUST), HOME at the bottom; renaming a profile in its Profile box.
+
 - **4.29.1b (ButtonBox: the round knob picks the profile):** tested in DaisysDev with a stand-in knob (pages sent,
   a pick switching the profile, only changed pages sent again). To try: flash the knob (ButtonBox repo,
   `pio run -d firmware/knob -e knob-ota -t upload` while the old viewer is on WiFi), then ButtonBox shows "Knob

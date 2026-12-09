@@ -6,4 +6,9 @@
     <ProjectReference Include="..\..\DaisysApp.Controllers\DaisysApp.Controllers.csproj" />
     <Using Include="DaisysApp.Controllers" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- the round knob's firmware (the ButtonBox repo's firmware/knob, built; KnobSync.BundledFirmware is its version),
+         sent to the knob over WiFi by Update the knob -->
+    <None Include="Firmware\knob.bin" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

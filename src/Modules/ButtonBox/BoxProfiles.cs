@@ -42,13 +42,13 @@ public sealed class BoxProfile
     /// <summary>A page on the round knob, to pick it there.</summary>
     public bool OnKnob { get; set; } = true;
 
-    /// <summary>The knob page's big name (null: the profile's name in capitals), the line under it, and its icon (the
-    /// icon library's name, e.g. "steering").</summary>
-    public string? KnobTitle { get; set; }
+    /// <summary>The knob page's subtext (the line under the name, which is the profile's) and its icon (the icon library's
+    /// name, e.g. "steering").</summary>
     public string? KnobCaption { get; set; }
     public string? KnobIcon { get; set; }
 
-    [System.Text.Json.Serialization.JsonIgnore] public string Title => string.IsNullOrWhiteSpace(KnobTitle) ? Name.ToUpperInvariant() : KnobTitle;
+    /// <summary>What the knob does once this profile is in use: a page each, turned through; HOME goes back to the profiles.</summary>
+    public List<KnobFunction> KnobFunctions { get; set; } = new();
 
     public BoxProfile Clone() => JsonSerializer.Deserialize<BoxProfile>(JsonSerializer.Serialize(this, ProfileStore.Options), ProfileStore.Options)!;
 
@@ -59,6 +59,20 @@ public sealed class BoxProfile
         for (int i = 0; i < BoxLayout.Inputs.Count; i++)
             Inputs[BoxLayout.Inputs[i].Id] = new J2KAction { Kind = ActionKind.Joystick, Joystick = 1, JoyButton = i + 1 };
     }
+}
+
+/// <summary>One of a profile's knob functions (a page on the knob while the profile is in use): pressed, it does
+/// <see cref="Press"/>; or, a <see cref="Dial"/>, pressing starts adjusting and each click of a turn does
+/// <see cref="Left"/> or <see cref="Right"/> until it's pressed again. The actions are Button2Key's.</summary>
+public sealed class KnobFunction
+{
+    public string Name { get; set; } = "";
+    public string? Subtext { get; set; }
+    public string? Icon { get; set; }
+    public bool Dial { get; set; }
+    public J2KAction? Press { get; set; }
+    public J2KAction? Left { get; set; }
+    public J2KAction? Right { get; set; }
 }
 
 /// <summary>Profiles on disk: one JSON file each in %APPDATA%\DaisysApp\ButtonBox\Profiles (Button2Key's format for

@@ -26,7 +26,10 @@ internal sealed class ButtonBoxView : UserControl
 
     private readonly ToggleButton onOff = new() { MinWidth = 70, Padding = new Thickness(12, 4, 12, 4) };
     private readonly TextBlock connection = Ui.Secondary(wrap: true), activity = Ui.Secondary(wrap: true), knobState = Ui.Secondary(wrap: true);
-    private readonly ListBox profileList = new() { MaxHeight = 260 };
+    private readonly Button update = new() { Padding = new Thickness(8, 3, 8, 3) };
+    /// <summary>The round knob's id in <see cref="selected"/> (the knob's functions on the right).</summary>
+    private const string KnobId = "Knob";
+    private readonly ListBox profileList = new() { MinHeight = 90, MaxHeight = 300, BorderThickness = new Thickness(0) };
     private readonly Border profileCard = Ui.Card(new StackPanel());
     private readonly StackPanel face = new() { Width = Cell * BoxLayout.Columns + 32 };
     private readonly Border details = Ui.Card(new StackPanel());
@@ -82,34 +85,44 @@ internal sealed class ButtonBoxView : UserControl
         status.Children.Add(knobLine);
         knobState.Margin = new Thickness(0, 4, 0, 0);
         status.Children.Add(knobState);
+        update.HorizontalAlignment = HorizontalAlignment.Left;
+        update.Margin = new Thickness(0, 6, 0, 0);
+        update.ToolTip = T("Sends the knob the firmware that came with this version, over WiFi; it restarts with it");
+        ConfirmButton.Arm(update, async () =>
+        {
+            update.IsEnabled = false;
+            knobState.Text = T("Updating the knob…");
+            knobState.Text = await knob.UpdateFirmware();
+            update.IsEnabled = true;
+        });
+        status.Children.Add(update);
 
         // the profiles
         var list = new StackPanel();
         list.Children.Add(Ui.Header(T("Profiles")));
+        profileList.SetResourceReference(BackgroundProperty, "CardBrush");
+        profileList.ItemContainerStyle = Ui.ListRow;
         profileList.SelectionChanged += (_, _) =>
         {
             if (filling || profileList.SelectedItem is not ListBoxItem { Tag: BoxProfile p }) return;
             Choose(p.Name);
         };
         list.Children.Add(profileList);
-        var tools = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-        tools.Children.Add(Ui.Spaced(Ui.Button(T("New"), () => Add(new BoxProfile { Name = BoxProfileStore.FreeName(T("New profile"), this.profiles) }))));
-        tools.Children.Add(Ui.Spaced(Ui.Button(T("Copy"), () => { var c = Showing.Clone(); c.Name = BoxProfileStore.FreeName(Showing.Name, this.profiles); c.KnobTitle = null; Add(c); })));
-        tools.Children.Add(Ui.Spaced(Ui.Button(T("Rename"), Rename)));
-        var delete = new Button { Content = T("Delete") };
-        ConfirmButton.Arm(delete, Delete, skip: null);
-        tools.Children.Add(Ui.Spaced(delete));
-        list.Children.Add(tools);
+        var tools = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        tools.Children.Add(Small(T("New"), () => Add(new BoxProfile { Name = BoxProfileStore.FreeName(T("New profile"), this.profiles) })));
+        tools.Children.Add(Small(T("Copy"), () => { var c = Showing.Clone(); c.Name = BoxProfileStore.FreeName(Showing.Name, this.profiles); Add(c); }));
+        var delete = Small(T("Delete"), () => { });
+        ConfirmButton.Arm(delete, Delete);
+        tools.Children.Add(delete);
         // the order: the list's and the knob's
-        var order = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-        order.Children.Add(Ui.Spaced(Ui.IconButton("\uE74A", T("Up"), T("Earlier in the list and on the knob"), () => Move(-1))));
-        order.Children.Add(Ui.Spaced(Ui.IconButton("\uE74B", T("Down"), T("Later in the list and on the knob"), () => Move(1))));
-        list.Children.Add(order);
+        tools.Children.Add(Small("\uE74A", () => Move(-1), T("Earlier in the list and on the knob"), icon: true));
+        tools.Children.Add(Small("\uE74B", () => Move(1), T("Later in the list and on the knob"), icon: true));
+        list.Children.Add(tools);
 
         var left = new StackPanel();
         left.Children.Add(Ui.Card(status));
-        left.Children.Add(profileCard);
         left.Children.Add(Ui.Card(list));
+        left.Children.Add(profileCard);
 
         var faceCard = Ui.Card(face);
         faceCard.HorizontalAlignment = HorizontalAlignment.Left;
@@ -135,6 +148,7 @@ internal sealed class ButtonBoxView : UserControl
         engine.Link.Changed += ShowStatus;
         knob.Link.Changed += ShowStatus;
         knob.Picked += Choose;
+        knob.Run += engine.Fire;
         knob.Update(profiles);
         ShowStatus();
     }
@@ -161,6 +175,8 @@ internal sealed class ButtonBoxView : UserControl
             ? F("Box connected on {0} (firmware {1})", port, engine.Link.Firmware ?? "?")
             : T("Box not connected: plug its USB-C into this PC");
         knobState.Text = knob.Link.Firmware is { } fw ? F("Knob connected (firmware {0})", fw) : T("Knob not connected");
+        update.Content = F("Update the knob to {0}", KnobSync.BundledFirmware);
+        update.Visibility = knob.Link.Firmware == KnobSync.BundledFirmware ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // ---- live ----
@@ -217,7 +233,9 @@ internal sealed class ButtonBoxView : UserControl
     {
         var p = Showing;
         var s = new StackPanel();
-        s.Children.Add(new TextBlock { Text = p.Name, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = p.Name });
+        // its name, which is also its name on the knob (renamed as the box is left)
+        s.Children.Add(Field(T("Profile"), p.Name, T("Its name, here and on the knob"), v => { if (v.Length > 0) Rename(p, v); }, p, top: 0));
+        s.Children.Add(Field(T("Subtext"), p.KnobCaption ?? "", T("The line under the name on the knob, e.g. Sim racing"), v => p.KnobCaption = v.Length > 0 ? v : null, p));
         s.Children.Add(new TextBlock { Text = T("Games"), Margin = new Thickness(0, 12, 0, 4) });
         s.Children.Add(Ui.ProgramList(p.Programs, () => Save(p), T("Take {0} off this profile")));
         var all = new Button { Content = T("All joystick buttons"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0),
@@ -232,8 +250,6 @@ internal sealed class ButtonBoxView : UserControl
         s.Children.Add(onKnob);
         if (p.OnKnob)
         {
-            s.Children.Add(Field(T("Name on the knob"), p.KnobTitle ?? "", p.Title, v => p.KnobTitle = v.Length > 0 ? v : null, p));
-            s.Children.Add(Field(T("Line under it"), p.KnobCaption ?? "", T("e.g. Sim racing"), v => p.KnobCaption = v.Length > 0 ? v : null, p));
             var icon = Ui.Button(p.KnobIcon is { } i ? F("Icon: {0}", i) : T("Pick an icon…"), () =>
             {
                 var w = new IconPickerWindow(p.KnobIcon, Ui.Brush("#1EB2E6"), Brushes.Black) { Owner = Window.GetWindow(this) };
@@ -272,10 +288,12 @@ internal sealed class ButtonBoxView : UserControl
         }
 
         // the round knob: the page of the profile showing (the one in use)
-        var round = new Grid { Width = 170, Height = 170, Margin = new Thickness(0, 6, 0, 8), HorizontalAlignment = HorizontalAlignment.Center, ToolTip = T("The round knob") };
-        var disc = new Ellipse { StrokeThickness = 6 };
+        var round = new Grid { Width = 170, Height = 170, Margin = new Thickness(0, 6, 0, 8), HorizontalAlignment = HorizontalAlignment.Center,
+            ToolTip = T("The round knob: click for what it does in this profile"), Cursor = Cursors.Hand, Background = Brushes.Transparent };
+        var disc = new Ellipse { StrokeThickness = selected == KnobId ? 4 : 6 };
         disc.SetResourceReference(Shape.FillProperty, "WindowBrush");
-        disc.SetResourceReference(Shape.StrokeProperty, "CardBorderBrush");
+        disc.SetResourceReference(Shape.StrokeProperty, selected == KnobId ? "AccentBrush" : "CardBorderBrush");
+        round.MouseLeftButtonDown += (_, _) => { selected = KnobId; DrawFace(); ShowDetails(); };
         round.Children.Add(disc);
         if (knob.Picture(p) is { } picture) round.Children.Add(Round(picture, 158, new Thickness(0)));
         else round.Children.Add(Centred(T("Not on the knob")));
@@ -291,9 +309,9 @@ internal sealed class ButtonBoxView : UserControl
         };
 
     /// <summary>A labelled text box, saved as it's left (or on Enter).</summary>
-    private FrameworkElement Field(string label, string value, string hint, Action<string> set, BoxProfile p)
+    private FrameworkElement Field(string label, string value, string hint, Action<string> set, BoxProfile p, double top = 8)
     {
-        var s = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var s = new StackPanel { Margin = new Thickness(0, top, 0, 0) };
         s.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 2) });
         var box = new TextBox { Text = value, ToolTip = hint };
         AutomationProperties.SetName(box, label);
@@ -301,8 +319,8 @@ internal sealed class ButtonBoxView : UserControl
         {
             if (box.Text.Trim() == value) return;
             set(box.Text.Trim());
-            Save(p);
-            Render();
+            if (profiles.Contains(p)) Save(p);
+            Dispatcher.BeginInvoke(Render);
         };
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); };
         s.Children.Add(box);
@@ -353,6 +371,7 @@ internal sealed class ButtonBoxView : UserControl
     private void ShowDetails()
     {
         var p = Showing;
+        if (selected == KnobId) { ShowKnob(p); return; }
         var c = BoxLayout.Controls.First(x => x.Id == selected);
         var s = new StackPanel();
         s.Children.Add(Ui.Header(c.Name));
@@ -383,6 +402,103 @@ internal sealed class ButtonBoxView : UserControl
             _ => T("Held, it's held: keys set to Repeat press again and again."),
         }, 12));
         details.Child = s;
+    }
+
+    /// <summary>The round knob's functions in this profile: a page each on the knob once it's in use.</summary>
+    private void ShowKnob(BoxProfile p)
+    {
+        var s = new StackPanel();
+        s.Children.Add(Ui.Header(T("Round knob")));
+        var fns = p.KnobFunctions;
+        for (int n = 0; n < fns.Count; n++)
+        {
+            int i = n;
+            var f = fns[i];
+            var box = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+            var head = new DockPanel();
+            var tools = new StackPanel { Orientation = Orientation.Horizontal };
+            tools.Children.Add(Small("\uE74A", () => { (fns[i - 1], fns[i]) = (fns[i], fns[i - 1]); Save(p); Render(); }, T("Earlier on the knob"), icon: true, enabled: i > 0));
+            tools.Children.Add(Small("\uE74B", () => { (fns[i + 1], fns[i]) = (fns[i], fns[i + 1]); Save(p); Render(); }, T("Later on the knob"), icon: true, enabled: i < fns.Count - 1));
+            var remove = Small("\uE74D", () => { }, T("Remove this function"), icon: true);
+            ConfirmButton.ArmIcon(remove, () => { fns.Remove(f); Save(p); Render(); });
+            tools.Children.Add(remove);
+            DockPanel.SetDock(tools, Dock.Right);
+            head.Children.Add(tools);
+            head.Children.Add(new TextBlock { Text = F("{0}.", i + 1), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            box.Children.Add(head);
+            box.Children.Add(Field(T("Name"), f.Name, T("Its name on the knob"), v => f.Name = v, p, top: 4));
+            box.Children.Add(Field(T("Subtext"), f.Subtext ?? "", T("The line under it (empty: Press, or Press to adjust)"), v => f.Subtext = v.Length > 0 ? v : null, p));
+            var line = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var kind = Ui.Choice(new[] { (T("Press"), false), (T("Dial"), true) }, f.Dial, v => { f.Dial = v; Save(p); Render(); }, 90);
+            kind.ToolTip = T("Press: does its action. Dial: a press starts adjusting, each click of a turn does Left or Right, a press ends it.");
+            kind.Margin = new Thickness(0, 0, 5, 5);
+            line.Children.Add(kind);
+            line.Children.Add(Small(f.Icon is { } ic ? F("Icon: {0}", ic) : T("Icon…"), () =>
+            {
+                var w = new IconPickerWindow(f.Icon, Ui.Brush("#1EB2E6"), Brushes.Black) { Owner = Window.GetWindow(this) };
+                if (w.ShowDialog() != true) return;
+                f.Icon = w.Result;
+                Save(p);
+                Render();
+            }));
+            box.Children.Add(line);
+            if (f.Dial)
+            {
+                box.Children.Add(ActionRow(T("Turn left"), f.Left, a => f.Left = a, p, f));
+                box.Children.Add(ActionRow(T("Turn right"), f.Right, a => f.Right = a, p, f));
+            }
+            else box.Children.Add(ActionRow(T("Press"), f.Press, a => f.Press = a, p, f));
+            if (p.Name.Equals(settings.Active, StringComparison.OrdinalIgnoreCase) && knob.FunctionPicture(i) is { } picture)
+                box.Children.Add(Round(picture, 140, new Thickness(0, 8, 0, 0)));
+            s.Children.Add(box);
+        }
+        var add = Ui.IconButton("\uE710", T("Add a function"), null, () =>
+        {
+            fns.Add(new KnobFunction { Name = F("Function {0}", fns.Count + 1) });
+            Save(p);
+            Render();
+        });
+        add.HorizontalAlignment = HorizontalAlignment.Left;
+        add.Margin = new Thickness(0, 16, 0, 0);
+        s.Children.Add(add);
+        details.Child = s;
+    }
+
+    /// <summary>A function's action: what it does, Change… (Button2Key's window), ×.</summary>
+    private FrameworkElement ActionRow(string label, J2KAction? action, Action<J2KAction?> set, BoxProfile p, KnobFunction f)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+        var change = Small(T("Change…"), () =>
+        {
+            var w = new BindingWindow(F("{0} — {1}", f.Name, label), action, profiles.Select(x => x.Name)) { Owner = Window.GetWindow(this) };
+            if (w.ShowDialog() != true) return;
+            set(w.Result);
+            Save(p);
+            Render();
+        });
+        DockPanel.SetDock(change, Dock.Right);
+        row.Children.Add(change);
+        if (action is { IsEmpty: false })
+        {
+            var clear = Small("\uE711", () => { set(null); Save(p); Render(); }, T("Clear"), icon: true);
+            DockPanel.SetDock(clear, Dock.Right);
+            row.Children.Add(clear);
+        }
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold });
+        text.Children.Add(new TextBlock { Text = action is { IsEmpty: false } ? action.Summary() : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
+        row.Children.Add(text);
+        return row;
+    }
+
+    /// <summary>A small button (Button2Key's size), or an icon one.</summary>
+    private static Button Small(string text, Action click, string? tip = null, bool icon = false, bool enabled = true)
+    {
+        var b = new Button { Content = text, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 5, 5), ToolTip = tip, IsEnabled = enabled };
+        if (icon) b.SetResourceReference(FontFamilyProperty, "IconFont");
+        AutomationProperties.SetName(b, tip ?? text);
+        b.Click += (_, _) => click();
+        return b;
     }
 
     // ---- editing ----
@@ -435,26 +551,25 @@ internal sealed class ButtonBoxView : UserControl
         Choose(p.Name);
     }
 
-    private void Rename()
+    /// <summary>A profile's new name (from its Profile box): a free one, its file renamed, Switch profile actions following it.</summary>
+    private void Rename(BoxProfile p, string name)
     {
-        var p = Showing;
-        var name = Ui.Prompt(this, T("Rename profile"), T("Name"), p.Name, T("Rename"));
-        if (name == null || name == p.Name) return;
+        if (name == p.Name) return;
         name = BoxProfileStore.FreeName(name, profiles.Where(x => x != p));
         BoxProfileStore.Delete(p.Name);
         string old = p.Name;
         p.Name = name;
         // Switch profile actions follow it
         foreach (var x in profiles)
-        {
-            bool changed = false;
-            foreach (var a in x.Inputs.Values)
-                if (a.Kind == ActionKind.Profile && string.Equals(a.Profile, old, StringComparison.OrdinalIgnoreCase)) { a.Profile = name; changed = true; }
-            if (changed && x != p) BoxProfileStore.Save(x);
-        }
+            foreach (var a in x.Inputs.Values.Concat(x.KnobFunctions.SelectMany(fn => new[] { fn.Press, fn.Left, fn.Right })))
+                if (a is { Kind: ActionKind.Profile } && string.Equals(a.Profile, old, StringComparison.OrdinalIgnoreCase)) a.Profile = name;
+        foreach (var x in profiles) if (x != p) BoxProfileStore.Save(x);
         profiles = BoxProfileStore.Sort(profiles);
         Save(p);
-        Choose(name);
+        settings.Active = name;
+        settings.Save();
+        engine.Refresh();
+        knob.Update(profiles);
     }
 
     private void Delete()
