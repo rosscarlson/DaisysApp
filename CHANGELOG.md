@@ -3,6 +3,15 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.29.1a** (local)
+- **Gaming → ButtonBox** (new, between Button2Key and ForzaWheel): the button box (an ESP32-S3 on one USB-C cable) set
+  up as a Stream Deck is, on a picture of the box: the touchscreen, a row of 4 buttons, 2 rows of 4 switches (up,
+  down), 2 rows of 4 knobs (turn left, turn right, press) and the round knob. Click a control (or press it on the box)
+  and **Change…** what each input does: **Press a joystick button** (joystick and button; the box presses it itself,
+  so games see a joystick) or anything Button2Key does (keys held, tapped, repeated or toggled, a long press, macros,
+  the mouse, a program, a profile), with Button2Key's own window. A profile per game, switched when its game starts;
+  **Default** makes every input a joystick button (1–44). The box's firmware for it comes next.
+
 **4.29.1**
 - **Gaming → Devices:** a profile can be renamed (the pencil beside its trash can, or a double-click on its name;
   Enter keeps it, Esc doesn't), so Normal can become Racing, Flight or FPS. A name another profile has isn't taken.

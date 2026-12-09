@@ -1,0 +1,207 @@
+using System.Collections.Concurrent;
+
+namespace DaisysApp.Applets.ButtonBox;
+
+/// <summary>
+/// The box's inputs doing what the profile in use says, on a thread of its own. Joystick buttons are the box's own
+/// (it's sent the map, <see cref="MapLines"/>); every other action is stepped through Button2Key's
+/// <see cref="ActionRunner"/>, so hold, tap, repeat, toggle, long press, macros, Run and Switch profile work as they do
+/// there. A knob's detent is a press of <see cref="PulseMs"/>. Works on a copy of the profiles (<see cref="SetProfiles"/>).
+/// </summary>
+internal sealed class BoxEngine : IDisposable
+{
+    private const int TickMs = 4;
+    private const int PulseMs = 40;
+
+    private static readonly Logging.Logger log = Logging.Log.Here;
+
+    private readonly ButtonBoxSettings settings;
+    private readonly object gate = new();
+    private readonly ActionRunner runner = new(log, "ButtonBox");
+    private readonly ConcurrentQueue<(string Id, bool Down)> events = new();
+    private readonly AutoResetEvent wake = new(false);
+    private readonly SynchronizationContext? ui = SynchronizationContext.Current;
+    private readonly Thread thread;
+    private readonly IDisposable gameWatch;
+    private volatile bool stopping, reload = true;
+    private List<BoxProfile> profiles = new();
+    private string? switchTo, seenGame, lastGame;
+    private int paused;
+
+    // the inputs held now (for the tab's lights), and a knob's detents still to play
+    private readonly ConcurrentDictionary<string, long> lit = new();
+    private readonly Dictionary<string, Turn> turns = new();
+    private Dictionary<string, ActionRunner.Input> runs = new();
+
+    private sealed class Turn { public int Pending; public long Until; }
+
+    public readonly BoxLink Link = new();
+
+    /// <summary>A game starting, or a Switch profile action, changed settings.Active (on the UI thread).</summary>
+    public event Action? ActiveChanged;
+
+    public string? LastSent => runner.LastSent;
+    public DateTime LastSentAt => runner.LastSentAt;
+
+    public BoxEngine(ButtonBoxSettings settings)
+    {
+        this.settings = settings;
+        runner.SwitchTo = name => { lock (gate) switchTo = name; };
+        Link.Map = MapLines;
+        Link.Input += (id, down) =>
+        {
+            if (down) lit[id] = Environment.TickCount64; else if (!BoxLayout.IsTurn(id)) lit.TryRemove(id, out _);
+            events.Enqueue((id, down));
+            wake.Set();
+        };
+        Link.Changed += () => { lock (gate) reload = true; wake.Set(); };
+        gameWatch = Shared.RunningPrograms.Watch(OnPrograms);
+        thread = new Thread(Run) { IsBackground = true, Name = "DaisysApp-ButtonBox-Engine", Priority = ThreadPriority.AboveNormal };
+        thread.Start();
+    }
+
+    /// <summary>Lit in the tab: held, or a knob turned in the last moment.</summary>
+    public bool IsLit(string id) => lit.TryGetValue(id, out long at) && (!BoxLayout.IsTurn(id) || Environment.TickCount64 - at < 250);
+
+    /// <summary>The input pressed last since <paramref name="since"/> (to select it in the tab), or null.</summary>
+    public string? PressedSince(long since) => lit.Where(kv => kv.Value > since).OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
+
+    public void SetProfiles(IEnumerable<BoxProfile> list)
+    {
+        var copy = list.Select(p => p.Clone()).ToList();
+        lock (gate) { profiles = copy; reload = true; }
+        Shared.RunningPrograms.Recheck(gameWatch);
+        wake.Set();
+    }
+
+    /// <summary>The chosen profile changed, or on / off.</summary>
+    public void Refresh() { lock (gate) reload = true; wake.Set(); }
+
+    /// <summary>Nothing is sent while the tab is in front (its inputs only light up, to find them), or a key is being picked.</summary>
+    public void Pause() { Interlocked.Increment(ref paused); Refresh(); }
+    public void Resume() { Interlocked.Decrement(ref paused); Refresh(); }
+
+    private BoxProfile? Active()
+    {
+        lock (gate) return profiles.FirstOrDefault(p => p.Name.Equals(settings.Active, StringComparison.OrdinalIgnoreCase)) ?? profiles.FirstOrDefault();
+    }
+
+    /// <summary>The joystick buttons of the profile in use, for the box.</summary>
+    private IReadOnlyList<string> MapLines()
+    {
+        var lines = new List<string> { "map clear" };
+        if (Active() is { } p)
+            foreach (var (id, a) in p.Inputs)
+                if (a.Kind == ActionKind.Joystick && !a.IsEmpty) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");
+        lines.Add("map end");
+        return lines;
+    }
+
+    private void OnPrograms(Shared.RunningPrograms.Snapshot running)
+    {
+        if (!settings.AutoSwitch) return;
+        List<BoxProfile> all;
+        lock (gate) all = profiles;
+        string? game = running.FirstRunning(all.Where(p => p.Programs.Count > 0).Select(p => (p.Name, (IEnumerable<string>)p.Programs)));
+        lock (gate) seenGame = game;
+        wake.Set();
+    }
+
+    private void Run()
+    {
+        IDisposable? fast = null;
+        long last = Environment.TickCount64;
+        while (!stopping)
+        {
+            bool busy = runner.Busy || turns.Count > 0 || runs.Values.Any(r => r.Down);
+            // 1 ms timer resolution only while something's going on
+            if (busy && fast == null) fast = Shared.Win32.HighResTimer.Hold();
+            else if (!busy && fast != null) { fast.Dispose(); fast = null; }
+            wake.WaitOne(busy ? TickMs : 1000);
+            long now = Environment.TickCount64;
+            double dt = (now - last) / 1000.0;
+            last = now;
+            try { Step(now, dt); }
+            catch (Exception ex) { Logging.ErrorLog.Write("ButtonBox", ex); }
+        }
+        runner.ReleaseAll();
+        fast?.Dispose();
+    }
+
+    private void Step(long now, double dt)
+    {
+        string? pick = null;
+        lock (gate)
+        {
+            if (seenGame != lastGame) { lastGame = seenGame; if (seenGame != null) pick = seenGame; }
+            if (switchTo != null) { pick = switchTo; switchTo = null; }
+        }
+        if (pick != null && !pick.Equals(settings.Active, StringComparison.OrdinalIgnoreCase))
+        {
+            log.Info($"Profile: {pick}");
+            settings.Active = pick;
+            Post(() => { settings.Save(); ActiveChanged?.Invoke(); });
+            reload = true;
+        }
+        if (reload)
+        {
+            reload = false;
+            runner.ReleaseAll();
+            turns.Clear();
+            var p = Active();
+            bool on = settings.Enabled && Volatile.Read(ref paused) == 0;
+            runs = on && p != null
+                ? p.Inputs.Where(i => i.Value.Kind != ActionKind.Joystick && !i.Value.IsEmpty).ToDictionary(i => i.Key, i => new ActionRunner.Input { Action = i.Value })
+                : new();
+            Link.Send(MapLines());
+        }
+
+        while (events.TryDequeue(out var e))
+        {
+            if (!runs.TryGetValue(e.Id, out var r)) continue;
+            if (BoxLayout.IsTurn(e.Id))
+            {
+                if (!e.Down) continue;
+                if (!turns.TryGetValue(e.Id, out var t)) turns[e.Id] = t = new Turn();
+                t.Pending++;
+            }
+            else runner.Step(r, e.Down ? 1 : 0, now, dt);
+        }
+
+        // a knob's detents: each a press of PulseMs, then a step let go before the next
+        foreach (var (id, t) in turns.ToList())
+        {
+            var r = runs[id];
+            if (r.Down)
+            {
+                if (now >= t.Until) runner.Step(r, 0, now, dt);
+            }
+            else if (t.Pending > 0)
+            {
+                t.Pending--;
+                t.Until = now + PulseMs;
+                runner.Step(r, 1, now, dt);
+            }
+            else turns.Remove(id);
+        }
+
+        // held: repeats, long presses, macros over and over, the mouse
+        foreach (var (id, r) in runs)
+            if (r.Down && !BoxLayout.IsTurn(id)) runner.Step(r, 1, now, dt);
+        runner.Flush(now);
+    }
+
+    private void Post(Action a)
+    {
+        if (ui != null) ui.Post(_ => a(), null); else a();
+    }
+
+    public void Dispose()
+    {
+        stopping = true;
+        gameWatch.Dispose();
+        wake.Set();
+        thread.Join(500);
+        Link.Dispose();
+    }
+}

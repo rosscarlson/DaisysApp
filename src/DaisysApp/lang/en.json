@@ -549,5 +549,15 @@
   "The update didn't start.": "The update didn't start.",
   "Version {0} is available on the LAN ({1}, {2}). Running version {3}.": "Version {0} is available on the LAN ({1}, {2}). Running version {3}.",
   "{0} isn't the file the build lists.": "{0} isn't the file the build lists.",
-  "The app didn't close for the update.": "The app didn't close for the update."
+  "The app didn't close for the update.": "The app didn't close for the update.",
+  "Press a joystick button": "Press a joystick button",
+  "Joystick": "Joystick",
+  "Button": "Button",
+  "1 to 128": "1 to 128",
+  "The box presses it itself, while it's held: games see a joystick button.": "The box presses it itself, while it's held: games see a joystick button.",
+  "Joystick {0} · button {1}": "Joystick {0} · button {1}",
+  "{0} isn't there": "{0} isn't there",
+  "{0} is in use by another program": "{0} is in use by another program",
+  "{0} couldn't be opened: {1}": "{0} couldn't be opened: {1}",
+  "{0} stopped answering": "{0} stopped answering"
 }

@@ -1,0 +1,46 @@
+using System.Windows;
+using DaisysApp.Shell;
+
+namespace DaisysApp.Applets.ButtonBox;
+
+/// <summary>
+/// ButtonBox: the ESP32-S3 button box (4 buttons, 8 switches, 8 knobs), each input a joystick button (pressed by the box
+/// itself) or a Button2Key action (keys, macros, mouse, Run, Switch profile), with a profile per game. A sub-tab of
+/// Gaming, between Button2Key and ForzaWheel. See README.md.
+/// </summary>
+[Applet("ButtonBox", "ButtonBox", "", Order = 56, Group = "GamingTools", GroupOrder = 17,
+    Description = "The button box's buttons, switches and knobs as joystick buttons or keys, a profile per game")]
+public sealed class ButtonBoxApplet : IApplet
+{
+    private readonly ButtonBoxSettings settings = ButtonBoxSettings.Load();
+    private readonly BoxEngine engine;
+    private readonly ButtonBoxView view;
+
+    public ButtonBoxApplet()
+    {
+        var profiles = BoxProfileStore.LoadAll();
+        if (!profiles.Any(p => p.Name.Equals(settings.Active, StringComparison.OrdinalIgnoreCase))) settings.Active = profiles[0].Name;
+        engine = new BoxEngine(settings);
+        engine.SetProfiles(profiles);
+        view = new ButtonBoxView(settings, engine, profiles);
+    }
+
+    public FrameworkElement View => view;
+    public FrameworkElement? SettingsView => null;
+
+    public void Start() { }
+
+    public void SaveSettings() => settings.Save();
+
+    public IReadOnlyList<AppletMenuItem>? TrayMenu =>
+        view.Profiles.Select(p => new AppletMenuItem(p.Name, () => view.Choose(p.Name))
+        {
+            Checked = p.Name.Equals(settings.Active, StringComparison.OrdinalIgnoreCase),
+        }).ToList();
+
+    public void Dispose()
+    {
+        settings.Save();
+        engine.Dispose();
+    }
+}

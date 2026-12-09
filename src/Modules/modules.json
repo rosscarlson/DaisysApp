@@ -4,6 +4,7 @@
     { "Name": "AudioTools",    "DaisysApp": true, "Wrapper": true },
     { "Name": "AI",            "DaisysApp": true, "Wrapper": true },
     { "Name": "Butt2KeyRemote", "DaisysApp": true, "Wrapper": true },
+    { "Name": "ButtonBox",     "DaisysApp": true, "Wrapper": true },
     { "Name": "ForzaWheel",    "DaisysApp": true, "Wrapper": true },
     { "Name": "Hardware",      "DaisysApp": true, "Wrapper": true },
     { "Name": "GameDevices",   "DaisysApp": true, "Wrapper": true },

@@ -8,12 +8,14 @@ namespace DaisysApp.Controllers;
 /// <summary>What one input does: keys (held, tapped, repeated or toggled, and other keys for a long press), mouse
 /// movement, a program to run, or a profile to switch to. <see cref="Result"/> is null for "nothing". Button2Key Remote
 /// (linked into its project) uses it for its buttons, with <paramref name="switchTexts"/> making the last choice "Show a
-/// ButtScreen".</summary>
+/// ButtScreen", and <c>joysticks</c> adding "Press a joystick button" (a button box's own joysticks) first.</summary>
 public sealed class BindingWindow : Window
 {
     private readonly J2KAction a;
     private readonly ComboBox kind = new() { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly StackPanel keysPanel = new(), macroPanel = new(), mousePanel = new(), runPanel = new(), profilePanel = new();
+    private readonly StackPanel keysPanel = new(), macroPanel = new(), mousePanel = new(), runPanel = new(), profilePanel = new(), joyPanel = new();
+    // the "What it does" list, in its order (the last entry, after these, is "Nothing")
+    private readonly List<ActionKind> kinds = new() { ActionKind.Keys, ActionKind.Macro, ActionKind.Mouse, ActionKind.Run, ActionKind.Profile };
     private readonly StackPanel stepList = new();
     private readonly ScrollViewer stepScroll = new() { MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private List<MacroStep> steps = new();
@@ -29,7 +31,9 @@ public sealed class BindingWindow : Window
 
     /// <param name="switchTexts">The Switch profile choice's own words (its name in the list, its label and its hint), when
     /// it switches something else.</param>
-    public BindingWindow(string title, J2KAction? action, IEnumerable<string> profileNames, (string Choice, string Label, string Hint)? switchTexts = null)
+    /// <param name="joysticks">How many joysticks the device has (the button box's): above 0 offers "Press a joystick
+    /// button" first.</param>
+    public BindingWindow(string title, J2KAction? action, IEnumerable<string> profileNames, (string Choice, string Label, string Hint)? switchTexts = null, int joysticks = 0)
     {
         a = action?.Clone() ?? new J2KAction();
         Title = title;
@@ -45,8 +49,13 @@ public sealed class BindingWindow : Window
         var panel = new StackPanel { Margin = new Thickness(20) };
         panel.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12), TextTrimming = TextTrimming.CharacterEllipsis });
 
+        if (joysticks > 0)
+        {
+            kinds.Insert(0, ActionKind.Joystick);
+            kind.Items.Add(T("Press a joystick button"));
+        }
         foreach (var s in new[] { T("Press keys"), T("Play a macro (keys in order)"), T("Move the mouse"), T("Run a program"), switchTexts?.Choice ?? T("Switch profile"), T("Nothing") }) kind.Items.Add(s);
-        kind.SelectedIndex = action == null || action.IsEmpty && action.Kind == ActionKind.Keys ? 0 : Array.IndexOf(Kinds, a.Kind);
+        kind.SelectedIndex = action == null || action.IsEmpty && action.Kind == ActionKind.Keys ? 0 : kinds.IndexOf(a.Kind);
         panel.Children.Add(Row(T("What it does"), kind));
 
         // keys
@@ -68,7 +77,7 @@ public sealed class BindingWindow : Window
             steps = new List<MacroStep>();
             if (keys.Keys.Count > 0) steps.Add(new MacroStep { Keys = keys.Keys.ToList() });
             steps.Add(new MacroStep());
-            kind.SelectedIndex = Array.IndexOf(Kinds, ActionKind.Macro);
+            kind.SelectedIndex = kinds.IndexOf(ActionKind.Macro);
             RenderSteps(focusLast: true);
         };
         keysPanel.Children.Add(toMacro);
@@ -146,6 +155,23 @@ public sealed class BindingWindow : Window
         profilePanel.Children.Add(profileHint);
         panel.Children.Add(profilePanel);
 
+        // joystick
+        if (joysticks > 0)
+        {
+            var joy = new ComboBox { MinWidth = 80 };
+            for (int i = 1; i <= joysticks; i++) joy.Items.Add(i);
+            joy.SelectedIndex = Math.Clamp((a.Joystick ?? 1) - 1, 0, joysticks - 1);
+            a.Joystick = joy.SelectedIndex + 1;
+            joy.SelectionChanged += (_, _) => a.Joystick = joy.SelectedIndex + 1;
+            joyPanel.Children.Add(Row(T("Joystick"), joy));
+            a.JoyButton ??= 1;
+            joyPanel.Children.Add(Row(T("Button"), Number(a.JoyButton.Value, v => a.JoyButton = v, T("1 to 128"), 1, 128)));
+            var joyHint = new TextBlock { Text = T("The box presses it itself, while it's held: games see a joystick button."), TextWrapping = TextWrapping.Wrap };
+            joyHint.SetResourceReference(StyleProperty, "SecondaryText");
+            joyPanel.Children.Add(joyHint);
+        }
+        panel.Children.Add(joyPanel);
+
         kind.SelectionChanged += (_, _) =>
         {
             Update();
@@ -166,10 +192,7 @@ public sealed class BindingWindow : Window
         Update();
     }
 
-    // the "What it does" list, in its order (the last entry is "Nothing")
-    private static readonly ActionKind[] Kinds = { ActionKind.Keys, ActionKind.Macro, ActionKind.Mouse, ActionKind.Run, ActionKind.Profile };
-
-    private ActionKind? SelectedKind => kind.SelectedIndex >= 0 && kind.SelectedIndex < Kinds.Length ? Kinds[kind.SelectedIndex] : null;
+    private ActionKind? SelectedKind => kind.SelectedIndex >= 0 && kind.SelectedIndex < kinds.Count ? kinds[kind.SelectedIndex] : null;
 
     private void Update()
     {
@@ -179,6 +202,7 @@ public sealed class BindingWindow : Window
         mousePanel.Visibility = k == ActionKind.Mouse ? Visibility.Visible : Visibility.Collapsed;
         runPanel.Visibility = k == ActionKind.Run ? Visibility.Visible : Visibility.Collapsed;
         profilePanel.Visibility = k == ActionKind.Profile ? Visibility.Visible : Visibility.Collapsed;
+        joyPanel.Visibility = k == ActionKind.Joystick ? Visibility.Visible : Visibility.Collapsed;
         bool isLong = longPress.IsChecked == true;
         mode.IsEnabled = !isLong;
         var m = (PressMode)Math.Max(mode.SelectedIndex, 0);
@@ -210,6 +234,7 @@ public sealed class BindingWindow : Window
         if (a.Kind != ActionKind.Mouse) a.MouseX = a.MouseY = 0;
         if (a.Kind != ActionKind.Run) a.Program = a.Arguments = null;
         if (a.Kind != ActionKind.Profile) a.Profile = null;
+        if (a.Kind != ActionKind.Joystick) a.Joystick = a.JoyButton = null;
         Result = a.IsEmpty ? null : a;
         DialogResult = true;
     }

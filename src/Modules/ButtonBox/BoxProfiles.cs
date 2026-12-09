@@ -1,0 +1,113 @@
+using System.IO;
+using System.Text.Json;
+using DaisysApp.Settings;
+
+namespace DaisysApp.Applets.ButtonBox;
+
+/// <summary>The tab's own settings, in %APPDATA%\DaisysApp\ButtonBox.json. The profiles are files of their own.</summary>
+public sealed class ButtonBoxSettings
+{
+    private const string FileName = "ButtonBox";
+
+    /// <summary>Whether its key actions are sent at all (the box's joystick buttons are the box's own, and go on).</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>The profile in use: picked by hand, or the game's that last started (with <see cref="AutoSwitch"/>).</summary>
+    public string Active { get; set; } = BoxProfileStore.DefaultName;
+
+    /// <summary>A game starting picks its profile.</summary>
+    public bool AutoSwitch { get; set; } = true;
+
+    public static ButtonBoxSettings Load() => JsonStore.Load<ButtonBoxSettings>(FileName);
+    public void Save() => JsonStore.Save(FileName, this);
+}
+
+/// <summary>One profile (usually one game): what each of the box's inputs does (keyed by input id, see
+/// <see cref="BoxLayout"/>). Saved as %APPDATA%\DaisysApp\ButtonBox\Profiles\&lt;name&gt;.json.</summary>
+public sealed class BoxProfile
+{
+    public string Name { get; set; } = BoxProfileStore.DefaultName;
+
+    /// <summary>Programs (e.g. "eldenring.exe") that pick this profile when they start.</summary>
+    public List<string> Programs { get; set; } = new();
+
+    public Dictionary<string, J2KAction> Inputs { get; set; } = new();
+
+    public BoxProfile Clone() => JsonSerializer.Deserialize<BoxProfile>(JsonSerializer.Serialize(this, ProfileStore.Options), ProfileStore.Options)!;
+
+    /// <summary>Every input as joystick 1's buttons, in the face's order (1–44): what a new box does.</summary>
+    public void AllJoystick()
+    {
+        Inputs.Clear();
+        for (int i = 0; i < BoxLayout.Inputs.Count; i++)
+            Inputs[BoxLayout.Inputs[i].Id] = new J2KAction { Kind = ActionKind.Joystick, Joystick = 1, JoyButton = i + 1 };
+    }
+}
+
+/// <summary>Profiles on disk: one JSON file each in %APPDATA%\DaisysApp\ButtonBox\Profiles (Button2Key's format for
+/// each action).</summary>
+public static class BoxProfileStore
+{
+    public const string DefaultName = "Default";
+
+    public static string Folder { get; } = Path.Combine(AppPaths.SettingsFolder, "ButtonBox", "Profiles");
+
+    public static List<BoxProfile> LoadAll()
+    {
+        var list = new List<BoxProfile>();
+        try
+        {
+            if (Directory.Exists(Folder))
+                foreach (var file in Directory.GetFiles(Folder, "*.json"))
+                {
+                    try
+                    {
+                        var p = JsonSerializer.Deserialize<BoxProfile>(File.ReadAllText(file), ProfileStore.Options);
+                        if (p == null) continue;
+                        if (string.IsNullOrWhiteSpace(p.Name)) p.Name = Path.GetFileNameWithoutExtension(file);
+                        if (list.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))) continue;
+                        list.Add(p);
+                    }
+                    catch (Exception ex) { Logging.ErrorLog.Write("ButtonBox profile " + Path.GetFileName(file), ex); }
+                }
+        }
+        catch (Exception ex) { Logging.ErrorLog.Write("ButtonBox profiles", ex); }
+        if (list.Count == 0)
+        {
+            var p = new BoxProfile();
+            p.AllJoystick();
+            Save(p);
+            list.Add(p);
+        }
+        return Sort(list);
+    }
+
+    public static List<BoxProfile> Sort(IEnumerable<BoxProfile> list) => list.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    private static string PathOf(string name) => Path.Combine(Folder, ProfileStore.SafeFileName(name) + ".json");
+
+    public static void Save(BoxProfile p)
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(PathOf(p.Name), JsonSerializer.Serialize(p, ProfileStore.Options));
+        }
+        catch (Exception ex) { Logging.ErrorLog.Write("Saving ButtonBox profile", ex); }
+    }
+
+    public static void Delete(string name)
+    {
+        try { File.Delete(PathOf(name)); }
+        catch (Exception ex) { Logging.ErrorLog.Write("Deleting ButtonBox profile", ex); }
+    }
+
+    /// <summary>A name not used by any profile: the name itself, or "name (2)", "name (3)"…</summary>
+    public static string FreeName(string name, IEnumerable<BoxProfile> profiles)
+    {
+        var used = profiles.Select(p => ProfileStore.SafeFileName(p.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!used.Contains(ProfileStore.SafeFileName(name))) return name;
+        for (int i = 2; ; i++)
+            if (!used.Contains(ProfileStore.SafeFileName($"{name} ({i})"))) return $"{name} ({i})";
+    }
+}

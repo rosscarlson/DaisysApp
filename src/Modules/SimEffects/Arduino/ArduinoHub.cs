@@ -13,6 +13,15 @@ public interface IBoardLink : IDisposable
     void SetBaud(int baud);
 }
 
+/// <summary>A COM port (Core's <see cref="SerialLink"/>) as a board's link.</summary>
+internal sealed class SerialBoard(SerialLink port) : IBoardLink
+{
+    public void Write(byte[] data) => port.Write(data);
+    public int Read(byte[] buffer) => port.Read(buffer);
+    public void SetBaud(int baud) => port.SetBaud(baud);
+    public void Dispose() => port.Dispose();
+}
+
 /// <summary>A board's status light.</summary>
 public enum BoardState { Off, Connecting, Connected, Problem }
 
@@ -32,7 +41,7 @@ public sealed class ArduinoHub : IDisposable
     private volatile bool disposed;
 
     /// <summary>Opens a board's port at a speed (a test puts its own here).</summary>
-    public static Func<string, int, IBoardLink> OpenLink = SerialPorts.Open;
+    public static Func<string, int, IBoardLink> OpenLink = (port, baud) => new SerialBoard(SerialPorts.Open(port, baud));
 
     /// <summary>Boards or features were added, removed or changed (on the UI thread): sub-tabs show or hide.</summary>
     public event Action? Changed;

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- See ../Directory.Build.props and ../Template/README.md. ButtonBox: the ESP32-S3 button box's controls, each a
+       joystick button or a Button2Key action, a profile per game; a sub-tab of Gaming (Core's Shell/TabGroups.cs). -->
+  <ItemGroup>
+    <!-- Button2Key's actions, keys and the window that sets them up -->
+    <ProjectReference Include="..\..\DaisysApp.Controllers\DaisysApp.Controllers.csproj" />
+    <Using Include="DaisysApp.Controllers" />
+  </ItemGroup>
+</Project>

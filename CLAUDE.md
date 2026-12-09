@@ -5,7 +5,7 @@
 When the user names a module (and a sub-module), load only its row below: its README (what it does, and a **Code**
 section listing its files) and its folder. Each module is its own project under `src/Modules/<Folder>/` and depends only
 on `src/DaisysApp.Core` (tabs, settings, logs, translations; read only what the README's Code section names) and, for
-Audio, Hardware, Video, SimEffects and Support, `src/DaisysApp.Shared`; for ForzaWheel, Button2Key, SimEffects and Devices, `src/DaisysApp.Controllers` (the one controller list). The shell (`src/DaisysApp`) and other modules aren't needed unless the
+Audio, Hardware, Video, SimEffects and Support, `src/DaisysApp.Shared`; for ForzaWheel, Button2Key, ButtonBox, SimEffects and Devices, `src/DaisysApp.Controllers` (the one controller list). The shell (`src/DaisysApp`) and other modules aren't needed unless the
 change is about the window, Settings → General or the module loader. Folder names that don't match the tab are marked ⚠.
 
 | Tab → sub-tab | Folder (README.md inside) |
@@ -13,7 +13,7 @@ change is about the window, Settings → General or the module loader. Folder na
 | Hardware → Performance · USB Monitor · Devices · Sensors · GPU Assign | `src/Modules/Hardware/` → `Performance/` · `UsbMonitor/` · `UsbMonitor/Devices/` (in USB Monitor's README) · `Sensors/` · `GpuAssign/` |
 | Audio → Volume · Levels · Delay | `src/Modules/AudioTools/` → ⚠ `Levels/` (Volume) · ⚠ `Tests/` (Levels) · `Delay/` |
 | Video → Resizer · Mini Mirror · Overlay · Recording | Resizer is its own module `src/Modules/Resizer/`; `src/Modules/Video/` → `MiniMirror/` · ⚠ `Gaming/` (Overlay and Recording) |
-| Gaming → Button2Key ("Butt2Key"; folder ⚠ `Joy2Key/`) · Button2Key Remote ("Butt2Key Remote") · ForzaWheel · iRacing · Devices (with Calibration since 4.6.7) · RGB | each its own module: `src/Modules/Joy2Key/` · `Butt2KeyRemote/` · `ForzaWheel/` · `iRacing/` · ⚠ `GameDevices/` (calibration: `Calibration/`) · `Rgb/` (the tab: `src/Modules/Gaming/README.md`) |
+| Gaming → Button2Key ("Butt2Key"; folder ⚠ `Joy2Key/`) · Button2Key Remote ("Butt2Key Remote") · ButtonBox · ForzaWheel · iRacing · Devices (with Calibration since 4.6.7) · RGB | each its own module: `src/Modules/Joy2Key/` · `Butt2KeyRemote/` · `ButtonBox/` · `ForzaWheel/` · `iRacing/` · ⚠ `GameDevices/` (calibration: `Calibration/`) · `Rgb/` (the tab: `src/Modules/Gaming/README.md`) |
 | Network → Zabbix | `src/Modules/Network/` → `Zabbix/` |
 | Tools → File Sync · Disk Usage · DiskMark · Renamer · Notepad · Terminal · Screen · Keyboard | `src/Modules/Tools/` → `FileSync/` · `DiskUsage/` · `DiskMark/` · `Renamer/` · `Notepad/` · `Terminal/` · `Screen/` · `Keyboard/` (shared code: `Shared/`; Notepad talks over the AI module's connection: Core's `Shell/RemoteChannels.cs`) |
 | SimEffects → Profiles · Shaker · Arduino · Notify · Wheel · AmbiLight · Overlays · Analysis | `src/Modules/SimEffects/` → `Profiles/` (the module's profiles and telemetry, `SimData`) · ⚠ `BassShaker/` · `Arduino/` (sketch in `Arduino/DaisysSim/`) · `Notify/` · `Wheel/` (Fanatec until 4.11.0) · `AmbiLight/` · ⚠ `InputOverlay/` (Overlays: Inputs, Dash, Analysis' block widgets) · `Analysis/` (its Race Analysis, Forza Analysis until 4.5.0: `Sessions/`) (shared: `Telemetry/`, `Lights/`) |

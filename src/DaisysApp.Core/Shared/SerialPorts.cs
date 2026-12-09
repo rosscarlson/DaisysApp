@@ -5,13 +5,14 @@ using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
-namespace DaisysApp.Applets.SimEffects.Arduino;
+namespace DaisysApp.Shared;
 
 /// <summary>The PC's COM ports (with Windows' names for them: "USB-SERIAL CH340 (COM5)", "Arduino Uno (COM3)"), and
 /// opening one. Windows' own calls, so the module needs no serial port package.</summary>
-internal static partial class SerialPorts
+public static partial class SerialPorts
 {
-    public sealed record Info(string Port, string Name)
+    /// <param name="HardwareId">Windows' first hardware id ("USB\VID_303A&amp;PID_1001…"), where it's known.</param>
+    public sealed record Info(string Port, string Name, string HardwareId = "")
     {
         public string Display => Name.Length > 0 && Name.Contains(Port, StringComparison.OrdinalIgnoreCase) ? Name : Name.Length > 0 ? $"{Name} ({Port})" : Port;
     }
@@ -52,7 +53,7 @@ internal static partial class SerialPorts
         {
             foreach (var (name, hardwareId) in Devices())
                 if (hardwareId.Contains(vid, StringComparison.OrdinalIgnoreCase) && PortIn().Match(name) is { Success: true } m)
-                    found.Add(new Info(m.Groups[1].Value.ToUpperInvariant(), name));
+                    found.Add(new Info(m.Groups[1].Value.ToUpperInvariant(), name, hardwareId));
         }
         catch { }
         return found;
@@ -81,8 +82,9 @@ internal static partial class SerialPorts
     }
 
     /// <summary>Opens a port at 8 data bits, no parity, one stop bit, with DTR and RTS on (opening resets an Uno or
-    /// Nano, as the Arduino IDE's monitor does).</summary>
-    public static SerialLink Open(string port, int baud) => new(port, baud);
+    /// Nano, as the Arduino IDE's monitor does). <paramref name="rts"/> false leaves RTS off (an ESP32-S3's own USB
+    /// port takes DTR off with RTS on, as closing the port can leave them, as "restart into the bootloader").</summary>
+    public static SerialLink Open(string port, int baud, bool rts = true) => new(port, baud, rts);
 
     // ---- Windows ----
 
@@ -100,13 +102,13 @@ internal static partial class SerialPorts
 }
 
 /// <summary>An open COM port: whole writes, and reads that wait a little for bytes.</summary>
-internal sealed class SerialLink : IBoardLink
+public sealed class SerialLink : IDisposable
 {
     private readonly SafeFileHandle handle;
 
     public string Port { get; }
 
-    public SerialLink(string port, int baud)
+    public SerialLink(string port, int baud, bool rts = true)
     {
         Port = port;
         handle = CreateFile(@"\\.\" + port, 0xC0000000 /* read, write */, 0, IntPtr.Zero, 3 /* OPEN_EXISTING */, 0, IntPtr.Zero);
@@ -126,8 +128,8 @@ internal sealed class SerialLink : IBoardLink
         dcb.ByteSize = 8;
         dcb.Parity = 0;
         dcb.StopBits = 0;
-        // binary, DTR on, RTS on, no flow control
-        dcb.Flags = 1u | 1u << 4 | 1u << 12;
+        // binary, DTR on, RTS on (or off), no flow control
+        dcb.Flags = 1u | 1u << 4 | (rts ? 1u << 12 : 0);
         if (!SetCommState(handle, ref dcb)) Fail("SetCommState");
         // a read returns as soon as a byte is there, or after 20 ms
         var t = new COMMTIMEOUTS { ReadIntervalTimeout = uint.MaxValue, ReadTotalTimeoutMultiplier = uint.MaxValue, ReadTotalTimeoutConstant = 20, WriteTotalTimeoutConstant = 1000 };

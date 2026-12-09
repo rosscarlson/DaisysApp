@@ -85,7 +85,9 @@ public sealed class J2KDevice
     [JsonIgnore] public bool HasIds => Vid != 0 || Pid != 0;
 }
 
-public enum ActionKind { Keys, Mouse, Run, Profile, Macro }
+/// <summary>What an input does. Joystick is a button of a device's own joystick (the button box's), pressed by the
+/// device itself: <see cref="ActionRunner"/> leaves it alone.</summary>
+public enum ActionKind { Keys, Mouse, Run, Profile, Macro, Joystick }
 
 /// <summary>One step of a macro: keys pressed together (usually one), then a pause before the next step.</summary>
 public sealed class MacroStep
@@ -149,6 +151,10 @@ public sealed class J2KAction
     /// <summary>Macro: play it over and over while the input is held (otherwise once per press).</summary>
     public bool Loop { get; set; }
 
+    /// <summary>Joystick: which of the device's joysticks (1 = the first) and which of its buttons (from 1).</summary>
+    public int? Joystick { get; set; }
+    public int? JoyButton { get; set; }
+
     [JsonIgnore] public bool UsesLongPress => Kind == ActionKind.Keys && LongMs > 0 && LongKeys.Count > 0;
 
     /// <summary>The pause after a macro step.</summary>
@@ -161,6 +167,7 @@ public sealed class J2KAction
         ActionKind.Mouse => MouseX == 0 && MouseY == 0,
         ActionKind.Run => string.IsNullOrWhiteSpace(Program),
         ActionKind.Macro => Steps == null || !Steps.Any(s => s.Keys.Count > 0),
+        ActionKind.Joystick => (JoyButton ?? 0) <= 0,
         _ => string.IsNullOrWhiteSpace(Profile),
     };
 
@@ -177,6 +184,8 @@ public sealed class J2KAction
                 return F("Run {0}", Path.GetFileName(Program ?? ""));
             case ActionKind.Profile:
                 return F("Profile: {0}", Profile);
+            case ActionKind.Joystick:
+                return F("Joystick {0} · button {1}", Joystick ?? 1, JoyButton);
             case ActionKind.Macro:
                 var steps = (Steps ?? new()).Where(s => s.Keys.Count > 0).Select(s => KeyCatalog.Describe(s.Keys));
                 string list = string.Join(" → ", steps);

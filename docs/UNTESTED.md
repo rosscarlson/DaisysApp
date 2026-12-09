@@ -2,6 +2,12 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.29.1a (Gaming → ButtonBox, new):** seen in DaisysDev: the face, a control's inputs, Change… with Press a
+  joystick button (and Press keys preset to Repeat on a button). Not tried with the box: its firmware doesn't speak the
+  protocol yet (the module's README, The box). To try now: the layout and assigning; with the firmware's stage 2, the
+  box found ("Box connected on COMx"), a press lighting its control, keys sent with the tab behind, joystick buttons in
+  joy.cpl. Also: SimEffects → Arduino and the Moza wheel still connect (their serial code moved to Core).
+
 - **4.29.1 (Devices: rename a profile):** tested on the private copy by UIA (Rig → Racing, still in use). To try:
   the pencil beside Normal, type Racing, Enter.
 
