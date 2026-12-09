@@ -2,6 +2,17 @@
 
 Read only when working in this folder. Keep it short.
 
+**4.29.0 (asked 2026-12-09: profiles in place of Set as Normal; a change matching a known profile switches to it
+silently, else warn with a way to save it as a new profile):** `DeviceProfile` (Name, Slots) in `Profiles`, `Profile`
+= the one in use (`Active`); the old `Normal` is migrated in `Load` to a profile "Normal" (then nulled); first run
+makes "Default". Hub: `Compare` → `Matching` (in-use first) by `Differences(profile)` being empty, then alerts are
+`Differences(Active)`; matched = every alert cleared (sticky order alerts too). `SaveProfile(name)` (same name
+replaces; empty → `NextName`), `DeleteProfile`. Apply Order success with no match updates the active profile only if
+it has the same alerting devices (`SameDevices`). View: name box + Save as Profile in the alert card, Profiles rows
+on the left (tick, count, tooltip, `Widget.DeleteButton`). Decisions (mine): matching excludes Alert-off devices; no
+notification on a silent switch (logged). Tested: private copy `%TEMP%\DaisysDevProf` (exe copied from the bin:
+settings `%APPDATA%\DaisysDevProf`), fakes, `%LOCALAPPDATA%\Temp\da-devprofiles-tmp\save.ps1`/`shot.ps1`.
+
 **4.17.26 (asked 2026-11-15: picture held at full size, axes take the rest; Device Widget text much larger, button
 numbers largest; a dot between buttons held together; drop Make Widget and its widget, its icon for Device Widget):**
 art fixed `DeviceArt.W×H` (480×280) in an Auto column; `DeviceActivity` H 100→120, TileW 76, sizes ButtonSize 56 /

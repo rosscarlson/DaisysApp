@@ -45,7 +45,7 @@ public sealed class KnownDevice
     public bool Alert { get; set; } = true;
 }
 
-/// <summary>A device's place in the order the user has said is normal.</summary>
+/// <summary>A device's place in a profile.</summary>
 public sealed class NormalSlot
 {
     public string Key { get; set; } = "";
@@ -55,8 +55,16 @@ public sealed class NormalSlot
     public int Position { get; set; }
 }
 
-/// <summary>Something that differs from normal. An order change stays until Set as Normal, even if the order goes back;
-/// a device missing or new goes by itself when that's over.</summary>
+/// <summary>A set of devices and their order that's known and fine (4.29.0; one "Normal" before): when what's plugged in
+/// matches one, it's the profile in use and nothing alerts.</summary>
+public sealed class DeviceProfile
+{
+    public string Name { get; set; } = "";
+    public List<NormalSlot> Slots { get; set; } = new();
+}
+
+/// <summary>Something that differs from the profile in use. An order change stays until a profile is saved, even if the order goes back;
+/// a device missing or new goes by itself when that's over. All go when what's plugged in matches a profile.</summary>
 public sealed class DeviceAlert
 {
     public string Id { get; set; } = "";
@@ -75,13 +83,30 @@ public sealed class DevicesSettings
     /// <summary>The device showing (its key).</summary>
     public string? Selected { get; set; }
     public List<KnownDevice> Known { get; set; } = new();
-    /// <summary>The order that's normal; made from what's plugged in the first time.</summary>
-    public List<NormalSlot> Normal { get; set; } = new();
+    /// <summary>The known sets of devices and their order; the first made from what's plugged in the first time.</summary>
+    public List<DeviceProfile> Profiles { get; set; } = new();
+    /// <summary>The profile in use (its name): the last one matched or saved; what's compared with when none matches.</summary>
+    public string? Profile { get; set; }
+    /// <summary>Before 4.29.0: the one normal order, made a profile called Normal when loaded.</summary>
+    public List<NormalSlot>? Normal { get; set; }
     public bool NormalSet { get; set; }
     public List<DeviceAlert> Alerts { get; set; } = new();
     /// <summary>The blocks left open.</summary>
     public HashSet<string> Expanded { get; set; } = new();
 
-    public static DevicesSettings Load() => JsonStore.Load<DevicesSettings>(FileName);
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DeviceProfile? Active => Profiles.FirstOrDefault(p => p.Name == Profile);
+
+    public static DevicesSettings Load()
+    {
+        var s = JsonStore.Load<DevicesSettings>(FileName);
+        if (s.Normal != null && s.Profiles.Count == 0 && s.NormalSet)
+        {
+            s.Profiles.Add(new DeviceProfile { Name = "Normal", Slots = s.Normal });
+            s.Profile = "Normal";
+        }
+        s.Normal = null;
+        return s;
+    }
     public void Save() => JsonStore.Save(FileName, this);
 }

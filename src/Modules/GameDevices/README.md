@@ -14,9 +14,11 @@ one is, a warning when that changes, a live picture of what each one is doing, a
   showing on the right: an axis that moved, a button or hat that changed (a button held keeps it lit for 5 seconds, so a
   switch left on doesn't light it for ever; jitter under 1.5% of an axis doesn't count). The **number** is blue for the
   first four. **Drag a block** to change its number (below). **Double-click the name** to rename it (Enter keeps it, Esc doesn't; empty goes back to Windows' name).
-  **Refresh** (top right) looks for devices again. A device in the normal order but not plugged in stays, greyed.
+  **Refresh** (top right) looks for devices again. A device in the profile in use but not plugged in stays, greyed.
+- **Profiles** (above the devices, since 4.29.0): each [profile](#profiles), ticked for the one in use (green while
+  what's plugged in matches it), its devices in its tooltip, and the trash can to delete it.
 - **Details** (the arrow on a block): the **type** at the top right, the pencil to rename, **Alert on Change**, then its number, DirectInput
-  order, what's normal, Windows' name, VID:PID, whether the joystick API has it, axes, buttons, hats and force feedback.
+  order, its place in the profile in use, Windows' name, VID:PID, whether the joystick API has it, axes, buttons, hats and force feedback.
 - **The device picked** (right): its picture on the left at its full size (since 4.17.26; the left third in 4.17.25) and its axes on the rest, each with a
   bar, its **role** (what it does in the picture) and **Invert** (the bar and the picture the other way round); under
   them its [Calibration](#calibration) (click an axis to calibrate it), then its buttons, which light when pressed, the
@@ -36,15 +38,17 @@ matters. Windows tracks this twice, and both are watched:
   If the joystick API left a device out (it can: a HOTAS Warthog's throttle), Details says so: older games can't see it.
 - **DirectInput order**: its place in DirectInput's list, which is what Game Controllers shows.
 
-The first time, what's plugged in is **normal**. The check runs when the app starts, on Refresh and when Windows says a
+What's plugged in is compared with the [profiles](#profiles); the first time, it's made the **Default** one. The check runs when the app starts, on Refresh and when Windows says a
 device came or went (a HID device, 2.5 seconds after things settle), not on a timer, because listing opens every device
 and a running game feels it. It needs neither the tab nor the window open.
 
+When it matches no profile, it's compared with the one in use:
+
 | What differs | Alert | Goes when |
 |---|---|---|
-| A number or the order changed | Red, on the device, on top of the tab and in the title bar (**Devices: order changed**) | **Set as Normal**, and only then: it stays even if the order goes back |
-| A device that's normal isn't plugged in | Amber bubble, **Devices: check** | It's back, or Set as Normal |
-| A device that isn't in the normal order | Amber bubble | It's unplugged, or Set as Normal |
+| A number or the order changed | Red, on the device, on top of the tab and in the title bar (**Devices: order changed**) | A profile matches, or **Save as Profile**: it stays even if the order goes back to one no profile has |
+| A device in the profile isn't plugged in | Amber bubble, **Devices: check** | It's back, a profile matches, or Save as Profile |
+| A device that isn't in the profile | Amber bubble | It's unplugged, a profile matches, or Save as Profile |
 
 DirectInput's order is compared among the devices that are in both lists, so one coming or going doesn't move the
 others (since 4.2.4). **Alert on Change** (in a device's details, on by default): off, the device has none of these
@@ -69,11 +73,21 @@ counts:
    With **Force** ticked, those programs are closed and it's tried again (up to three times; Windows' own processes
    and Daisy's App are left alone), and the tab lists what it closed, to start again if needed.
 
-When every number is right that's the new normal, and the alerts go. Otherwise the tab says so and the alert stays.
-Windows can still renumber devices later: the alert shows, and this puts them back.
+When every number is right and that matches a profile, it's the one in use; matching none, the profile in use takes
+the new order if it has the same devices, else the alert stays, to save one. If Windows didn't move them, the tab says
+so and the alert stays. Windows can still renumber devices later: the alert shows, and this puts them back.
 
-**Set as Normal** makes what's plugged in now, in this order, the normal one. A notification shows when a new alert
-appears, and each one goes in the log with the whole order. Click the bubble to come here.
+### Profiles
+
+New in 4.29.0 (until then, one normal order, **Set as Normal**; it's now the profile **Normal**). A profile is a set of
+devices and their numbers and order that's known and fine: the rig with the wheel, the flight sticks plugged in
+instead… Whenever what's plugged in matches one (the same devices, the same numbers and DirectInput order; devices
+with Alert on Change off don't count), that's the profile in use and nothing alerts, whichever it was before.
+
+Matching none, the alert shows, with a name (**Profile 2**, 3… to start with) and **Save as Profile** (or Enter):
+what's plugged in now, in this order, is saved as that profile, so it matches from then on. A name that's taken
+replaces that profile. A notification shows when a new alert appears, and each one goes in the log with the whole
+order, as does a profile matched or saved. Click the bubble to come here.
 
 A device moved to another USB port gets a new instance from Windows: one with the VID and PID of a device not plugged
 in is taken for that device, so it keeps its name, type and place. Two alike that both move can swap.
@@ -163,7 +177,7 @@ when the page is. If the device isn't in its list the window shows as it is. Its
 
 ## Files
 
-Settings: `%APPDATA%\DaisysApp\GameDevices.json` (names, types, roles, Device Widgets, what's normal, the
+Settings: `%APPDATA%\DaisysApp\GameDevices.json` (names, types, roles, Device Widgets, the profiles and the one in use, the
 alerts) and `Calibration.json` (the axes left out of Find Ranges, and each axis's calibration before Daisy's App first
 changed it: the Calibration module's file, kept as it was). Log: `GameDevices-<date>.log`, with each calibration
 applied and what it was before (`Calibration-<date>.log` until 4.6.7).
@@ -177,7 +191,7 @@ one pretend device of each type, moving by themselves (calibrated only in memory
 |---|---|
 | `GameDevicesApplet.cs` | The module: its sub-tab on the Gaming tab (described in Core's `Shell/TabGroups.cs`), and a hidden window for DirectInput and Windows' device messages |
 | `JoyOrder.cs` | Changing the numbers: `JoyOrder` (DirectInput's way), `ReorderTask` (as administrator, off and on in order) |
-| `DevicesHub.cs` | `Device`, `DevicesHub`: the list (Core's `GameControllers.ListAll` in `src/DaisysApp.Controllers`, with winmm's 16 numbers), a device matched to what's kept (`KnownFor`), numbers (`Numbers`), alerts (`Compare`), Set as Normal, the bubble, widgets, the read timer |
+| `DevicesHub.cs` | `Device`, `DevicesHub`: the list (Core's `GameControllers.ListAll` in `src/DaisysApp.Controllers`, with winmm's 16 numbers), a device matched to what's kept (`KnownFor`), numbers (`Numbers`), profiles (`Compare` finds the one matching, or the alerts: `Differences`; `SaveProfile`, `DeleteProfile`), the bubble, widgets, the read timer |
 | `LiveDevices.cs` | Every device's readings, from Core's one reading of each (`ControllerFeed` in `src/DaisysApp.Controllers`, since 4.27.0: the same readings ForzaWheel, Button2Key and the Overlays get), looked at on a thread of its own; the green dot |
 | `DeviceKinds.cs` | The types, their roles, the guess, which axis does what (`Assign`) |
 | `DeviceActivity.cs` | The Device Widget's body: the main control (wheel, stick, lever, handbrake), and a tile per axis, buttons and hat as they're used, each fading out |

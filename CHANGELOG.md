@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.29.0**
+- **Gaming → Devices: profiles** in place of Set as Normal. A profile is a set of game controllers with their numbers
+  and DirectInput order. When what's plugged in matches one, that profile is in use and nothing alerts, whichever was in
+  use before. When it matches none, the alert shows a name and **Save as Profile**, so that state matches from then on
+  (a name that's taken replaces that profile). The profiles are listed above the devices: the one in use is ticked, its
+  devices are in its tooltip, and the trash can deletes it. The old normal order becomes the profile **Normal**.
+
 **4.28.4**
 - **SimEffects → Analysis** (Forza Horizon): Time Attack laps are recorded. The game sends no lap number, lap time or
   place there (its race clock just runs), so a lap ends where the car crosses the line it started from again, a whole

@@ -10,18 +10,18 @@ using DaisysApp.Shared.Widgets;
 namespace DaisysApp.Applets.GameDevices;
 
 /// <summary>
-/// The tab: alerts on top while anything differs from normal; every device on the left as a block that opens to its
-/// details, with its number and a green dot while it has input; the one picked on the right, its picture (which makes a
-/// widget), its axes and buttons, its Properties, and its axes' calibration under them (<see cref="CalibrationPanel"/>;
-/// clicking an axis picks it there).
+/// The tab: alerts on top while what's plugged in matches no profile, with a name to save it as one; on the left the
+/// profiles, and every device as a block that opens to its details, with its number and a green dot while it has input;
+/// the one picked on the right, its picture (which makes a widget), its axes and buttons, its Properties, and its axes'
+/// calibration under them (<see cref="CalibrationPanel"/>; clicking an axis picks it there).
 /// </summary>
 internal sealed class DevicesView : Grid
 {
-    private const string Chevron = "", ChevronUp = "", Warning = "", Pencil = "", Gear = "", PopOut = "", Controller = "";
+    private const string Chevron = "", ChevronUp = "", Warning = "", Check = "", Pencil = "", Gear = "", PopOut = "", Controller = "";
 
     private readonly DevicesHub hub;
     private readonly DevicesSettings settings;
-    private readonly StackPanel blocks = new(), right = new(), alertRows = new(), orderCard = new() { Margin = new Thickness(0, 0, 0, 8) };
+    private readonly StackPanel blocks = new(), right = new(), alertRows = new(), profileRows = new(), orderCard = new() { Margin = new Thickness(0, 0, 0, 8) };
     private readonly Dictionary<string, int> pending = new();
     private readonly TextBlock orderNote = Ui.Note("");
     private readonly Button applyOrder, cancelOrder;
@@ -33,6 +33,7 @@ internal sealed class DevicesView : Grid
     private bool applying;
     private readonly Border alertCard;
     private readonly TextBlock noneText = Ui.Note(T("No game controllers"), 4);
+    private readonly TextBox profileName = new() { Width = 160, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
     private readonly FrameworkElement widgetList;
     private readonly DeviceArt art = new() { VerticalAlignment = VerticalAlignment.Top, Width = DeviceArt.W, Height = DeviceArt.H };
     private readonly ControllerState reading = new();
@@ -61,12 +62,20 @@ internal sealed class DevicesView : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
         ColumnDefinitions.Add(new ColumnDefinition());
 
-        var normal = Ui.Button(T("Set as Normal"), hub.SetNormal, T("What's plugged in now, in this order, is normal: the alerts go"), accent: true);
+        var save = Ui.Button(T("Save as Profile"), () => hub.SaveProfile(profileName.Text), T("What's plugged in now, in this order, is known: the alerts go"), accent: true);
+        AutomationProperties.SetName(profileName, T("Profile name"));
+        profileName.ToolTip = T("Profile name (an existing one is replaced)");
+        profileName.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            hub.SaveProfile(profileName.Text);
+        };
         var title = Ui.Icon(Warning, 15);
         title.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
         title.Margin = new Thickness(0, 0, 8, 0);
         var alertHead = new StackPanel { Orientation = Orientation.Horizontal, Children = { title, Ui.Header(T("Devices changed"), new Thickness(0)) } };
-        alertCard = Ui.Card(new StackPanel { Children = { Ui.HeaderRow(alertHead, normal), alertRows } }, new Thickness(0, 0, 0, 12));
+        alertCard = Ui.Card(new StackPanel { Children = { Ui.HeaderRow(alertHead, profileName, save), alertRows } }, new Thickness(0, 0, 0, 12));
         alertCard.SetResourceReference(Border.BorderBrushProperty, "DangerBrush");
         alertCard.Visibility = Visibility.Collapsed;
         SetColumnSpan(alertCard, 3);
@@ -85,7 +94,7 @@ internal sealed class DevicesView : Grid
         blocksHost.PreviewMouseLeftButtonUp += (_, e) => e.Handled = DragEnded(e.GetPosition(blocks));
         // (only its own: taking the mouse from a block's button raises this here too)
         blocksHost.LostMouseCapture += (_, e) => { if (e.OriginalSource == blocksHost) DragCancelled(); };
-        var left = new StackPanel { Children = { Ui.HeaderRow(T("Devices"), refresh), noneText, orderCard, blocksHost } };
+        var left = new StackPanel { Children = { Ui.Header(T("Profiles"), new Thickness(0, 0, 0, 4)), profileRows, Ui.HeaderRow(T("Devices"), refresh), noneText, orderCard, blocksHost } };
         var leftScroll = Scroll(left);
         SetRow(leftScroll, 1);
         Children.Add(leftScroll);
@@ -209,6 +218,7 @@ internal sealed class DevicesView : Grid
         cancelOrder.IsEnabled = !applying;
         force.IsEnabled = !applying;
         applyOrder.Visibility = cancelOrder.Visibility = force.Visibility = pending.Count > 0 || applying ? Visibility.Visible : Visibility.Collapsed;
+        if (hub.Alerts.Count > 0 && alertCard.Visibility != Visibility.Visible) profileName.Text = hub.NextName();
         alertCard.Visibility = hub.Alerts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         alertRows.Children.Clear();
         foreach (var a in hub.Alerts)
@@ -224,6 +234,7 @@ internal sealed class DevicesView : Grid
             alertRows.Children.Add(row);
         }
 
+        ShowProfiles();
         noneText.Visibility = hub.Devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         blocks.Children.Clear();
         shown.Clear();
@@ -231,6 +242,40 @@ internal sealed class DevicesView : Grid
         foreach (var d in hub.Devices.OrderBy(d => NumberOf(d) ?? int.MaxValue)) blocks.Children.Add(MakeBlock(d));
         ShowSelected();
         ShowDevice();
+    }
+
+    /// <summary>A row per profile: the one in use ticked (bold while it matches), its devices in its tooltip, Delete.</summary>
+    private void ShowProfiles()
+    {
+        profileRows.Children.Clear();
+        if (hub.Profiles.Count == 0) profileRows.Children.Add(Ui.Note(T("None saved"), new Thickness(0, 0, 0, 8)));
+        foreach (var p in hub.Profiles)
+        {
+            bool active = p == settings.Active;
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            var delete = Widget.DeleteButton(() => hub.DeleteProfile(p), p.Name);
+            delete.ToolTip = T("Delete");
+            DockPanel.SetDock(delete, Dock.Right);
+            row.Children.Add(delete);
+            var tick = Ui.Icon(active ? Check : "", 13);
+            tick.Width = 18;
+            tick.VerticalAlignment = VerticalAlignment.Center;
+            tick.SetResourceReference(TextBlock.ForegroundProperty, hub.Alerts.Count == 0 ? "SuccessBrush" : "TextSecondaryBrush");
+            DockPanel.SetDock(tick, Dock.Left);
+            row.Children.Add(tick);
+            var count = Ui.Secondary(P(p.Slots.Count, "{0} device", "{0} devices"));
+            count.Margin = new Thickness(10, 0, 8, 0);
+            count.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(count, Dock.Right);
+            row.Children.Add(count);
+            row.Children.Add(new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                FontWeight = active && hub.Alerts.Count == 0 ? FontWeights.SemiBold : FontWeights.Normal });
+            row.ToolTip = string.Join("\n", p.Slots.OrderBy(x => x.Number ?? int.MaxValue).ThenBy(x => x.Position)
+                .Select(x => $"{DevicesHub.Show(x.Number)}: {hub.NameOf(x.Key)}"));
+            AutomationProperties.SetName(row, active ? F("{0} (in use)", p.Name) : p.Name);
+            profileRows.Children.Add(row);
+        }
+        profileRows.Children.Add(new Border { Height = 8 });
     }
 
     private void ShowSelected()
@@ -383,7 +428,7 @@ internal sealed class DevicesView : Grid
         }
         Line(T("Number"), DevicesHub.Show(d.Number));
         Line(T("DirectInput order"), d.Position.ToString());
-        if (settings.Normal.FirstOrDefault(n => n.Key == d.Key) is { } normal) Line(T("Normal"), F("Number {0}, order {1}", DevicesHub.Show(normal.Number), normal.Position));
+        if (settings.Active?.Slots.FirstOrDefault(n => n.Key == d.Key) is { } normal) Line(T("Profile"), F("Number {0}, order {1}", DevicesHub.Show(normal.Number), normal.Position));
         Line(T("Windows' name"), d.Known.WindowsName);
         Line(T("VID:PID"), $"{d.Known.Vid:X4}:{d.Known.Pid:X4}");
         if (d.Info is not { } c)

@@ -10,7 +10,7 @@ using DaisysApp.Shell;
 
 namespace DaisysApp.Applets.GameDevices;
 
-/// <summary>A device on the list: plugged in (<see cref="Info"/>), or in the normal order but not plugged in.</summary>
+/// <summary>A device on the list: plugged in (<see cref="Info"/>), or in the profile in use but not plugged in.</summary>
 internal sealed class Device
 {
     public required KnownDevice Known { get; init; }
@@ -43,7 +43,8 @@ internal sealed class Device
 }
 
 /// <summary>
-/// The list of devices, what's normal and what differs from it, and the devices' widgets. The list is Core's one list
+/// The list of devices, the profiles (known sets of devices and their order), the one in use and what differs from it,
+/// and the devices' widgets. The list is Core's one list
 /// (<see cref="GameControllers.ListAll"/>), looked at when the app starts, on Refresh and when Windows says a device came
 /// or went; the joystick numbers are read with it. <see cref="Ticked"/> comes about 30 times a second while the tab or a
 /// widget shows.
@@ -76,6 +77,7 @@ internal sealed class DevicesHub : IDisposable
     public IntPtr Window => window;
     public IReadOnlyList<Device> Devices => devices;
     public IReadOnlyList<DeviceAlert> Alerts => settings.Alerts;
+    public IReadOnlyList<DeviceProfile> Profiles => settings.Profiles;
 
     /// <summary>The list or the alerts changed.</summary>
     public event Action? Changed;
@@ -211,22 +213,30 @@ internal sealed class DevicesHub : IDisposable
         if (!settings.NormalSet && now.Count > 0)
         {
             settings.NormalSet = true;
-            settings.Normal = now.Select(Slot).ToList();
-            Logging.Log.Here.Info("Normal order: " + Order(now));
+            settings.Profiles.Add(new DeviceProfile { Name = "Default", Slots = now.Select(Slot).ToList() });
+            settings.Profile = "Default";
+            Logging.Log.Here.Info("Profile Default: " + Order(now));
         }
-        foreach (var s in settings.Normal)
-        {
-            if (now.Any(d => d.Key == s.Key)) continue;
-            if (settings.Known.FirstOrDefault(k => k.Key == s.Key) is { } k)
-                now.Add(new Device { Known = k, Number = s.Number, Position = s.Position });
-        }
-        devices = now.OrderBy(d => d.Number ?? int.MaxValue).ThenBy(d => d.Position).ToList();
+        devices = now;
         live.Follow(list);
         Compare();
         settings.Save();
         RestoreWidgets();
         ShowBadge();
         Changed?.Invoke();
+    }
+
+    /// <summary>The devices plugged in, and the ones in the profile in use that aren't (greyed), in number order.</summary>
+    private void WithMissing()
+    {
+        var now = devices.Where(d => d.Connected).ToList();
+        foreach (var s in settings.Active?.Slots ?? new())
+        {
+            if (now.Any(d => d.Key == s.Key)) continue;
+            if (settings.Known.FirstOrDefault(k => k.Key == s.Key) is { } k)
+                now.Add(new Device { Known = k, Number = s.Number, Position = s.Position });
+        }
+        devices = now.OrderBy(d => d.Number ?? int.MaxValue).ThenBy(d => d.Position).ToList();
     }
 
     private static NormalSlot Slot(Device d) => new() { Key = d.Key, Number = d.Number, Position = d.Position };
@@ -245,7 +255,7 @@ internal sealed class DevicesHub : IDisposable
         if (k == null && (k = settings.Known.FirstOrDefault(x => x.Vid == c.Vid && x.Pid == c.Pid && !here.Contains(x.Key))) != null)
         {
             Logging.Log.Here.Info($"{c.Name}: a new instance, {k.Key} → {key} (another port)");
-            foreach (var s in settings.Normal.Where(s => s.Key == k.Key)) s.Key = key;
+            foreach (var s in settings.Profiles.SelectMany(p => p.Slots).Where(s => s.Key == k.Key)) s.Key = key;
             foreach (var a in settings.Alerts.Where(a => a.Key == k.Key)) a.Key = key;
             if (settings.Expanded.Remove(k.Key)) settings.Expanded.Add(key);
             if (settings.Selected == k.Key) settings.Selected = key;
@@ -262,39 +272,29 @@ internal sealed class DevicesHub : IDisposable
     }
 
     /// <summary>
-    /// Alerts for what differs from normal, kept (the Alerts list is saved) until Set as Normal: an order change stays
-    /// even if the order goes back. A device missing or new isn't a change of order, so those go when it's over. A device
-    /// with Alert on Change off has no alerts of its own, and isn't counted in the others' order.
+    /// What's plugged in is compared with the profiles: matching one, that's the profile in use and the alerts go (a state
+    /// that's known). Matching none, alerts for what differs from the profile in use, kept (the Alerts list is saved) until
+    /// a profile matches or one is saved: an order change stays even if the order goes back to one no profile has. A
+    /// device missing or new isn't a change of order, so those go when it's over.
     /// </summary>
-    /// <remarks>
-    /// DirectInput's order is compared among the devices both lists have, so one unplugged or plugged in doesn't move the
-    /// ones after it (4.2.4: an Xbox pad coming and going moved every device listed after it). Numbers are compared as
-    /// they are: one changing because another came or went is a change a game sees.
-    /// </remarks>
     private void Compare()
     {
+        var connected = devices.Where(d => d.Connected).ToList();
         // 4.2.4: "position:" alerts came from places counted with devices that weren't there; "order:" ones replace them.
         settings.Alerts.RemoveAll(a => a.Id.StartsWith("position:") || !Alerting(a.Key));
-        var want = new List<DeviceAlert>();
-        var both = settings.Normal.Where(s => Alerting(s.Key) && devices.Any(d => d.Key == s.Key && d.Connected)).ToList();
-        var wasRank = both.OrderBy(s => s.Position).Select((s, i) => (s.Key, i)).ToDictionary(x => x.Key, x => x.i + 1);
-        var nowRank = both.Select(s => devices.First(d => d.Key == s.Key)).OrderBy(d => d.Position).Select((d, i) => (d.Key, i))
-            .ToDictionary(x => x.Key, x => x.i + 1);
-        foreach (var s in settings.Normal.Where(s => Alerting(s.Key)))
+        if (connected.Count > 0 && Matching(connected) is { } match)
         {
-            var d = devices.FirstOrDefault(x => x.Key == s.Key);
-            if (d == null) continue;
-            string name = d.Name;
-            if (!d.Connected)
-                want.Add(new DeviceAlert { Id = $"missing:{s.Key}", Key = s.Key, Text = s.Number != null ? F("{0} is missing (it's number {1})", name, s.Number) : F("{0} is missing", name) });
-            else if (d.Number != s.Number)
-                want.Add(new DeviceAlert { Id = $"number:{s.Key}:{s.Number}:{d.Number}", Key = s.Key, Order = true, Text = F("{0}: number {1} → {2}", name, Show(s.Number), Show(d.Number)) });
-            else if (wasRank[s.Key] != nowRank[s.Key])
-                want.Add(new DeviceAlert { Id = $"order:{s.Key}:{s.Position}:{d.Position}", Key = s.Key, Order = true, Text = F("{0}: DirectInput order {1} → {2}", name, s.Position, d.Position) });
+            if (match != settings.Active)
+            {
+                Logging.Log.Here.Info($"Profile {match.Name}: {Order(connected)}");
+                settings.Profile = match.Name;
+            }
+            settings.Alerts.Clear();
+            WithMissing();
+            return;
         }
-        foreach (var d in devices.Where(d => d.Connected && d.Known.Alert && settings.Normal.All(s => s.Key != d.Key)))
-            want.Add(new DeviceAlert { Id = $"new:{d.Key}", Key = d.Key, Text = F("New: {0} (number {1})", d.Name, Show(d.Number)) });
-
+        WithMissing();
+        var want = Differences(settings.Active, connected);
         settings.Alerts.RemoveAll(a => !a.Order && want.All(w => w.Id != a.Id));
         var fresh = want.Where(w => settings.Alerts.All(a => a.Id != w.Id)).ToList();
         foreach (var a in fresh)
@@ -304,8 +304,48 @@ internal sealed class DevicesHub : IDisposable
             Logging.Log.Here.Warn(a.Text);
         }
         if (fresh.Count == 0) return;
-        Logging.Log.Here.Info("Order now: " + Order(devices.Where(d => d.Connected)));
+        Logging.Log.Here.Info("Order now: " + Order(connected));
         Notifications.Show(T("Devices"), fresh.Any(a => a.Order) ? T("The order of your game controllers changed") : fresh[0].Text);
+    }
+
+    /// <summary>The profile what's plugged in matches (the one in use first), or null.</summary>
+    private DeviceProfile? Matching(List<Device> connected) =>
+        settings.Profiles.OrderBy(p => p == settings.Active ? 0 : 1).FirstOrDefault(p => Differences(p, connected).Count == 0);
+
+    /// <summary>
+    /// What differs from a profile (none: no devices in it). A device with Alert on Change off has no alerts of its own,
+    /// and isn't counted in the others' order.
+    /// </summary>
+    /// <remarks>
+    /// DirectInput's order is compared among the devices both have, so one unplugged or plugged in doesn't move the
+    /// ones after it (4.2.4: an Xbox pad coming and going moved every device listed after it). Numbers are compared as
+    /// they are: one changing because another came or went is a change a game sees.
+    /// </remarks>
+    private List<DeviceAlert> Differences(DeviceProfile? profile, List<Device> connected)
+    {
+        var slots = profile?.Slots ?? new List<NormalSlot>();
+        var want = new List<DeviceAlert>();
+        var both = slots.Where(s => Alerting(s.Key) && connected.Any(d => d.Key == s.Key)).ToList();
+        var wasRank = both.OrderBy(s => s.Position).Select((s, i) => (s.Key, i)).ToDictionary(x => x.Key, x => x.i + 1);
+        var nowRank = both.Select(s => connected.First(d => d.Key == s.Key)).OrderBy(d => d.Position).Select((d, i) => (d.Key, i))
+            .ToDictionary(x => x.Key, x => x.i + 1);
+        foreach (var s in slots.Where(s => Alerting(s.Key)))
+        {
+            var d = connected.FirstOrDefault(x => x.Key == s.Key);
+            if (d == null)
+            {
+                if (settings.Known.FirstOrDefault(k => k.Key == s.Key) is not { } k) continue;
+                string missing = new Device { Known = k }.Name;
+                want.Add(new DeviceAlert { Id = $"missing:{s.Key}", Key = s.Key, Text = s.Number != null ? F("{0} is missing (it's number {1})", missing, s.Number) : F("{0} is missing", missing) });
+            }
+            else if (d.Number != s.Number)
+                want.Add(new DeviceAlert { Id = $"number:{s.Key}:{s.Number}:{d.Number}", Key = s.Key, Order = true, Text = F("{0}: number {1} → {2}", d.Name, Show(s.Number), Show(d.Number)) });
+            else if (wasRank[s.Key] != nowRank[s.Key])
+                want.Add(new DeviceAlert { Id = $"order:{s.Key}:{s.Position}:{d.Position}", Key = s.Key, Order = true, Text = F("{0}: DirectInput order {1} → {2}", d.Name, s.Position, d.Position) });
+        }
+        foreach (var d in connected.Where(d => d.Known.Alert && slots.All(s => s.Key != d.Key)))
+            want.Add(new DeviceAlert { Id = $"new:{d.Key}", Key = d.Key, Text = F("New: {0} (number {1})", d.Name, Show(d.Number)) });
+        return want;
     }
 
     /// <summary>The device's Alert on Change is on (one not known: on).</summary>
@@ -324,15 +364,42 @@ internal sealed class DevicesHub : IDisposable
 
     public static string Show(int? number) => number?.ToString() ?? "–";
 
-    /// <summary>What's plugged in now is the new normal: the alerts go.</summary>
-    public void SetNormal()
+    /// <summary>A device's name by its key, plugged in or not.</summary>
+    public string NameOf(string key) =>
+        settings.Known.FirstOrDefault(k => k.Key == key) is { } k ? new Device { Known = k }.Name : key;
+
+    /// <summary>A name for a new profile: Profile 2, 3… (the first one free).</summary>
+    public string NextName() =>
+        Enumerable.Range(settings.Profiles.Count + 1, 100).Select(n => F("Profile {0}", n))
+            .First(n => settings.Profiles.All(p => !p.Name.Equals(n, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>What's plugged in now, in this order, saved as this profile (one with its name is replaced) and the one in
+    /// use: the alerts go.</summary>
+    public void SaveProfile(string name)
     {
-        settings.Normal = devices.Where(d => d.Connected).Select(Slot).ToList();
+        name = string.IsNullOrWhiteSpace(name) ? NextName() : name.Trim();
+        var connected = devices.Where(d => d.Connected).ToList();
+        var p = settings.Profiles.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (p == null) settings.Profiles.Add(p = new DeviceProfile { Name = name });
+        p.Slots = connected.Select(Slot).ToList();
+        settings.Profile = p.Name;
         settings.NormalSet = true;
         settings.Alerts.Clear();
-        Logging.Log.Here.Info("Normal order: " + Order(devices.Where(d => d.Connected)));
+        Logging.Log.Here.Info($"Profile {p.Name} saved: {Order(connected)}");
         settings.Save();
-        devices = devices.Where(d => d.Connected).ToList();
+        WithMissing();
+        ShowBadge();
+        Changed?.Invoke();
+    }
+
+    /// <summary>A profile deleted; if it was the one in use, what's plugged in is compared with the rest.</summary>
+    public void DeleteProfile(DeviceProfile p)
+    {
+        settings.Profiles.Remove(p);
+        Logging.Log.Here.Info($"Profile {p.Name} deleted");
+        if (settings.Profile == p.Name) settings.Profile = settings.Profiles.FirstOrDefault()?.Name;
+        Compare();
+        settings.Save();
         ShowBadge();
         Changed?.Invoke();
     }
@@ -349,7 +416,8 @@ internal sealed class DevicesHub : IDisposable
 
     /// <summary>
     /// Gives devices these numbers (by key; the rest keep theirs): DirectInput is asked, then, if the numbers didn't change,
-    /// the devices that have to move are switched off and on in order, as administrator. Worked, it's the new normal.
+    /// the devices that have to move are switched off and on in order, as administrator. Worked and matching no profile,
+    /// it's the new order of the profile in use if that has the same devices (else the alert stays, to save one).
     /// Returns what went wrong, or null.
     /// </summary>
     /// <paramref name="force"/>: the programs that keep a device from being switched off are closed, and named in what's
@@ -409,7 +477,7 @@ internal sealed class DevicesHub : IDisposable
         }
         await Relist(true);
         if (problem != null) Logging.Log.Here.Warn("The order: " + problem);
-        else SetNormal();
+        else if (settings.Alerts.Count > 0 && settings.Active is { } active && SameDevices(active)) SaveProfile(active.Name);
         return (problem, closed);
     }
 
@@ -421,6 +489,11 @@ internal sealed class DevicesHub : IDisposable
         var m = System.Text.RegularExpressions.Regex.Match(line, @"application (.+?) with process id (\d+)");
         return m.Success ? $"{Path.GetFileName(m.Groups[1].Value.Trim())} ({m.Groups[2].Value})" : null;
     }
+
+    /// <summary>The profile has the devices plugged in that alert, no more and no fewer.</summary>
+    private bool SameDevices(DeviceProfile p) =>
+        p.Slots.Where(s => Alerting(s.Key)).Select(s => s.Key).ToHashSet()
+            .SetEquals(devices.Where(d => d.Connected && d.Known.Alert).Select(d => d.Key));
 
     /// <summary>The devices not on the number asked for, as Windows has it now.</summary>
     private async Task<List<JoyOrder.Move>> NotThere(List<JoyOrder.Move> wanted)

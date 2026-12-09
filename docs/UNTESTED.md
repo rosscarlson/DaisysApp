@@ -2,6 +2,12 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.29.0 (Devices: profiles):** tested on a private copy with the pretend devices: the old Normal migrated (and
+  alerting on a swapped number), Save as Profile by UIA, a switch to the matching profile at the start with no alert,
+  Delete. Not tried with real devices. To try on the rig: Gaming → Devices shows **Normal** ticked; plug in a
+  different set (or let Windows renumber): the alert, name it, Save as Profile; go back and forth: no alert, the
+  tick follows.
+
 - **4.28.2 (GPU Assign: helpers):** tested in DaisysDev with a fake app (`app-2.0.1\GpaMain.exe`, a GPU-using
   helper in `modules\voice-1\voice\`): the helper's value written, one in a moved-in update and one written in place,
   the helper on the wrong card shown (tooltip names it), Restart ends it, Remove clears them all. To try on the two-GPU
