@@ -98,8 +98,8 @@ public static class Joystick
         void GetTypeInfo();
         void SetTypeInfo();
         void DeleteType();
-        [PreserveSig] int GetConfig(int id, [In, Out] byte[] config, uint flags);
-        [PreserveSig] int SetConfig(int id, [In] byte[] config, uint flags);
+        [PreserveSig] int GetConfig(int id, [In, Out, MarshalAs(UnmanagedType.LPArray)] byte[] config, uint flags);
+        [PreserveSig] int SetConfig(int id, [In, MarshalAs(UnmanagedType.LPArray)] byte[] config, uint flags);
     }
 
     /// <summary>The joystick configuration, or null (release it with Marshal.ReleaseComObject; under

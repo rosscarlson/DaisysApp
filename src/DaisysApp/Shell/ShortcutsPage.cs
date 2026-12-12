@@ -9,11 +9,14 @@ namespace DaisysApp.Shell;
 /// <summary>
 /// Settings → Shortcuts: every shortcut the modules have (Core's <see cref="Hotkeys"/>), a card per module: click one
 /// to change it, Reset puts back the one it came with, Delete unbinds it. Taken and shared ones say so under them.
+/// Above them, the controllers whose buttons are used: Move… gives a controller's shortcuts to another one.
 /// Bindings without a key show with Show Unbound.
 /// </summary>
 internal sealed class ShortcutsPage : StackPanel
 {
-    private readonly StackPanel cards = new();
+    private readonly StackPanel cards = new(), controllers = new();
+    private string shownControllers = "";
+    private IDisposable? looking;
     private readonly CheckBox unbound = new() { Content = T("Show Unbound"), Margin = new Thickness(0, 0, 0, 12) };
     private string shown = "";
     private bool queued;
@@ -25,9 +28,24 @@ internal sealed class ShortcutsPage : StackPanel
         this.inCard = inCard;
         unbound.Click += (_, _) => Build(force: true);
         Children.Add(unbound);
+        Children.Add(controllers);
         Children.Add(cards);
         Hotkeys.Changed += Later;
-        Loaded += (_, _) => Build(force: false);
+        Loaded += (_, _) =>
+        {
+            Build(force: false);
+            if (looking != null) return;
+            // (while it's shown, which controllers are plugged in stays right)
+            looking = ControllerButtons.Listen();
+            ControllerButtons.Identified += Later;
+            ControllerButtons.Rescan();
+        };
+        Unloaded += (_, _) =>
+        {
+            ControllerButtons.Identified -= Later;
+            looking?.Dispose();
+            looking = null;
+        };
     }
 
     // (after a binding is set or added: not while a box on the page is still in its own Click)
@@ -43,6 +61,7 @@ internal sealed class ShortcutsPage : StackPanel
     /// <summary>Builds the cards again when which bindings are listed changed (a value changing keeps them).</summary>
     private void Build(bool force)
     {
+        BuildControllers();
         var list = Listed();
         string ids = string.Join("\n", list.Select(h => h.Id));
         if (!force && ids == shown) return;
@@ -74,6 +93,60 @@ internal sealed class ShortcutsPage : StackPanel
             card.Child = body;
             cards.Children.Add(card);
         }
+    }
+
+    /// <summary>A row per controller a shortcut is on: its name, how many, and Move….</summary>
+    private void BuildControllers()
+    {
+        var here = ControllerButtons.PluggedIn;
+        var used = Hotkeys.All.Select(h => ControllerButtons.ControllerOf(h.Value)).Where(c => c != null).Select(c => c!.Value)
+            .GroupBy(c => c.Key).Select(g => (g.Key, g.First().Name, Count: g.Count())).OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        string now = string.Join("\n", used) + "\n\n" + string.Join("\n", here);
+        if (now == shownControllers) return;
+        shownControllers = now;
+        controllers.Children.Clear();
+        if (used.Count == 0) return;
+
+        var card = new Border { Margin = new Thickness(0, 0, 0, 12) };
+        if (!inCard) card.SetResourceReference(StyleProperty, "Card");
+        var body = new StackPanel();
+        var header = new TextBlock { Text = T("Controllers") };
+        if (inCard) { header.FontWeight = FontWeights.SemiBold; header.Margin = new Thickness(0, 0, 0, 6); }
+        else header.SetResourceReference(StyleProperty, "CardHeader");
+        body.Children.Add(header);
+        foreach (var c in used)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            var others = here.Where(d => d.Key != c.Key).ToList();
+            var move = new Button { Content = T("Move…"), Padding = new Thickness(8, 3, 8, 3), IsEnabled = others.Count > 0, ToolTip = T("Move its shortcuts to another controller") };
+            System.Windows.Automation.AutomationProperties.SetName(move, F("Move {0}", c.Name));
+            move.Click += (_, _) =>
+            {
+                var menu = new ContextMenu { PlacementTarget = move, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+                foreach (var d in others)
+                {
+                    string name = $"{d.Name} ({d.Number})";
+                    var item = new MenuItem { Header = new TextBlock { Text = name } };
+                    System.Windows.Automation.AutomationProperties.SetName(item, name);
+                    item.Click += (_, _) => Hotkeys.MoveController(c.Key, d.Key);
+                    menu.Items.Add(item);
+                }
+                menu.IsOpen = true;
+            };
+            DockPanel.SetDock(move, Dock.Right);
+            row.Children.Add(move);
+            var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+            text.Inlines.Add(new System.Windows.Documents.Run(c.Name) { FontWeight = FontWeights.SemiBold });
+            string more = P(c.Count, "{0} shortcut", "{0} shortcuts");
+            if (here.All(d => d.Key != c.Key)) more += " · " + T("Not plugged in");
+            var info = new System.Windows.Documents.Run("  " + more);
+            info.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextSecondaryBrush");
+            text.Inlines.Add(info);
+            row.Children.Add(text);
+            body.Children.Add(row);
+        }
+        card.Child = body;
+        controllers.Children.Add(card);
     }
 
     private static void Row(Grid grid, Hotkey h)

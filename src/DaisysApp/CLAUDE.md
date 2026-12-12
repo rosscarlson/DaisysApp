@@ -57,6 +57,11 @@ short (under ~8 KB): condense what's done.
 - **4.0.0 (2026-11-03 audit, Core 0.55):** status in `docs/AUDIT-2026-11-03.md`. `RunningPrograms.Watch` delivers on
   the watcher's UI context, never twice at once; `DeviceChanges`' window made on the UI thread; `JsonStore.Save` via
   `.tmp`, `SaveSoon` flushed on exit.
+- **4.30.0 (shortcuts broke when Windows renumbered the controllers):** `IJoyConfig.GetConfig`/`SetConfig` took a plain
+  `byte[]`, which COM interop passes as a SAFEARRAY: E_INVALIDARG on every real controller since 3.37.15, so all were kept
+  by number. `MarshalAs(LPArray)` fixes it. `Hotkeys.LookForNumbered` upgrades bindings that are off too
+  (`ControllerButtons.LookAsync`, one look); a rescan calls `Joystick.ConfigChanged` first, as winmm keeps old numbers.
+  `ShortcutsPage.BuildControllers` → `Hotkeys.MoveController`. Bindings of a profile not loaded move when it's loaded.
 - **3.37.16 / 3.37.15 (Core 0.54 / 0.53):** every shortcut button is `HotkeyWindow.Button`; controller buttons kept by
   DirectInput instance ("Controller <OEM> Button N {guid}", `ControllerButtons.Same`/`Describe`, `Hotkeys.Upgrade`).
   A view built before its service registers gets null from `Hotkeys.Find`. GetConfig on real pads: `docs/UNTESTED.md`.

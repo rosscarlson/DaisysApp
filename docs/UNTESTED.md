@@ -2,6 +2,12 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.30.0 (shortcuts by device ID; Shortcuts → Controllers):** tested in DaisysDev with three real controllers: their
+  IDs read, an old numbered Level Wizard shortcut named by its controller at the start, Move… from a missing Controller 5.
+  Matching after a renumbering only with fake numbers. To try: the installed copy's four Shaker shortcuts on Controller 5
+  → Move… to the right device; press one; replug so the numbers change, press it again. On the rig: Devices → Apply
+  Order, whose DirectInput step (`SetConfig` in the Devices log) runs for the first time.
+
 - **4.29.1c (ButtonBox: knob functions, one name, knob updates):** tested with a stand-in knob and the update on the
   real knob. To try on the knob (on 1.2 already): Elite (or any profile) → click the round knob on the face → Add a
   function (a Press with a key, a Dial with Left / Right keys); pick the profile on the knob: its functions show;

@@ -97,6 +97,37 @@ public static class ControllerButtons
         return devices.Any(d => d.Id == id) ? Name(id, int.Parse(m.Groups["b"].Value) - 1) : null;
     }
 
+    /// <summary>A button kept by its controller's number (from before Core 0.53, or one that couldn't be told apart).</summary>
+    internal static bool IsNumbered(string? value) => value != null && ByNumber.IsMatch(value);
+
+    /// <summary>The controllers plugged in, as last looked for: what <see cref="ControllerOf"/> says for their buttons,
+    /// their name and their joystick number now (from 1).</summary>
+    public static IReadOnlyList<(string Key, string Name, int Number)> PluggedIn =>
+        devices.Select(d => (d.Instance.ToString(), d.Name, d.Id + 1)).ToList();
+
+    /// <summary>Which controller a button is on: its instance, or "#5" for one kept by number; null for a keyboard
+    /// shortcut. <c>Name</c> is what the shortcut calls it.</summary>
+    public static (string Key, string Name)? ControllerOf(string? value)
+    {
+        if (value == null) return null;
+        if (ById.Match(value) is { Success: true } m) return (Guid.Parse(m.Groups["g"].Value).ToString(), m.Groups["name"].Value);
+        return ByNumber.Match(value) is { Success: true } n ? ("#" + n.Groups["n"].Value, $"Controller {n.Groups["n"].Value}") : null;
+    }
+
+    /// <summary>The same button on another controller that's plugged in (its <see cref="PluggedIn"/> key); null if it isn't.</summary>
+    internal static string? OnController(string value, string key) =>
+        Parse(value, out _, out _, out int button) && devices.FirstOrDefault(d => d.Instance.ToString() == key) is { } d ? Name(d.Id, button - 1) : null;
+
+    /// <summary>Looks for the controllers once, also while nothing listens for their buttons.</summary>
+    internal static async Task LookAsync()
+    {
+        int before = looks;
+        using var polling = Listen();
+        Rescan();
+        for (int i = 0; i < 200 && looks == before; i++) await Task.Delay(50);
+    }
+    private static volatile int looks;
+
     /// <summary>Raised on the UI thread when which controller has which number has changed.</summary>
     public static event Action? Identified;
 
@@ -199,12 +230,15 @@ public static class ControllerButtons
             // Asking about an unplugged controller is slow: all of them only when polling starts or on Rescan
             if (scan || rescan)
             {
+                // (winmm keeps the numbers it first saw; DirectInput's, which name the controllers, are Windows' now)
+                if (rescan) Joystick.ConfigChanged();
                 scan = rescan = false;
                 connected.Clear();
                 lost.Clear();
                 for (int id = 0; id < MaxControllers; id++)
                     if (GetPos(id, ref info) == 0) { connected.Add(id); previous[id] = info.dwButtons; }
                 Identify(connected);
+                looks++;
             }
 
             long now = Environment.TickCount64;

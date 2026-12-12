@@ -3,6 +3,17 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.30.0**
+- **Shortcuts on a controller stay with it** when Windows numbers the controllers differently. They were meant to since
+  3.37.15, but asking Windows which controller has which number failed on every real one, so they were kept by number
+  ("Controller 5 Button 21"). They're kept by the device's ID now, and old ones move onto the controller that has their
+  number at the app's first start, also those that are only on at times (the Shaker's Level Wizard's).
+- **Settings → Shortcuts → Controllers** (new): the controllers your shortcuts are on, how many each has and whether
+  it's plugged in. **Move…** gives them all to the same buttons on another controller: for an old number no controller
+  has any more, or a replaced device.
+- **Gaming → Devices:** **Apply Order**'s first step (asking DirectInput, no administrator rights) had the same fault
+  and never ran; now it does.
+
 **4.29.2**
 - **Gaming → ButtonBox** (new, between Button2Key and ForzaWheel): the button box and its round knob, set up as a
   Stream Deck is. Until now only in local builds; what it does is in 4.29.1a–c below.

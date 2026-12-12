@@ -233,7 +233,11 @@ public static class Hotkeys
     internal static void Apply()
     {
         dirty = false;
-        keys ??= MakeKeys();
+        if (keys == null)
+        {
+            keys = MakeKeys();
+            ControllerButtons.Identified += () => { Upgrade(); MarkDirty(); };
+        }
         var bound = all.Where(h => h.Enabled).Select(h => (H: h, V: h.Value)).Where(x => x.V != null).ToList();
         if (suspended > 0)
         {
@@ -251,6 +255,7 @@ public static class Hotkeys
             }
             if (bound.Any(x => ControllerButtons.IsButton(x.V))) buttons ??= StartButtons();
             else StopButtons();
+            LookForNumbered();
         }
         foreach (var h in all) h.RaiseChanged();
         Changed?.Invoke();
@@ -267,7 +272,6 @@ public static class Hotkeys
     {
         ControllerButtons.Pressed += OnPressed;
         ControllerButtons.Released += OnLetGo;
-        ControllerButtons.Identified += Upgrade;
         return ControllerButtons.Listen();
     }
 
@@ -276,23 +280,56 @@ public static class Hotkeys
         if (buttons == null) return;
         ControllerButtons.Pressed -= OnPressed;
         ControllerButtons.Released -= OnLetGo;
-        ControllerButtons.Identified -= Upgrade;
         buttons.Dispose();
         buttons = null;
+    }
+
+    // (the bindings kept by number that were looked for already)
+    private static readonly HashSet<string> lookedFor = new();
+
+    /// <summary>A binding kept by number has its controller looked for once, even if it's off (the Level Wizard's, while
+    /// it's closed): left until something listens, the number could be another controller's by then.</summary>
+    private static async void LookForNumbered()
+    {
+        bool any = false;
+        foreach (var h in all)
+            if (h.Value is { } v && ControllerButtons.IsNumbered(v)) any |= lookedFor.Add(h.Id + "\n" + v);
+        if (!any) return;
+        try
+        {
+            await ControllerButtons.LookAsync();
+            Upgrade();
+        }
+        catch (Exception ex) { ErrorLog.Write("Controller buttons", ex); }
+    }
+
+    /// <summary>Gives every button on one controller to the same button on another (<see
+    /// cref="ControllerButtons.ControllerOf"/>'s keys): a replaced one, or one Windows made a new instance for.</summary>
+    public static void MoveController(string from, string to)
+    {
+        Rename(v => ControllerButtons.ControllerOf(v)?.Key == from ? ControllerButtons.OnController(v, to) : null, "moved to");
+        Apply();
     }
 
     /// <summary>A button kept by its controller's number (from before Core 0.53) is kept by the controller that has the
     /// number now, so it stays with it when Windows numbers them differently.</summary>
     private static void Upgrade()
     {
+        if (Rename(ControllerButtons.Upgrade, "is now")) MarkDirty();
+    }
+
+    /// <summary>Stores a new name for each binding <paramref name="now"/> gives one for; true if any was.</summary>
+    private static bool Rename(Func<string, string?> now, string what)
+    {
+        bool any = false;
         foreach (var h in all.ToList())
         {
-            if (h.Gone || h.Value is not { } v || ControllerButtons.Upgrade(v) is not { } now) continue;
-            h.Log.Info($"Shortcut {v} ({h.Label}) is now {ControllerButtons.Describe(now)}, whatever its number");
-            try { h.Spec.Set(now); }
+            if (h.Gone || h.Value is not { } v || now(v) is not { } name) continue;
+            h.Log.Info($"Shortcut {ControllerButtons.Describe(v)} ({h.Label}) {what} {name}");
+            try { h.Spec.Set(name); any = true; }
             catch (Exception ex) { ErrorLog.Write($"Shortcut {h.Label}", ex); }
         }
-        MarkDirty();
+        return any;
     }
 
     private static void OnPressed(string shortcut)
