@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.29.2**
+- **Gaming → ButtonBox** (new, between Button2Key and ForzaWheel): the button box and its round knob, set up as a
+  Stream Deck is. Until now only in local builds; what it does is in 4.29.1a–c below.
+
 **4.29.1c** (local)
 - **Gaming → ButtonBox:** the round knob's **functions**: click the knob on the box's face to give the profile its own
   pages on the knob (a name, subtext and icon each), a **Press** (pressing the knob does its action) or a **Dial**
