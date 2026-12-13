@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.30.0a (Temps history: thermal throttling):** tested in DaisysDev on PLEX with a made-up day (marks, header box,
+  readout); live readings come in as "not throttled". To try: on the rig, a heavy game or a stress test until the CPU
+  or GPU runs hot, then Hardware → Performance → Temps → the period: marks where it throttled, and why in the box.
+
 - **4.30.0 (shortcuts by device ID; Shortcuts → Controllers):** tested in DaisysDev with three real controllers: their
   IDs read, an old numbered Level Wizard shortcut named by its controller at the start, Move… from a missing Controller 5.
   Matching after a renumbering only with fake numbers. To try: the installed copy's four Shaker shortcuts on Controller 5

@@ -52,12 +52,26 @@ internal sealed class LogAggregator
     /// <summary>A process list taken during these 10 seconds (it refreshes at its own rate).</summary>
     public void AddProcesses(IReadOnlyList<ProcessSample> procs) => processSamples.Add(procs);
 
+    /// <summary>Throttling's seconds as the share of them throttled (0–1) and every reason in them.</summary>
+    internal static (double Share, double Reasons) Flags(IEnumerable<double> values)
+    {
+        int n = 0, on = 0, reasons = 0;
+        foreach (var v in values)
+        {
+            if (double.IsNaN(v)) continue;
+            n++;
+            if (v > 0) on++;
+            reasons |= (int)v;
+        }
+        return n == 0 ? (double.NaN, double.NaN) : ((double)on / n, reasons);
+    }
+
     public LogRow Take()
     {
         var row = new LogRow(slot);
         for (int i = 0; i < row.Avg.Length; i++)
         {
-            (row.Avg[i], row.Max[i]) = DailyLog.AvgMax(samples.Select(s => s.Values[i]));
+            (row.Avg[i], row.Max[i]) = Throttle.IsFlags((Metric)i) ? Flags(samples.Select(s => s.Values[i])) : DailyLog.AvgMax(samples.Select(s => s.Values[i]));
         }
         if (processSamples.Count > 0)
         {

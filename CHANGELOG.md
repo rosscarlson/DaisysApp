@@ -3,6 +3,14 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.30.0a** (local)
+- **Hardware → Performance → Temps' history: thermal throttling.** Each time the CPU or GPU was throttled for heat is
+  marked on its graph's timeline (a strip along the top in the CPU's or GPU's colour, shaded below; pointing at it says
+  why), and a box in the graph's header between its title and legend says, for each, how often, how long, when last and
+  why, with the peak temperature: the CPU's core at TjMax (Intel, from LibreHardwareMonitor), its 95 °C limit (AMD) or
+  Windows' thermal zone; the GPU's hardware or driver thermal slowdown (NVIDIA). Logged with the rest, so it's there for
+  past days too (from now on). The graph is **CPU & GPU Temps**, its lines **CPU** and **GPU**.
+
 **4.30.0**
 - **Shortcuts on a controller stay with it** when Windows numbers the controllers differently. They were meant to since
   3.37.15, but asking Windows which controller has which number failed on every real one, so they were kept by number

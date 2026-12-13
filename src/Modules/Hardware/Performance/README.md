@@ -128,6 +128,13 @@ readings, rounded up a little (a 6.1 GHz clock tops out at 7 GHz). **Click the s
 yourself, e.g. your card's highest clock, or to put it back to fitting the data; it's used everywhere that metric is
 drawn (history windows, its tile and widgets).
 
+**Thermal throttling** (since 4.30.0a): the Temps window's **CPU & GPU Temps** graph marks each time the CPU or GPU
+was slowed down for heat on its timeline (a strip along the top in its colour, shaded below; point at it for why), and
+the box in its header says, for each, how often, for how long, when last and why, with the peak temperature in it. The
+CPU's comes from LibreHardwareMonitor (Intel: a core at TjMax; AMD: Tctl at 95 °C) and Windows' thermal zones (mostly
+laptops); the GPU's from NVIDIA's driver (its hardware or driver thermal slowdown; not power limits). Without either it
+says **no throttling readings**. Logged every 10 seconds with the rest (the share of them throttled, and why).
+
 **More than one graphics card?** The GPU window shows a chip per card: pick one or more and the load graph draws each
 in its own colour.
 
@@ -162,14 +169,14 @@ Memory and disk sizes are in GB as Windows counts them (1 GB = 1024³ bytes).
 |---|---|
 | `PerformanceApplet.cs` | The sub-tab: creates the monitor, log, tests and widgets |
 | `PerformanceView.Processes.cs` | Processes sharing a name as one row (totals, the arrow, the main one from each process's parent); the process list's right-click menu: end task / tree (elevated through taskkill when needed), priority, file location, properties, search, copy |
-| `PerfMonitor.cs` | Samples the PC once a second on a background thread (CPU, memory, GPU, disk, network, temperatures) and the processes every few seconds; the last 10 minutes in memory |
+| `PerfMonitor.cs` | Samples the PC once a second on a background thread (CPU, memory, GPU, disk, network, temperatures, thermal throttling: `CpuThrottle`, `GpuThrottle`) and the processes every few seconds; the last 10 minutes in memory |
 | `NetTrace.cs` | The Network column: Windows' network event trace (Microsoft-Windows-Kernel-Network), bytes sent and received by each process; `Grant` (run as administrator by `NetGrantTask`, Allow…) gives the user the rights to its session and the provider |
 | `PerfLog.cs` | The log: a 10-second summary per row (averages, peaks, busiest processes), kept for the days set |
 | `PerformanceView.xaml(.cs)`, `PerformanceView.Network.cs` | The page: tiles, per-core load, the process table (a `LiveDataGrid` from Core: it shows UI Automation only itself, not each row and cell, as they change every second), system details; the Network tests and Speed test cards |
 | `NetTests.cs` | The pings, through Core's `Shared/Network/Pings.cs` since 3.26.2 (an address Support → Ping also pings is pinged once for both; the speed test is Core's `Shared/Network/SpeedTest.cs` since 3.19.0, shared with Support → Speed Test) |
-| `HistoryWindow.xaml(.cs)` | A tile's or a process's history: live, or any period from the log |
+| `HistoryWindow.xaml(.cs)` | A tile's or a process's history: live, or any period from the log; the Temps graph's throttling (`ThrottleInfo`: spans on Core's `LineGraph.Spans`, the header's box) |
 | `WidgetManager.cs`, `WidgetWindow.cs` | Widgets: a tile's graph in Core's `Shared/Widgets/Widget` (the window, editing, Background, On top, Click through: the same for every widget in the app), plus its time span |
-| `Metrics.cs`, `Limits.cs`, `LimitsWindow.xaml(.cs)`, `ScaleWindow.cs` | What each metric is, its warning levels, and its graph's top |
+| `Metrics.cs` (with `Throttle`: the throttling flags and their reasons), `Limits.cs`, `LimitsWindow.xaml(.cs)`, `ScaleWindow.cs` | What each metric is, its warning levels, and its graph's top |
 | `NetSettingsWindow.xaml(.cs)`, `SpeedSettingsWindow.xaml(.cs)` | The network tests' and speed test's settings |
 | `ProcessRow.cs`, `SystemInfo.cs` | A process table row; the PC's fixed facts |
 | `PerformanceSettingsView.xaml(.cs)` | `Performance.json`, and Settings → Hardware → Performance |

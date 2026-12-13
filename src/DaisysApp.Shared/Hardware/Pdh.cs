@@ -164,6 +164,16 @@ public sealed class Nvml : IDisposable
     public (double UsedBytes, double TotalBytes) Memory() =>
         nvmlDeviceGetMemoryInfo(device, out var m) == 0 ? (m.Used, m.Total) : (double.NaN, double.NaN);
 
+    /// <summary>Why the clocks are held down now (NVML's clocks event reasons: 0x8 hardware slowdown, 0x20 the
+    /// driver's thermal slowdown, 0x40 hardware thermal slowdown…), or null if the driver can't say.</summary>
+    public ulong? ClockReasons()
+    {
+        try { return nvmlDeviceGetCurrentClocksEventReasons(device, out ulong r) == 0 ? r : null; }
+        catch (EntryPointNotFoundException) { } // drivers before 535: the older name
+        try { return nvmlDeviceGetCurrentClocksThrottleReasons(device, out ulong r) == 0 ? r : null; }
+        catch (EntryPointNotFoundException) { return null; }
+    }
+
     public void Dispose()
     {
         try { nvmlShutdown(); } catch { }
@@ -185,4 +195,6 @@ public sealed class Nvml : IDisposable
     [DllImport("nvml.dll")] private static extern int nvmlDeviceGetFanSpeed(IntPtr device, out uint percent);
     [DllImport("nvml.dll")] private static extern int nvmlDeviceGetClockInfo(IntPtr device, int clockType, out uint mhz);
     [DllImport("nvml.dll")] private static extern int nvmlDeviceGetMemoryInfo(IntPtr device, out Memory_t memory);
+    [DllImport("nvml.dll")] private static extern int nvmlDeviceGetCurrentClocksEventReasons(IntPtr device, out ulong reasons);
+    [DllImport("nvml.dll")] private static extern int nvmlDeviceGetCurrentClocksThrottleReasons(IntPtr device, out ulong reasons);
 }

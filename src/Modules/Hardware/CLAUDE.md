@@ -2,6 +2,15 @@
 
 Notes for work in this module (Claude Code reads this file only when it works in this folder). Keep it short.
 
+- **4.30.0a (asked 2026-12-13: thermal throttling on the Temps history's graph, when and why; the graph "CPU & GPU
+  Temps", legend CPU / GPU, the power graph untouched):** metrics `CpuThrottle`/`GpuThrottle` (flags, `Throttle`): a
+  second's value is why (0 = not, NaN = can't tell), a log row's `_avg` the share of its 10 s throttled and `_max` the
+  OR of reasons (`LogAggregator.Flags`; `Downsample` ORs too; `SeedFromLog` takes `_max`). CPU: LHM's Intel "Distance
+  to TjMax" ≤ 1, AMD Tctl ≥ 95, `\Thermal Zone Information(*)\% Passive Limit` < 100 (PLEX has no zones). GPU: NVML
+  clocks event reasons 0x20/0x40, 0x8 unless 0x80 (power brake); power cap left out (constant under load). Core's
+  `LineGraph.Spans` (`GraphSpan`) draws them. Tested in DaisysDev on PLEX: live rows read 0/0; a fake day's spans,
+  box and readout. Not seen throttling for real.
+
 - **4.28.0 (asked 2026-12-04: a Tools sub-module "GPU Assign" to keep Discord on GPU1 though its path changes with
   each update; alert in the header, click → restart it):** put in **Hardware**, not Tools, because Performance's
   "Restart on GPU" (3.34.0, `GpuPrefs`) already kept programs by name and watched Discord's `app-*` folders, but

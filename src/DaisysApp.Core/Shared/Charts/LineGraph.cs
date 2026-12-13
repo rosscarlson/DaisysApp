@@ -27,6 +27,10 @@ public sealed class GraphSeries
     public bool Bold { get; init; }
 }
 
+/// <summary>A period marked on a <see cref="LineGraph"/>'s timeline (e.g. thermal throttling), named in its readout.</summary>
+/// <param name="Lane">Its strip's row along the plot's top (0 the first), so two kinds don't hide each other.</param>
+public sealed record GraphSpan(DateTime From, DateTime To, string Color, string Label, int Lane = 0);
+
 /// <summary>
 /// A time graph drawn directly (no chart library): lines for each series, a soft fill under the first, light grid
 /// lines, and — when <see cref="Detailed"/> — value and time labels plus a readout that follows the mouse. A gap in
@@ -53,6 +57,9 @@ public sealed class LineGraph : FrameworkElement
 
     /// <summary>Warning levels drawn as dashed lines (value, colour), when they're within the graph's range.</summary>
     public IReadOnlyList<(double Value, string Color)> Levels { get; set; } = Array.Empty<(double, string)>();
+
+    /// <summary>Periods marked on the timeline: a strip in their colour along the plot's top and a faint shade under it.</summary>
+    public IReadOnlyList<GraphSpan> Spans { get; set; } = Array.Empty<GraphSpan>();
 
     /// <summary>The series drawn in the text colour (white in the dark theme) with the others dimmed; null = none.</summary>
     public string? Highlight
@@ -151,6 +158,15 @@ public sealed class LineGraph : FrameworkElement
         double X(DateTime t) => plot.Left + plot.Width * ((t - from).TotalSeconds / (to - from).TotalSeconds);
         double Y(double v) => plot.Bottom - plot.Height * Math.Clamp(v / top, 0, 1);
 
+        foreach (var span in Spans)
+        {
+            double x1 = Math.Max(plot.Left, X(span.From)), x2 = Math.Min(plot.Right, X(span.To));
+            if (x2 < plot.Left || x1 > plot.Right) continue;
+            x2 = Math.Max(x2, x1 + 2); // a second on a long graph still shows
+            dc.DrawRectangle(BrushFor(span.Color, 0.12), null, new Rect(x1, plot.Top, x2 - x1, plot.Height));
+            dc.DrawRectangle(BrushFor(span.Color), null, new Rect(x1, plot.Top + span.Lane * 5, x2 - x1, 4));
+        }
+
         // the highlighted series (and its peak line) last, so it's on top
         bool IsLit(GraphSeries s) => highlight != null && (s.Name == highlight || s.Name == highlight + T(" peak"));
         // points outside the time span (e.g. older ones loaded from a log) stay inside the plot
@@ -242,6 +258,9 @@ public sealed class LineGraph : FrameworkElement
             if (s.Points.Count == 0 || (nearest.T - t).Duration() > gap) continue;
             lines.Add(($"{s.Name}: {s.Metric.Text(nearest.V)}", BrushFor(s.Color, s.Faint ? 0.7 : 1)));
         }
+        var slack = TimeSpan.FromSeconds(3 / plot.Width * (to - from).TotalSeconds); // a span 2 px wide can be pointed at
+        foreach (var span in Spans.Where(x => t >= x.From - slack && t <= x.To + slack))
+            lines.Add((span.Label, BrushFor(span.Color)));
         var texts = lines.Select(l => Text(l.Text, l.Brush, dpi)).ToList();
         double bw = texts.Max(x => x.Width) + 16, bh = texts.Sum(x => x.Height) + 10;
         double bx = m.X + 12 + bw > plot.Right ? m.X - 12 - bw : m.X + 12;

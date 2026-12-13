@@ -37,6 +37,7 @@ public partial class HistoryWindow : Window
     private List<(DateTime Time, double[] Avg, double[] Max)> shown = new();
     private IReadOnlyList<MetricInfo> shownMetrics = Array.Empty<MetricInfo>();
     private IReadOnlyList<int> shownColumns = Array.Empty<int>();
+    private TimeSpan step = TimeSpan.FromSeconds(1); // what one point of it covers
 
     // the line picked in each graph's legend, kept while live graphs are redrawn every second
     private readonly Dictionary<string, string?> highlighted = new();
@@ -189,12 +190,14 @@ public partial class HistoryWindow : Window
         {
             shown = monitor.Live().Select(s => (s.Time, s.Values, s.Values)).ToList();
             gap = TimeSpan.FromSeconds(5);
+            step = TimeSpan.FromSeconds(1);
             StatusText.Text = T("Live: one reading a second, updating.");
         }
         else
         {
             var rows = log.Read(from, to);
             (shown, gap) = Downsample(rows.Select(r => (r.Time, r.Avg, r.Max)).ToList(), from, to);
+            step = gap / 3;
             StatusText.Text = rows.Count == 0
                 ? (log.Enabled ? T("Nothing was logged in this period (the log starts when Daisy's App is running).") : T("Logging is off (Settings → Hardware → Performance)."))
                 : F("{0:#,0} readings, each the average of 10 seconds", rows.Count) + (shown.Count < rows.Count ? F(", shown as {0:#,0} points.", shown.Count) : ".");
@@ -209,7 +212,7 @@ public partial class HistoryWindow : Window
             var ms = spec.Metrics.Select(MetricInfo.Of).ToList();
             if (g > 0 && !ms.Any(m => shown.Any(r => !double.IsNaN(r.Avg[(int)m.Id])))) continue; // nothing to show (e.g. no fan reading)
             AddGraph(spec.Title, ms, ms.Select(m => (int)m.Id).ToList(), ms.Select(m => PerformanceView.ColorOf(m.Id)).ToList(),
-                from, to, gap, peaks, g == 0 ? 260 : 170, fillFirst: ms.Count == 1);
+                from, to, gap, peaks, g == 0 ? 260 : 170, fillFirst: ms.Count == 1, names: spec.Names, throttling: spec.Throttling ? range.Live : null);
         }
 
         BuildStats(metrics, shownColumns);
@@ -282,7 +285,7 @@ public partial class HistoryWindow : Window
                 var a = g.Select(r => r.Avg[i]).Where(v => !double.IsNaN(v)).ToList();
                 var m = g.Select(r => r.Max[i]).Where(v => !double.IsNaN(v)).ToList();
                 avg[i] = a.Count > 0 ? a.Average() : double.NaN;
-                max[i] = m.Count > 0 ? m.Max() : double.NaN;
+                max[i] = m.Count == 0 ? double.NaN : Throttle.IsFlags((Metric)i) ? m.Aggregate(0, (f, v) => f | (int)v) : m.Max(); // throttling: every reason
             }
             result.Add((new DateTime(g.Key * bucket.Ticks), avg, max));
         }
@@ -292,8 +295,10 @@ public partial class HistoryWindow : Window
     // ---------------------------------------------------------------- drawing
 
     private void AddGraph(string title, IReadOnlyList<MetricInfo> metrics, IReadOnlyList<int> columns, IReadOnlyList<string> colors,
-        DateTime from, DateTime to, TimeSpan gap, bool peaks, double height, bool fillFirst = true)
+        DateTime from, DateTime to, TimeSpan gap, bool peaks, double height, bool fillFirst = true, string[]? names = null, bool? throttling = null)
     {
+        // the legend's names: the graph's own, or the metrics'
+        string SeriesName(MetricInfo m) => names != null && metrics.ToList().IndexOf(m) is int i and >= 0 && i < names.Length ? names[i] : this.SeriesName(m);
         var series = new List<GraphSeries>();
         for (int k = 0; k < metrics.Count; k++)
         {
@@ -305,6 +310,8 @@ public partial class HistoryWindow : Window
         }
 
         var graph = new LineGraph { Detailed = true, Height = height, Margin = new Thickness(0, 8, 0, 0), Highlight = highlighted.GetValueOrDefault(title), Levels = LevelsFor(metrics, columns) };
+        var throttle = throttling is bool live ? ThrottleInfo(live) : ((List<GraphSpan>, string, bool)?)null;
+        if (throttle != null) graph.Spans = throttle.Value.Item1;
         graph.Show(series, from, to, settings.MaxFor(metrics[0]), gap);
         // a percentage's scale is always 0–100; the others can have their top set by clicking the scale
         if (metrics[0].Unit != "%")
@@ -350,11 +357,30 @@ public partial class HistoryWindow : Window
 
         var titleText = new TextBlock { Text = title, Margin = new Thickness(0, 0, 24, 0), VerticalAlignment = VerticalAlignment.Top };
         titleText.SetResourceReference(StyleProperty, "CardHeader");
-        var header = new DockPanel();
-        DockPanel.SetDock(titleText, Dock.Left);
-        header.Children.Add(titleText);
         legend.HorizontalAlignment = HorizontalAlignment.Right;
         legend.VerticalAlignment = VerticalAlignment.Top;
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.Children.Add(titleText);
+        if (throttle is var (_, whyText, throttled))
+        {
+            // why it throttled, between the title and the legend
+            var why = new TextBlock { Text = whyText, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+            if (throttled) why.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F7A541"));
+            else why.SetResourceReference(StyleProperty, "SecondaryText");
+            var box = new Border
+            {
+                Child = why, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 3, 10, 3),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 16, 0),
+                ToolTip = T("Thermal throttling in this period"),
+            };
+            box.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+            Grid.SetColumn(box, 1);
+            header.Children.Add(box);
+        }
+        Grid.SetColumn(legend, 2);
         header.Children.Add(legend);
 
         var stack = new StackPanel();
@@ -363,6 +389,65 @@ public partial class HistoryWindow : Window
         var card = new Border { Child = stack };
         card.SetResourceReference(StyleProperty, "Card");
         GraphPanel.Children.Add(card);
+    }
+
+    /// <summary>
+    /// Thermal throttling in what's shown: a span on the timeline for each time the CPU or GPU was throttled, and a
+    /// line each saying how often, how long, when last and why.
+    /// </summary>
+    private (List<GraphSpan> Spans, string Text, bool Throttled) ThrottleInfo(bool live)
+    {
+        var spans = new List<GraphSpan>();
+        var lines = new List<string>();
+        bool throttled = false;
+        string timeFormat = shown.Count > 0 && (shown[^1].Time - shown[0].Time).TotalDays > 1 ? "ddd HH:mm" : "HH:mm:ss";
+        foreach (var (metric, temp, name, lane) in new[] { (Metric.CpuThrottle, Metric.CpuTemp, "CPU", 0), (Metric.GpuThrottle, Metric.GpuTemp, "GPU", 1) })
+        {
+            int col = (int)metric;
+            string color = PerformanceView.ColorOf(temp);
+            bool known = false;
+            int reasons = 0, count = 0, runReasons = 0;
+            double seconds = 0, peak = double.NaN;
+            DateTime? start = null;
+            DateTime end = default;
+            foreach (var r in shown)
+            {
+                double v = r.Avg[col];
+                if (double.IsNaN(v)) { Close(); continue; }
+                known = true;
+                if (v <= 0 || (start != null && r.Time - end > step / 2)) Close();
+                if (v <= 0) continue;
+                start ??= r.Time;
+                end = r.Time + step;
+                runReasons |= double.IsNaN(r.Max[col]) ? 0 : (int)r.Max[col];
+                seconds += live ? step.TotalSeconds : v * step.TotalSeconds; // a log row's average is the share of it throttled
+                double t = r.Max[(int)temp];
+                if (!double.IsNaN(t)) peak = double.IsNaN(peak) ? t : Math.Max(peak, t);
+            }
+            Close();
+
+            void Close()
+            {
+                if (start is not DateTime s) return;
+                spans.Add(new GraphSpan(s, end, color, F("{0} throttled: {1}", name, Throttle.Why(metric, runReasons)), lane));
+                reasons |= runReasons;
+                count++;
+                start = null;
+                runReasons = 0;
+            }
+
+            if (!known) lines.Add(F("{0}: no throttling readings", name));
+            else if (count == 0) lines.Add(F("{0}: not throttled", name));
+            else
+            {
+                throttled = true;
+                string why = Throttle.Why(metric, reasons);
+                if (!double.IsNaN(peak)) why += F(", peak {0:0} °C", peak);
+                lines.Add(F("{0}: throttled {1}× for {2}, last {3} ({4})", name, count, Sizes.Duration(TimeSpan.FromSeconds(Math.Max(1, Math.Round(seconds)))),
+                    end.ToString(timeFormat, CultureInfo.CurrentCulture), why));
+            }
+        }
+        return (spans, string.Join("\n", lines), throttled);
     }
 
     private void BuildStats(IReadOnlyList<MetricInfo> metrics, IReadOnlyList<int> columns)

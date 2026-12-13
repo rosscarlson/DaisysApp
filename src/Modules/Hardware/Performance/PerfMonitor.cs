@@ -52,6 +52,9 @@ public sealed partial class PerfMonitor : IDisposable
                 {
                     var s = new PerfSample(row.Time.AddSeconds(i));
                     Array.Copy(row.Avg, s.Values, s.Values.Length);
+                    // throttling's peak is why (its average is only how much of the 10 seconds)
+                    foreach (var m in new[] { Metric.CpuThrottle, Metric.GpuThrottle })
+                        s[m] = row.Avg[(int)m] > 0 ? row.Max[(int)m] : row.Avg[(int)m];
                     live.AddLast(s);
                 }
             while (live.Count > LiveSeconds) live.RemoveFirst();
@@ -143,6 +146,8 @@ public sealed partial class PerfMonitor : IDisposable
     private const string Committed = @"\Memory\Committed Bytes";
     private const string ProcessCount = @"\System\Processes";
     private const string ThreadCount = @"\System\Threads";
+    // ACPI thermal zones (laptops mostly): under 100 while one holds the processor back
+    private const string ThermalPassive = @"\Thermal Zone Information(*)\% Passive Limit";
 
     private void Run()
     {
@@ -151,7 +156,7 @@ public sealed partial class PerfMonitor : IDisposable
             nvml = Nvml.TryOpen();
             Info = SystemInfo.Read(nvml);
             system = new PdhQuery();
-            foreach (var c in new[] { CpuUtil, CpuPerf, CpuFreq, CoreUtil, DiskRead, DiskWrite, DiskIdle, NetDown, NetUp, Committed, ProcessCount, ThreadCount })
+            foreach (var c in new[] { CpuUtil, CpuPerf, CpuFreq, CoreUtil, DiskRead, DiskWrite, DiskIdle, NetDown, NetUp, Committed, ProcessCount, ThreadCount, ThermalPassive })
                 system.Add(c);
             if (nvml == null)
             {
@@ -254,6 +259,7 @@ public sealed partial class PerfMonitor : IDisposable
             s[Metric.GpuPower] = nvml.PowerW();
             s[Metric.GpuFan] = nvml.FanPercent();
             s[Metric.GpuClock] = nvml.ClockMHz();
+            s[Metric.GpuThrottle] = nvml.ClockReasons() is ulong reasons ? GpuThrottle(reasons) : double.NaN;
             var (vramUsed, vramTotal) = nvml.Memory();
             s[Metric.VramUsed] = vramUsed / MetricInfo.GB;
             s[Metric.Vram] = vramUsed / vramTotal * 100;
@@ -294,7 +300,51 @@ public sealed partial class PerfMonitor : IDisposable
         s[Metric.NetUp] = q.Values(NetUp).Values.Sum() * 8 / 1e6;
         s.Processes = (int)SafeInt(q.Value(ProcessCount));
         s.Threads = (int)SafeInt(q.Value(ThreadCount));
+        s[Metric.CpuThrottle] = CpuThrottle(SensorHub.Latest, q.Values(ThermalPassive));
         return s;
+    }
+
+    /// <summary>
+    /// Why the CPU is thermally throttled now (<see cref="Throttle"/>'s bits, 0 = it isn't), NaN when nothing can tell:
+    /// Intel's cores' distance to TjMax and AMD's Tctl from LibreHardwareMonitor, and Windows' thermal zones.
+    /// </summary>
+    private static double CpuThrottle(HwSnapshot? hw, Dictionary<string, double> zones)
+    {
+        int flags = 0;
+        bool known = false;
+        if (hw != null)
+        {
+            var distances = hw.Sensors
+                .Where(x => x.Key.StartsWith("/intelcpu/", StringComparison.OrdinalIgnoreCase) && x.Name.EndsWith("Distance to TjMax", StringComparison.OrdinalIgnoreCase) && !double.IsNaN(x.Value))
+                .Select(x => x.Value).ToList();
+            if (distances.Count > 0)
+            {
+                known = true;
+                if (distances.Min() <= 1) flags |= Throttle.TjMax;
+            }
+            else if (hw.Sensors.Any(x => x.Key.StartsWith("/amdcpu/", StringComparison.OrdinalIgnoreCase)) && HardwareMonitor.CpuTemp(hw) is var t && !double.IsNaN(t))
+            {
+                known = true;
+                if (t >= 95) flags |= Throttle.TempLimit;
+            }
+        }
+        if (zones.Count > 0)
+        {
+            known = true;
+            if (zones.Values.Any(v => v < 100)) flags |= Throttle.ThermalZone;
+        }
+        return known ? flags : double.NaN;
+    }
+
+    /// <summary>NVIDIA's clocks event reasons as <see cref="Throttle"/>'s GPU bits: the thermal ones (a hardware
+    /// slowdown that's the power brake isn't).</summary>
+    private static double GpuThrottle(ulong reasons)
+    {
+        int flags = 0;
+        if ((reasons & 0x20) != 0) flags |= Throttle.DriverThermal;
+        if ((reasons & 0x40) != 0) flags |= Throttle.HardwareThermal;
+        else if ((reasons & 0x08) != 0 && (reasons & 0x80) == 0) flags |= Throttle.HardwareSlowdown;
+        return flags;
     }
 
     private static double SafeInt(double v) => double.IsNaN(v) ? 0 : v;
