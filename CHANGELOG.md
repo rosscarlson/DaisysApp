@@ -10,6 +10,8 @@ module's guide describes that module.)
   why, with the peak temperature: the CPU's core at TjMax (Intel, from LibreHardwareMonitor), its 95 °C limit (AMD) or
   Windows' thermal zone; the GPU's hardware or driver thermal slowdown (NVIDIA). Logged with the rest, so it's there for
   past days too (from now on). The graph is **CPU & GPU Temps**, its lines **CPU** and **GPU**.
+- **AI → Conversation Mode:** the line under the conversation that says what it's doing now has a clock at its right:
+  the time since your request was sent, until it's answered (as *Responded in* counts).
 
 **4.30.0**
 - **Shortcuts on a controller stay with it** when Windows numbers the controllers differently. They were meant to since

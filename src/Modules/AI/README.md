@@ -349,7 +349,8 @@ Each tab is a session with one AI.
   anything asking your permission stay (a permission question only until it's answered). While the session works, a line
   under the conversation says what it's doing now (*PowerShell: List files in the working folder*), changing with each
   step, in the step's colour, on one line (… when it's longer; a command with no description is just *Bash*); it goes
-  when the turn is done (since 3.37.5). It's kept between runs.
+  when the turn is done (since 3.37.5). At its right, a clock counts from when your request was sent until it's
+  answered (as *Responded in*; a turn that isn't a request, from its start). It's kept between runs.
 - **Auto-Compact** (🗜, just left of Search, since 3.36.3; green while on): once a session has finished a request
   that published to GitHub (`git push`, `gh release create`/`upload`/`edit`, `gh pr create`/`merge`; since 3.36.11:
   before, every request) with its reply, and its session notes when they're kept, the conversation is compacted

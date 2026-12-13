@@ -5,6 +5,8 @@ The full list of what is waiting on the user to try or report, newest first, mov
 - **4.30.0a (Temps history: thermal throttling):** tested in DaisysDev on PLEX with a made-up day (marks, header box,
   readout); live readings come in as "not throttled". To try: on the rig, a heavy game or a stress test until the CPU
   or GPU runs hot, then Hardware → Performance → Temps → the period: marks where it throttled, and why in the box.
+- **4.30.0a (AI: Conversation Mode's clock):** built, not run. To try: 💬 on, send a request: the clock at the right of
+  the doing line counts from the send and goes when the reply's done.
 
 - **4.30.0 (shortcuts by device ID; Shortcuts → Controllers):** tested in DaisysDev with three real controllers: their
   IDs read, an old numbered Level Wizard shortcut named by its controller at the start, Move… from a missing Controller 5.

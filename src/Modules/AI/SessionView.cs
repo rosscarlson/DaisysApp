@@ -130,7 +130,10 @@ internal sealed class SessionView : UserControl
     // the conversation
     private readonly StackPanel chat = new() { Margin = new Thickness(0, 0, 12, 0) };
     // Conversation mode: what it's doing now, under the feed, while the turn works (the cards it stands for are hidden)
-    private readonly TextBlock doingLine = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Visibility = Visibility.Collapsed };
+    private readonly TextBlock doingLine = new() { TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
+    // (and at its right, the time since the request was sent, until it's answered)
+    private readonly TextBlock doingClock = new() { Margin = new Thickness(12, 0, 0, 0) };
+    private readonly Grid doingRow = new() { Visibility = Visibility.Collapsed };
     private string doingBrief = "";
     private readonly ScrollViewer scroller = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly RichInput input = new() { MinHeight = 132, MaxHeight = 420, FontSize = 15.5, Padding = new Thickness(10, 8, 10, 8) };
@@ -209,8 +212,14 @@ internal sealed class SessionView : UserControl
         this.findExe = findExe;
 
         // ---- the conversation and the box
-        scroller.Content = new StackPanel { Children = { chat, doingLine } };
+        doingRow.ColumnDefinitions.Add(new ColumnDefinition());
+        doingRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(doingClock, 1);
+        doingRow.Children.Add(doingLine);
+        doingRow.Children.Add(doingClock);
+        scroller.Content = new StackPanel { Children = { chat, doingRow } };
         doingLine.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+        doingClock.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         // (a question stays on screen in Conversation mode only while it's asked)
         chat.AddHandler(ToolCard.AskingChangedEvent, new RoutedEventHandler((_, _) => { if (settings.ConversationMode) ShowFeed(); }));
         send.Content = T("Send");
@@ -1867,7 +1876,9 @@ internal sealed class SessionView : UserControl
         foreach (var item in chat.Children.OfType<ILooked>()) item.ApplyLook();
         doingLine.FontSize = Look.CardSize * 0.96;
         doingLine.FontFamily = Look.Font;
-        doingLine.Margin = new Thickness(chat.Margin.Left, 0, chat.Margin.Right, 14);
+        doingClock.FontSize = doingLine.FontSize;
+        doingClock.FontFamily = Look.Font;
+        doingRow.Margin = new Thickness(chat.Margin.Left, 0, chat.Margin.Right, 14);
     }
 
     /// <summary>Conversation mode's line under the feed: the step it's on (a command's description, a file read…),
@@ -1881,11 +1892,17 @@ internal sealed class SessionView : UserControl
             doingLine.Inlines.Add(new System.Windows.Documents.Run("\u25CF  ") { Foreground = Palette.Brush(Palette.Of(State)) });
             doingLine.Inlines.Add(new System.Windows.Documents.Run(doingBrief));
             doingLine.ToolTip = doing;
+            ShowDoingClock();
         }
-        bool was = doingLine.Visibility == Visibility.Visible;
-        doingLine.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        bool was = doingRow.Visibility == Visibility.Visible;
+        doingRow.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show && !was) ScrollToEnd();
     }
+
+    /// <summary>The doing line's clock: since the request was sent (as "Responded in" counts), or since the turn began
+    /// for one that isn't a request (the session notes').</summary>
+    private void ShowDoingClock() =>
+        doingClock.Text = (requestAt ?? turnStart) is { } from ? Palette.Time((DateTime.UtcNow - from).TotalSeconds) : "";
 
     /// <summary>The dashboard's plan meters, from the plan's usage (with the time to each reset).</summary>
     private void ShowPlan()
@@ -2206,6 +2223,7 @@ internal sealed class SessionView : UserControl
             }
         }
         clock.Text = turnStart is { } s && Busy ? Palette.Time((now - s).TotalSeconds) : "";
+        if (doingRow.Visibility == Visibility.Visible) ShowDoingClock();
         if (State == SessionState.Paused && (Info.ResumeAt ?? waitingUntil) is { } at) clock.Text = F("carries on {0}", PlanUsage.Until(at));
         if (!Busy && State != SessionState.Paused) tick.Stop();
     }
