@@ -252,6 +252,8 @@ public partial class App : Application
                 failed.Add(F("{0} couldn't start: {1}", Any(applet.Meta.Title), ex.Message));
             }
         }
+        // the Status overlay's keyboard keys (Core's; not in a product)
+        if (AppPaths.Product == null) StatusOverlay.Start();
         if (failed.Count > 0)
         {
             Log.App.Warn("Shown at startup: " + string.Join(" ", failed));

@@ -6,6 +6,14 @@ short (under ~8 KB): condense what's done.
 
 ## Latest
 
+- **4.31.0 (2026-12-13, asked: a general Status overlay in Core, its card under Audio, volume / mute / play-pause
+  first, 3 s, colours as the FPS overlay's but rounded):** Core 0.69 `Shell/StatusOverlay` (API, settings, a `Widget`
+  with `card:false, clickThrough:true` hidden by `Showing` between statuses, body faded), `StatusKeys` (LL keyboard hook
+  on its own thread, looks only; volume read from the default render endpoint, shown at once then followed 0.5 s),
+  `StatusSettingsView` (Test goes through the API). Started in App after the modules (not in a product). Decisions
+  (mine): on by default, media keys on; next/previous/stop too; play/pause state unknown from keys ("Play / Pause";
+  a module that knows passes it). PLEX's default device stays at 100% under injected volume keys.
+
 - **4.27.0 (2026-12-01, the user and a friend: Devices' wheel jumpy after hours of a game, fine after a restart):**
   Controllers 0.3 `ControllerFeed`: each controller opened once, read on one thread ("DaisysApp-Controllers") at the
   quickest lease's rate, idle when no lease asked for 1 s; ForzaWheel (FFB lease: exclusive, `Keep()` for a stuck

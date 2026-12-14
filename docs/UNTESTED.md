@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.31.0 (Status Overlay):** tested in DaisysDev on PLEX: Test (the volume, fades out after 3 s), a Volume Down
+  key seen by the hook (PLEX's default device stays at 100%), Edit and Done (place saved), the card. To try: on a PC
+  whose volume moves, the volume keys or knob, mute and play / pause; move it where you want it; colours.
+
 - **4.30.0a (Temps history: thermal throttling):** tested in DaisysDev on PLEX with a made-up day (marks, header box,
   readout); live readings come in as "not throttled". To try: on the rig, a heavy game or a stress test until the CPU
   or GPU runs hot, then Hardware → Performance → Temps → the period: marks where it throttled, and why in the box.

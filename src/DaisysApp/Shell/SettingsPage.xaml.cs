@@ -69,8 +69,12 @@ public partial class SettingsPage : UserControl
         else
         {
             StorageCard.Child = new StoragePanel(settings);
-            // Daisy's Server, and the app's audio devices beside it: Core's cards, for every module
-            var audio = new Shared.Audio.AudioSettingsView { Margin = new Thickness(12, 0, 0, 12), VerticalAlignment = VerticalAlignment.Top };
+            // Daisy's Server, and the app's audio devices beside it with the Status overlay under them: Core's cards, for every module
+            var audio = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, Children =
+            {
+                new Shared.Audio.AudioSettingsView { Margin = new Thickness(0, 0, 0, 12) },
+                new StatusSettingsView { Margin = new Thickness(0, 0, 0, 12) },
+            } };
             var serverRow = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition() } };
             serverRow.Children.Add(new Server.ServerSettingsView { VerticalAlignment = VerticalAlignment.Top });
             Grid.SetColumn(audio, 1);

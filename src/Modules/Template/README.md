@@ -200,6 +200,9 @@ if `ToolSwitches.IsOn(moduleId, toolId)`. Switches take effect at the next start
   Clicking the bubble opens the module or sub-tab whose id is the bubble's id; when that isn't one, say which with
   `TitleBadges.Set(id, text, tip, color, open)`: a module's or sub-tab's id, or `"Module/SubTab"` (the Webcam's is
   `"Video/Gaming"`; null opens nothing).
+  `StatusOverlay.Volume(level, muted, name)`, `Mute`, `PlayPause(playing, name)` or `Show(glyph, text, detail, level)`
+  (since 4.31.0, Core 0.69) shows a status on screen for a few seconds (the user's Status Overlay, Settings → General;
+  nothing while it's off): what your module just changed, such as a volume.
   `Notifications.Show(title, text)` raises a Windows notification from the tray icon (a notice in the window without
   one). Both are in `DaisysApp.Shell` and can be called from any thread.
 - **Where your data goes**: files a module keeps adding to (history, sessions) belong in `AppPaths.LogFolder` or

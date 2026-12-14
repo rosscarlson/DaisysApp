@@ -3,7 +3,14 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
-**4.30.0a** (local)
+**4.31.0**
+- **Status Overlay** (new, Settings → General, under Audio): a small rounded box on screen that shows what just changed,
+  fading in, staying 3 seconds (1–15, in its settings) and fading out. To begin with: the keyboard's **volume** keys (a
+  bar and the level, or *Muted*), **mute**, **play / pause**, **next**, **previous** and **stop** (a volume knob's too).
+  It's a widget like the others: **Edit** (or a right-click while it shows) moves and stretches it, its background,
+  text and bar colours and its background's opacity are in the card, and **Test** shows the volume. Clicks go through it.
+  Every module can show its own status in it (Core's `StatusOverlay`), so more will use it as they're worked on.
+- Also in this release, from 4.30.0a's local builds:
 - **Hardware → Performance → Temps' history: thermal throttling.** Each time the CPU or GPU was throttled for heat is
   marked on its graph's timeline (a strip along the top in the CPU's or GPU's colour, shaded below; pointing at it says
   why), and a box in the graph's header between its title and legend says, for each, how often, how long, when last and

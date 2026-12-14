@@ -1,6 +1,6 @@
 # Daisy's App
 
-**Version 4.30.0** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
+**Version 4.31.0** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
 
 A multitool app for Windows: one window of small tools, each on its own tab: hardware monitoring, audio levels and
 EQ, window and screen tools, recording, network monitoring, file tools, controller mapping and racing, and AI coding
@@ -164,6 +164,13 @@ Wizard's: only while it's open, and only then registered). **Show Unbound** list
   default), or never.
 - **Language** — English, plus any language someone has added (see [Translations](#translations)). Takes effect
   after **Restart now**.
+- **Status Overlay** (since 4.31.0; under Audio) — a small rounded box on screen showing what just changed (the
+  volume, mute, play / pause…), faded in, kept for **Shows for** (3 seconds by default) and faded out. **Show** switches
+  it on or off; **Volume and media keys** shows the keyboard's volume, mute and media keys (Windows' default playback
+  device's level after a volume key); its **Background** (and **Opacity**), **Text** and **Bar** colours; **Edit** moves
+  and stretches it as any widget, **Test** shows the volume now. Clicks go through it. Any module shows a status in it
+  with Core's `Shell/StatusOverlay` (`Show`, `Volume`, `Mute`, `PlayPause`); `StatusKeys` is the keyboard's keys (a
+  low-level hook on its own thread that only looks). Kept in `StatusOverlay.json`.
 - **Daisy's Server** (since 3.26.5 here; 3.26.4 had it in Settings → Tools → Notepad) — the address and port of your
   [Daisy's Server](https://github.com/rosscarlson/DaisysServer) (blank on a new install), and your user and password
   there (both empty: not signed in, which only SimEffects → Analysis' Share Session can use);
