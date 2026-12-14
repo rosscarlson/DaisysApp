@@ -22,6 +22,8 @@ internal static class StatusKeys
             thread = new Thread(() => Loop(ready)) { IsBackground = true, Name = "Status keys" };
             thread.Start();
             ready.Wait();
+            // (Voicemeeter connected now: the first time takes longer than it takes to act on a key)
+            ThreadPool.QueueUserWorkItem(_ => StatusVoicemeeter.Read());
         }
         else if (!on && thread != null)
         {
@@ -60,17 +62,7 @@ internal static class StatusKeys
         {
             switch (vk)
             {
-                case VK_VOLUME_MUTE or VK_VOLUME_DOWN or VK_VOLUME_UP:
-                    // (the hook sees the key before Windows acts on it: shown now, then followed for half a second)
-                    var shown = Read();
-                    if (shown is not { } v) break;
-                    StatusOverlay.Volume(v.Level, v.Muted);
-                    for (int i = 0; i < 12; i++)
-                    {
-                        Thread.Sleep(40);
-                        if (Read() is { } now && now != shown) { shown = now; StatusOverlay.Volume(now.Level, now.Muted); }
-                    }
-                    break;
+                case VK_VOLUME_MUTE or VK_VOLUME_DOWN or VK_VOLUME_UP: VolumeKey(); break;
                 case VK_MEDIA_PLAY_PAUSE: StatusOverlay.PlayPause(); break;
                 case VK_MEDIA_NEXT_TRACK: StatusOverlay.Show(StatusOverlay.Glyphs.Next, T("Next")); break;
                 case VK_MEDIA_PREV_TRACK: StatusOverlay.Show(StatusOverlay.Glyphs.Previous, T("Previous")); break;
@@ -78,6 +70,51 @@ internal static class StatusKeys
             }
         }
         catch (Exception ex) { Logging.Log.Here.Warn($"Status overlay: key {vk:X2}: {ex.Message}"); }
+    }
+
+    /// <summary>The strip or bus Voicemeeter's volume keys moved last (since 4.31.1b): shown again when a key moves
+    /// nothing (it's at its end).</summary>
+    private static string? voicemeeterKnob;
+
+    /// <summary>
+    /// A volume, mute key: the hook sees it before it's acted on, so what moves in the next 600 ms is shown and followed:
+    /// Windows' default playback device's volume, or (since 4.31.1b) a Voicemeeter strip's or bus's gain or mute, when
+    /// Voicemeeter has the keys. Nothing moved (at the end of its range): the last one shown again.
+    /// </summary>
+    private static void VolumeKey()
+    {
+        var vm = StatusVoicemeeter.Read();
+        var windows = Read();
+        // (no Voicemeeter: Windows' volume shown at once, as before)
+        if (vm == null && windows is { } v) StatusOverlay.Volume(v.Level, v.Muted);
+        bool shown = vm == null && windows != null;
+        string? knob = null;
+        for (int i = 0; i < 15; i++)
+        {
+            Thread.Sleep(40);
+            if (vm != null && StatusVoicemeeter.Read() is { } vmNow)
+            {
+                string? moved = StatusVoicemeeter.Changed(vm, vmNow);
+                if (moved != null) voicemeeterKnob = knob = moved;
+                if (moved != null)
+                {
+                    StatusVoicemeeter.Show(moved, vmNow[moved]);
+                    shown = true;
+                }
+                vm = vmNow;
+                if (knob != null) continue;
+            }
+            if (Read() is { } now && now != windows)
+            {
+                windows = now;
+                StatusOverlay.Volume(now.Level, now.Muted);
+                shown = true;
+            }
+        }
+        Logging.Log.Here.Debug($"Status overlay: volume key; Voicemeeter {(vm == null ? "none" : $"{vm.Count} strips and buses")}, moved {knob ?? "nothing"}, Windows {windows?.Level:0.00}");
+        if (shown) return;
+        if (voicemeeterKnob != null && vm != null && vm.TryGetValue(voicemeeterKnob, out var k)) StatusVoicemeeter.Show(voicemeeterKnob, k);
+        else if (windows is { } w) StatusOverlay.Volume(w.Level, w.Muted);
     }
 
     /// <summary>Windows' default playback device's volume (0–1) and mute; null if there's none.</summary>

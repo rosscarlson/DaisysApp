@@ -144,6 +144,14 @@ public static class StatusOverlay
         Show(glyph, name ?? T("Volume"), muted ? T("Muted") : F("{0:0}%", level * 100), level);
     }
 
+    /// <summary>A gain in dB (Voicemeeter's), with its bar at <paramref name="level"/> (0–1).</summary>
+    internal static void Gain(double db, bool muted, string name, double level)
+    {
+        level = Math.Clamp(level, 0, 1);
+        string glyph = muted ? Glyphs.Mute : level <= 0 ? Glyphs.Volume0 : level < 0.34 ? Glyphs.Volume1 : level < 0.67 ? Glyphs.Volume2 : Glyphs.Volume3;
+        Show(glyph, name, muted ? T("Muted") : F("{0:+0.0;-0.0;0.0} dB", db), level);
+    }
+
     /// <summary>Muted or not (with its volume's bar, when it's known).</summary>
     public static void Mute(bool muted, double? level = null, string? name = null)
     {

@@ -21,6 +21,13 @@ short (under ~8 KB): condense what's done.
   (from `Hotkeys.OnPressed`, `StatusSettings.Shortcuts`), `TextBrush`/`BarBrush`; the box is a `Viewbox` over the
   rounded card (sized to its content, so a device's taller status fits the same widget). Devices: see its notes.
   Not tried: a real shortcut (no keys sent). The app build doesn't rebuild modules: build the module's csproj too.
+  **4.31.1b** (local; the user: Voicemeeter has PLEX's volume keys, the overlay said Volume 100% each time):
+  `VoicemeeterRemote` moved from DaisysApp.Shared to Core (same namespace, `TypeForwardedTo` in Shared's
+  `Voicemeeter/Forwarded.cs`, one lock round every call; the DLL allows one login per process, so a second copy in Core
+  would fail its login: in DaisysDev, modules' old `DaisysApp.Shared.dll` did exactly that). `StatusVoicemeeter`:
+  every Strip/Bus Gain and Mute before the key and every 40 ms for 600 ms, the first that moved shown (`Gain`, dB, bar
+  −60..+12); remembered for a key that moves nothing; connected when the keys hook starts (the first login is slower
+  than Voicemeeter's reaction). A debug line per volume key in the app log.
 
 - **4.27.0 (2026-12-01, the user and a friend: Devices' wheel jumpy after hours of a game, fine after a restart):**
   Controllers 0.3 `ControllerFeed`: each controller opened once, read on one thread ("DaisysApp-Controllers") at the

@@ -2,6 +2,9 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.31.1b (Status Overlay: Voicemeeter's volume keys):** tested in DaisysDev on PLEX (Voicemeeter Banana) with
+  injected Volume Up / Down: *Voicemeeter A1* −14 → −12 → −14 dB, the first press after a start too. To try: the real
+  keys, mute, and a bus at +12 dB (nothing moves: the last one shown again).
 - **4.31.1a (Status Overlay: shortcuts; Devices' inputs on it; rename):** tested in DaisysDev with the pretend
   devices: the green button (on, kept after a restart, off), the overlay showing a device's name, what changed and its
   drawing, a renamed device's header, the reset button. Not tried: a shortcut pressed (no keys sent to the desktop)

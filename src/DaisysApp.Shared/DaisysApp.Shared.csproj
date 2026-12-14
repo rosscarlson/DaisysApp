@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Code several modules share that needs more than DaisysApp.Core: audio devices and speaker layouts (NAudio), the
-       Voicemeeter connection, and the hardware readings (NVIDIA's GPU library, Windows' counters, HDR monitors' SDR
+       Voicemeeter banner (its Remote API is Core's since 4.31.1b), and the hardware readings (NVIDIA's GPU library, Windows' counters, HDR monitors' SDR
        brightness, LibreHardwareMonitor). The app doesn't carry it: a module that uses it references this project, and
        gets it (and NAudio) copied into its own folder, so a one-tool app without such a module has none of it. -->
   <PropertyGroup>

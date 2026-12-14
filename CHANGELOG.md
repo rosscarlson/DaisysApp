@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.31.1b** (local)
+- **Status Overlay with Voicemeeter:** when Voicemeeter has the keyboard's volume keys (its gain and mute, Windows'
+  volume left at 100%), the overlay shows the strip or bus that moved (its label, else *Voicemeeter A1*, *In 1*,
+  *VAIO*…), its gain in dB with a bar (−60 to +12 dB) or *Muted*. It showed *Volume 100%* every time. At the end of its
+  range (nothing moves) the last one shown shows again.
+
 **4.31.1a** (local)
 - **Status Overlay: shortcuts.** Any shortcut pressed (every module's, from Settings → Shortcuts; a controller button
   too) shows its key and what it did. **Shortcuts** in the overlay's card switches it off.

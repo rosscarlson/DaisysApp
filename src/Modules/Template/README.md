@@ -189,7 +189,8 @@ if `ToolSwitches.IsOn(moduleId, toolId)`. Switches take effect at the next start
   `DaisysApp.Shared.Csv`.
 - **More shared code** in **DaisysApp.Shared** (`src/DaisysApp.Shared`; reference it from your `.csproj`):
   `DaisysApp.Shared.Audio` (playback and recording devices, speaker layouts, mic volume, with NAudio),
-  `DaisysApp.Shared.Voicemeeter` (Voicemeeter's Remote API, and the banner shown when it isn't running) and
+  `DaisysApp.Shared.Voicemeeter` (the banner shown when Voicemeeter isn't running; its Remote API,
+  `VoicemeeterRemote`, is in Core since 4.31.1b, same namespace) and
   `DaisysApp.Shared.Hardware` (NVIDIA's GPU library, Windows' performance counters, HDR monitors' SDR brightness,
   and `SensorHub`, the app's one LibreHardwareMonitor connection) and (since 4.15.0) `DaisysApp.Shared.YouTube`
   (`YouTubePlayer`: a YouTube video played in Edge's WebView2, seeked and played by the module). It's kept out of Core so the wrapper, with
