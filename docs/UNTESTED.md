@@ -2,6 +2,8 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.31.1 (Status Overlay: Make Widget / Delete):** tested in DaisysDev (made, placed, Done, Test, deleted from the
+  card, made again).
 - **4.31.0 (Status Overlay):** tested in DaisysDev on PLEX: Test (the volume, fades out after 3 s), a Volume Down
   key seen by the hook (PLEX's default device stays at 100%), Edit and Done (place saved), the card. To try: on a PC
   whose volume moves, the volume keys or knob, mute and play / pause; move it where you want it; colours.

@@ -12,7 +12,8 @@ namespace DaisysApp.Shell;
 /// (the volume, mute, play / pause…). It fades in, stays <see cref="StatusSettings.Seconds"/> and fades out. It's one of
 /// Core's widgets (<see cref="Widget"/>: moved and stretched as every widget is, a right-click or Settings → General →
 /// Status Overlay → Edit), its colours and time in Settings → General. Callable from any thread; nothing shows while
-/// it's switched off. Core's own <see cref="StatusKeys"/> sends the keyboard's volume and media keys.
+/// there's no widget (since 4.31.1 made with Make Widget, and deleted as any widget). Core's own <see cref="StatusKeys"/>
+/// sends the keyboard's volume and media keys.
 /// </summary>
 public static class StatusOverlay
 {
@@ -49,24 +50,44 @@ public static class StatusOverlay
         OnUi(Restyle);
     }
 
-    /// <summary>Raised (on the UI thread) when it's switched on or off.</summary>
-    public static event Action? EnabledChanged;
+    /// <summary>Raised (on the UI thread) when the widget is made or deleted.</summary>
+    public static event Action? MadeChanged;
 
-    /// <summary>Switches it on or off (and the keyboard's keys with it).</summary>
-    public static void SetEnabled(bool on)
+    /// <summary>Whether there's a widget (statuses show only then).</summary>
+    public static bool Made => Settings.Made;
+
+    /// <summary>Makes the widget (a new one opens to be placed, showing a sample until Done).</summary>
+    public static void MakeWidget()
     {
-        Settings.Enabled = on;
+        Settings.Made = true;
         Save();
-        StatusKeys.Watch(on && Settings.MediaKeys);
-        if (!on) OnUi(() => { if (widget is { Editing: false }) widget.Showing = false; });
-        EnabledChanged?.Invoke();
+        Keys();
+        Edit();
+        MadeChanged?.Invoke();
     }
 
-    /// <summary>At the app's start (not in a product): the keyboard's keys, if it's on.</summary>
+    /// <summary>Deletes the widget, as its strip's Delete does (its colours and time are kept).</summary>
+    public static void DeleteWidget() => OnUi(() =>
+    {
+        Settings.Made = false;
+        Settings.Width = 0; // (a new one is placed afresh)
+        Save();
+        Keys();
+        hold?.Stop();
+        var w = widget;
+        widget = null;
+        w?.Close();
+        MadeChanged?.Invoke();
+    });
+
+    /// <summary>The keyboard's keys watched while there's a widget and they're on.</summary>
+    public static void Keys() => StatusKeys.Watch(Settings.Made && Settings.MediaKeys);
+
+    /// <summary>At the app's start (not in a product): the keyboard's keys, if there's a widget.</summary>
     public static void Start()
     {
-        StatusKeys.Watch(Settings.Enabled && Settings.MediaKeys);
-        Logging.Log.App.Info($"Status overlay: {(Settings.Enabled ? "on" : "off")}");
+        Keys();
+        Logging.Log.App.Info($"Status overlay: {(Settings.Made ? "made" : "none")}");
     }
 
     /// <summary>
@@ -75,7 +96,7 @@ public static class StatusOverlay
     /// </summary>
     public static void Show(string glyph, string text, string? detail = null, double? level = null)
     {
-        if (!Settings.Enabled) return;
+        if (!Settings.Made) return;
         OnUi(() => Present(glyph, text, detail, level));
     }
 
@@ -102,6 +123,7 @@ public static class StatusOverlay
     /// <summary>Moves and sizes it (as a widget is edited), showing a sample until Done.</summary>
     public static void Edit() => OnUi(() =>
     {
+        if (!Settings.Made) return;
         Present(Glyphs.Volume2, T("Volume"), "50%", 0.5, hold: false);
         widget!.BeginEdit();
     });
@@ -115,7 +137,7 @@ public static class StatusOverlay
 
     private static void Present(string glyph, string text, string? detail, double? level, bool hold = true)
     {
-        Make();
+        Build();
         icon!.Text = glyph;
         title!.Text = text;
         value!.Text = detail ?? "";
@@ -142,7 +164,7 @@ public static class StatusOverlay
     }
 
     /// <summary>The widget and what it draws, made the first time something shows.</summary>
-    private static void Make()
+    private static void Build()
     {
         if (widget != null) return;
         icon = new TextBlock { FontSize = 30, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
@@ -167,14 +189,15 @@ public static class StatusOverlay
         hold.Tick += (_, _) =>
         {
             hold.Stop();
-            Fade(0, 450, () => { if (box.Opacity <= 0 && widget is { Editing: false }) widget.Showing = false; });
+            var b = box;
+            Fade(0, 450, () => { if (b.Opacity <= 0 && widget is { Editing: false } w && w.Body == b) w.Showing = false; });
         };
-        widget = new Widget(Settings, Save, card: false, clickThrough: true, firstSize: new Size(300, 80)) { Title = T("Status Overlay"), Body = box };
+        widget = new Widget(Settings, Save, DeleteWidget, card: false, clickThrough: true, firstSize: new Size(300, 80)) { Title = T("Status Overlay"), Body = box };
         widget.BackgroundChanged += Restyle;
         widget.EditingChanged += () =>
         {
             // (Done: it fades away as a status does)
-            if (!widget.Editing) { hold.Interval = TimeSpan.FromSeconds(Math.Min(1, Settings.Seconds)); hold.Start(); }
+            if (widget is { Editing: false }) { hold.Interval = TimeSpan.FromSeconds(Math.Min(1, Settings.Seconds)); hold.Start(); }
         };
         Restyle();
         widget.Showing = false;
@@ -207,7 +230,9 @@ public static class StatusOverlay
 /// <summary>Saved in %APPDATA%\DaisysApp\StatusOverlay.json: on or off, how long, its colours and its place.</summary>
 public sealed class StatusSettings : IWidgetPlace
 {
-    public bool Enabled { get; set; } = true;
+    /// <summary>There's a widget (Make Widget; its Delete takes it away). Since 4.31.1: 4.31.0's Enabled showed one
+    /// that hadn't been placed.</summary>
+    public bool Made { get; set; }
     /// <summary>The keyboard's volume, mute and media keys show it (Core's <see cref="StatusKeys"/>).</summary>
     public bool MediaKeys { get; set; } = true;
     /// <summary>How long a status stays, between fading in and out.</summary>

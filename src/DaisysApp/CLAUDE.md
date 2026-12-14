@@ -13,6 +13,9 @@ short (under ~8 KB): condense what's done.
   `StatusSettingsView` (Test goes through the API). Started in App after the modules (not in a product). Decisions
   (mine): on by default, media keys on; next/previous/stop too; play/pause state unknown from keys ("Play / Pause";
   a module that knows passes it). PLEX's default device stays at 100% under injected volume keys.
+  **4.31.1** (the user couldn't see it nor turn it on): made like any widget, `StatusSettings.Made` (replaces Enabled)
+  set by Make Widget (`MakeWidget`: opens it in edit), cleared by its Delete (`DeleteWidget`, strip or card); keys only
+  while made. Test scripts: `%TEMP%\da-status-test` (UIA: pick the main window by name, the widget is a window too).
 
 - **4.27.0 (2026-12-01, the user and a friend: Devices' wheel jumpy after hours of a game, fine after a restart):**
   Controllers 0.3 `ControllerFeed`: each controller opened once, read on one thread ("DaisysApp-Controllers") at the

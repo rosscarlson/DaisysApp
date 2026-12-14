@@ -25,12 +25,8 @@ public sealed class StatusSettingsView : Border
         panel.Children.Add(header);
 
         var details = new StackPanel();
-        var on = new CheckBox { Content = T("Show"), IsChecked = s.Enabled, Margin = new Thickness(0, 0, 0, 8), ToolTip = T("Volume, mute and media on screen") };
-        on.Click += (_, _) => { StatusOverlay.SetEnabled(on.IsChecked == true); details.IsEnabled = s.Enabled; };
-        panel.Children.Add(on);
-
         var keys = new CheckBox { Content = T("Volume and media keys"), IsChecked = s.MediaKeys, Margin = new Thickness(0, 0, 0, 8), ToolTip = T("The keyboard's volume, mute and play / pause keys") };
-        keys.Click += (_, _) => { s.MediaKeys = keys.IsChecked == true; StatusOverlay.SetEnabled(s.Enabled); };
+        keys.Click += (_, _) => { s.MediaKeys = keys.IsChecked == true; StatusOverlay.Keys(); };
         details.Children.Add(keys);
 
         var seconds = new ComboBox { Width = 120 };
@@ -51,12 +47,28 @@ public sealed class StatusSettingsView : Border
         details.Children.Add(Row(T("Text"), Colours(TextColors, () => s.TextColor, c => s.TextColor = c)));
         details.Children.Add(Row(T("Bar"), Colours(BarColors, () => s.BarColor, c => s.BarColor = c)));
 
+        // as every widget: Make Widget while there's none; Edit, Test and Delete while there is
+        var make = new Button { Content = Shared.Widgets.Widget.MakeText, Padding = new Thickness(12, 3, 12, 3), ToolTip = T("Volume, mute and media on screen") };
+        make.SetResourceReference(StyleProperty, "AccentButton");
+        make.Click += (_, _) => StatusOverlay.MakeWidget();
         var edit = new Button { Content = T("Edit"), Padding = new Thickness(12, 3, 12, 3), ToolTip = T("Move and size it") };
         edit.Click += (_, _) => StatusOverlay.Edit();
         var test = new Button { Content = T("Test"), Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(8, 0, 0, 0) };
         test.Click += (_, _) => Preview();
-        details.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { edit, test } });
-        details.IsEnabled = s.Enabled;
+        var delete = Shared.Widgets.Widget.DeleteButton(StatusOverlay.DeleteWidget, T("Status Overlay"));
+        delete.Margin = new Thickness(8, 0, 0, 0);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        void Fill()
+        {
+            buttons.Children.Clear();
+            if (StatusOverlay.Made) { buttons.Children.Add(edit); buttons.Children.Add(test); buttons.Children.Add(delete); }
+            else buttons.Children.Add(make);
+        }
+        Fill();
+        StatusOverlay.MadeChanged += Fill;
+        Unloaded += (_, _) => StatusOverlay.MadeChanged -= Fill;
+        Loaded += (_, _) => { StatusOverlay.MadeChanged -= Fill; StatusOverlay.MadeChanged += Fill; Fill(); };
+        details.Children.Add(buttons);
         panel.Children.Add(details);
         Child = panel;
     }
