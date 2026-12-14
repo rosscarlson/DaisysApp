@@ -16,6 +16,11 @@ short (under ~8 KB): condense what's done.
   **4.31.1** (the user couldn't see it nor turn it on): made like any widget, `StatusSettings.Made` (replaces Enabled)
   set by Make Widget (`MakeWidget`: opens it in edit), cleared by its Delete (`DeleteWidget`, strip or card); keys only
   while made. Test scripts: `%TEMP%\da-status-test` (UIA: pick the main window by name, the widget is a window too).
+  **4.31.1a** (local, 2026-12-14; asked: shortcut keys on it; Devices' inputs on it, merged from the Device Widget):
+  Core 0.70: `Show(glyph, text, detail, level, note, drawing)` (6-arg overload, the 4-arg one kept), `Shortcut`
+  (from `Hotkeys.OnPressed`, `StatusSettings.Shortcuts`), `TextBrush`/`BarBrush`; the box is a `Viewbox` over the
+  rounded card (sized to its content, so a device's taller status fits the same widget). Devices: see its notes.
+  Not tried: a real shortcut (no keys sent). The app build doesn't rebuild modules: build the module's csproj too.
 
 - **4.27.0 (2026-12-01, the user and a friend: Devices' wheel jumpy after hours of a game, fine after a restart):**
   Controllers 0.3 `ControllerFeed`: each controller opened once, read on one thread ("DaisysApp-Controllers") at the

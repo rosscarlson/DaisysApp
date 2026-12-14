@@ -6,7 +6,7 @@ namespace DaisysApp.Shell;
 
 /// <summary>
 /// The Status Overlay card, on Settings → General under Audio (<see cref="StatusOverlay"/>): on or off, the keyboard's
-/// keys, how long a status stays, its colours (as Video → Overlay's), Edit (move and size it) and Test, which shows the
+/// keys, shortcuts, how long a status stays, its colours (as Video → Overlay's), Edit (move and size it) and Test, which shows the
 /// volume through the overlay's own API.
 /// </summary>
 public sealed class StatusSettingsView : Border
@@ -26,8 +26,11 @@ public sealed class StatusSettingsView : Border
 
         var details = new StackPanel();
         var keys = new CheckBox { Content = T("Volume and media keys"), IsChecked = s.MediaKeys, Margin = new Thickness(0, 0, 0, 8), ToolTip = T("The keyboard's volume, mute and play / pause keys") };
-        keys.Click += (_, _) => { s.MediaKeys = keys.IsChecked == true; StatusOverlay.Keys(); };
+        keys.Click += (_, _) => { s.MediaKeys = keys.IsChecked == true; StatusOverlay.Save(); StatusOverlay.Keys(); };
         details.Children.Add(keys);
+        var shortcuts = new CheckBox { Content = T("Shortcuts"), IsChecked = s.Shortcuts, Margin = new Thickness(0, 0, 0, 8), ToolTip = T("A shortcut's key when it's pressed") };
+        shortcuts.Click += (_, _) => { s.Shortcuts = shortcuts.IsChecked == true; StatusOverlay.Save(); };
+        details.Children.Add(shortcuts);
 
         var seconds = new ComboBox { Width = 120 };
         foreach (int n in new[] { 1, 2, 3, 4, 5, 6, 8, 10, 15 })

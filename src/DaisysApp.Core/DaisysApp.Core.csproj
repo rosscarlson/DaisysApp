@@ -48,8 +48,9 @@
          0.66 (4.18.0): Server/ServerConnection (a second server: ForzaLeaderBoard), Shell/OpenFiles.Links (daisysapp:// links);
          0.67 (4.18.4): Shared/Widgets/RenderPace.Software (see-through windows drawn in software);
          0.68 (4.21.11): ScreenRecordings.RecordOverlays, Starting and KeepOut (the app's overlays left out of a recording);
-         0.69 (4.31.0): Shell/StatusOverlay (a status on screen: volume, mute, play / pause…, any module's) -->
-    <AssemblyVersion>0.69.0.0</AssemblyVersion>
+         0.69 (4.31.0): Shell/StatusOverlay (a status on screen: volume, mute, play / pause…, any module's)
+         0.70 (4.31.1a): StatusOverlay.Show with a note and a drawing, Shortcut, TextBrush, BarBrush -->
+    <AssemblyVersion>0.70.0.0</AssemblyVersion>
   </PropertyGroup>
 
   <ItemGroup>

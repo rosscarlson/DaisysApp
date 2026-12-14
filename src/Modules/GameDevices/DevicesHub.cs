@@ -5,7 +5,6 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using DaisysApp.Controllers;
 using DaisysApp.Shared.Hotkeys;
-using DaisysApp.Shared.Widgets;
 using DaisysApp.Shell;
 
 namespace DaisysApp.Applets.GameDevices;
@@ -44,10 +43,10 @@ internal sealed class Device
 
 /// <summary>
 /// The list of devices, the profiles (known sets of devices and their order), the one in use and what differs from it,
-/// and the devices' widgets. The list is Core's one list
+/// and their inputs on Core's Status overlay. The list is Core's one list
 /// (<see cref="GameControllers.ListAll"/>), looked at when the app starts, on Refresh and when Windows says a device came
-/// or went; the joystick numbers are read with it. <see cref="Ticked"/> comes about 30 times a second while the tab or a
-/// widget shows.
+/// or went; the joystick numbers are read with it. <see cref="Ticked"/> comes about 30 times a second while the tab shows
+/// or the inputs go to the Status overlay.
 /// </summary>
 internal sealed class DevicesHub : IDisposable
 {
@@ -56,11 +55,12 @@ internal sealed class DevicesHub : IDisposable
     private readonly DevicesSettings settings;
     private readonly LiveDevices live;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
-    private readonly Dictionary<string, (Widget Window, DeviceActivity Body)> activities = new();
+    /// <summary>Each device's drawing on the Status overlay, while its inputs go there.</summary>
+    private readonly Dictionary<string, DeviceActivity> onStatus = new();
     private readonly ControllerState reading = new();
     private List<Device> devices = new();
     private readonly IntPtr window;
-    private bool listing, again, lookNext, viewShowing, widgetsRestored, disposed, applying;
+    private bool listing, again, lookNext, viewShowing, disposed, applying;
 
     public DevicesHub(DevicesSettings settings, HwndSource window)
     {
@@ -69,6 +69,14 @@ internal sealed class DevicesHub : IDisposable
         live = new LiveDevices(window.Handle);
         timer.Tick += (_, _) => Tick();
         GameControllers.Changed += Relisted;
+        StatusOverlay.MadeChanged += Reading;
+        // (4.31.1a: the Device Widgets became the Status overlay's; one that was open turns it on)
+        if (settings.Known.Any(k => k.Activity != null))
+        {
+            if (settings.Known.Any(k => k.Activity?.Show == true)) settings.InputsOnStatus = true;
+            foreach (var k in settings.Known) k.Activity = null;
+            settings.Save();
+        }
     }
 
     public DevicesSettings Settings => settings;
@@ -86,6 +94,7 @@ internal sealed class DevicesHub : IDisposable
 
     public void Start()
     {
+        Reading();
         ShowBadge();
         _ = Relist(false);
     }
@@ -100,7 +109,7 @@ internal sealed class DevicesHub : IDisposable
 
     private void Reading()
     {
-        bool on = (viewShowing || activities.Count > 0) && !applying;
+        bool on = (viewShowing || settings.InputsOnStatus && StatusOverlay.Made) && !applying;
         live.Running = on;
         if (on) timer.Start();
         else timer.Stop();
@@ -108,9 +117,35 @@ internal sealed class DevicesHub : IDisposable
 
     private void Tick()
     {
-        foreach (var (key, w) in activities)
-            w.Body.Show(devices.FirstOrDefault(d => d.Key == key), this);
+        if (settings.InputsOnStatus && StatusOverlay.Made) ToStatus();
         Ticked?.Invoke();
+    }
+
+    /// <summary>Whether every device's inputs show on the Status overlay (the green button by Refresh).</summary>
+    public bool InputsOnStatus => settings.InputsOnStatus;
+
+    public void SetInputsOnStatus(bool on)
+    {
+        settings.InputsOnStatus = on;
+        settings.Save();
+        if (!on) onStatus.Clear();
+        // (none yet: made, to be placed)
+        if (on && !StatusOverlay.Made) StatusOverlay.MakeWidget();
+        Reading();
+        Logging.Log.Here.Info($"Inputs on the Status overlay: {(on ? "on" : "off")}");
+    }
+
+    /// <summary>A device whose input changed: its name, the axis or button, and its drawing (the Device Widget's
+    /// until 4.31.1a), on the Status overlay.</summary>
+    private void ToStatus()
+    {
+        foreach (var key in onStatus.Keys.Where(k => !devices.Any(d => d.Key == k && d.Connected)).ToList()) onStatus.Remove(key);
+        foreach (var d in devices.Where(d => d.Connected))
+        {
+            if (!onStatus.TryGetValue(d.Key, out var a)) onStatus[d.Key] = a = new DeviceActivity { OnStatus = true };
+            a.Show(d, this);
+            if (a.Change is { } change) StatusOverlay.Show(StatusOverlay.Glyphs.Controller, d.Name, null, null, change, a);
+        }
     }
 
     /// <summary>Its last reading into <paramref name="into"/>; false if there's none.</summary>
@@ -221,7 +256,6 @@ internal sealed class DevicesHub : IDisposable
         live.Follow(list);
         Compare();
         settings.Save();
-        RestoreWidgets();
         ShowBadge();
         Changed?.Invoke();
     }
@@ -259,7 +293,6 @@ internal sealed class DevicesHub : IDisposable
             foreach (var a in settings.Alerts.Where(a => a.Key == k.Key)) a.Key = key;
             if (settings.Expanded.Remove(k.Key)) settings.Expanded.Add(key);
             if (settings.Selected == k.Key) settings.Selected = key;
-            if (activities.Remove(k.Key, out var moved)) activities[key] = moved;
             k.Key = key;
         }
         if (k == null)
@@ -521,11 +554,7 @@ internal sealed class DevicesHub : IDisposable
 
     // ---------------------------------------------------------------- what the user sets
 
-    public void Saved(Device d)
-    {
-        settings.Save();
-        if (activities.TryGetValue(d.Key, out var a)) a.Window.Title = d.Name;
-    }
+    public void Saved(Device d) => settings.Save();
 
     public void Rename(Device d, string name)
     {
@@ -534,57 +563,13 @@ internal sealed class DevicesHub : IDisposable
         Changed?.Invoke();
     }
 
-    // ---------------------------------------------------------------- widgets
-
-    /// <summary>Device Widget: made and shown to be placed (one made already: its edit strip).</summary>
-    public void MakeActivity(Device d)
-    {
-        if (!activities.TryGetValue(d.Key, out var w))
-        {
-            (d.Known.Activity ??= new DeviceWidgetPlace()).Show = true;
-            settings.Save();
-            w = OpenActivity(d);
-            Reading();
-        }
-        w.Window.BeginEdit();
-    }
-
-    private (Widget Window, DeviceActivity Body) OpenActivity(Device d)
-    {
-        string key = d.Key;
-        var body = new DeviceActivity();
-        var window = new Widget(d.Known.Activity!, settings.Save, () => DeleteActivity(key), firstSize: new Size(480, 140)) { Body = body, Title = d.Name };
-        var made = (window, body);
-        activities[key] = made;
-        window.Show();
-        return made;
-    }
-
-    private void DeleteActivity(string key)
-    {
-        if (!activities.Remove(key, out var w)) return;
-        if (settings.Known.FirstOrDefault(k => k.Key == key) is { Activity: { } place }) place.Show = false;
-        w.Window.Close();
-        settings.Save();
-        Reading();
-    }
-
-    /// <summary>The widgets left open when the app last closed, the first time the devices are known.</summary>
-    private void RestoreWidgets()
-    {
-        if (widgetsRestored) return;
-        widgetsRestored = true;
-        foreach (var d in devices.Where(d => d.Known.Activity?.Show == true)) OpenActivity(d);
-        Reading();
-    }
-
     public void Dispose()
     {
         disposed = true;
         GameControllers.Changed -= Relisted;
         timer.Stop();
-        foreach (var (_, w) in activities) w.Window.Close();
-        activities.Clear();
+        StatusOverlay.MadeChanged -= Reading;
+        onStatus.Clear();
         live.Dispose();
     }
 

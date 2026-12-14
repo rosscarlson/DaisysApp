@@ -3,7 +3,7 @@ using DaisysApp.Shared.Widgets;
 
 namespace DaisysApp.Applets.GameDevices;
 
-/// <summary>A device's widget: where it is, and whether it's made.</summary>
+/// <summary>A device's widget until 4.31.1a: where it was, and whether it was made.</summary>
 public sealed class DeviceWidgetPlace : IWidgetPlace
 {
     public int X { get; set; }
@@ -38,7 +38,7 @@ public sealed class KnownDevice
     public int? FirstGear { get; set; }
     /// <summary>The buttons it really has, of the ones Windows says (null: all of them).</summary>
     public int? ButtonCount { get; set; }
-    /// <summary>Its Device Widget (its main control, and the other axes and buttons as they're used).</summary>
+    /// <summary>Its Device Widget until 4.31.1a (read once: one shown turns <see cref="DevicesSettings.InputsOnStatus"/> on).</summary>
     public DeviceWidgetPlace? Activity { get; set; }
     /// <summary>Alert on Change: off, it has no alerts of its own (missing, new, moved) and isn't counted in the others'
     /// order; the others still alert if their numbers change.</summary>
@@ -93,6 +93,9 @@ public sealed class DevicesSettings
     public List<DeviceAlert> Alerts { get; set; } = new();
     /// <summary>The blocks left open.</summary>
     public HashSet<string> Expanded { get; set; } = new();
+    /// <summary>Every device's inputs on Core's Status overlay (the button by Refresh; since 4.31.1a, the Device Widgets'
+    /// place).</summary>
+    public bool InputsOnStatus { get; set; }
 
     [System.Text.Json.Serialization.JsonIgnore]
     public DeviceProfile? Active => Profiles.FirstOrDefault(p => p.Name == Profile);

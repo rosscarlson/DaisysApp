@@ -3,6 +3,17 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.31.1a** (local)
+- **Status Overlay: shortcuts.** Any shortcut pressed (every module's, from Settings → Shortcuts; a controller button
+  too) shows its key and what it did. **Shortcuts** in the overlay's card switches it off.
+- **Gaming → Devices → Inputs on Status Overlay** (new): a button left of Refresh, green while on, shows every
+  device's input on the Status Overlay: its name, the axis or button (*Button 5*, *X Axis 42%*, *Hat ↗*) and the
+  Device Widget's drawing (its main control, the axes, buttons and hat as they're used). The Device Widgets are gone:
+  this is where they went (one left open turns it on). The overlay's box is now only as big as what it shows, scaled
+  into the widget.
+- **Gaming → Devices: rename with a right-click** on a device's name; while renaming, a red button puts Windows' name
+  back. A renamed device shows Windows' name after its own, in brackets, at the top of the right side.
+
 **4.31.1**
 - **Status Overlay** is made as any widget is: **Make Widget** in its card (Settings → General) makes it and opens it
   to be placed; its trash can (on the widget while it's edited, or in the card) deletes it, and Make Widget makes it

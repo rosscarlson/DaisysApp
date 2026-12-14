@@ -8,7 +8,7 @@ using K = DaisysApp.Applets.GameDevices.DeviceKinds;
 namespace DaisysApp.Applets.GameDevices;
 
 /// <summary>
-/// The Device Widget's body: a small picture of the device's main control, which always shows (a wheel's steering, a
+/// A device's inputs (the Device Widget's body until 4.31.1a, on the Status overlay since): a small picture of the device's main control, which always shows (a wheel's steering, a
 /// stick, a throttle's lever, a handbrake; nothing for pedals and the rest), then a tile for each other axis that moved, the buttons
 /// pressed and the hat pushed, side by side in the order they came. Each tile goes <see cref="Hold"/> after it last
 /// changed, fading out. Drawn in a space <see cref="H"/> high, scaled to the widget's height (and narrower if it's full).
@@ -47,6 +47,12 @@ internal sealed class DeviceActivity : FrameworkElement
 
     public DeviceActivity() => Array.Fill(axisAt, long.MinValue / 2);
 
+    /// <summary>Drawn on the Status overlay: in its colours, not the theme's.</summary>
+    public bool OnStatus { get; init; }
+
+    /// <summary>What changed in the last <see cref="Show"/> ("Button 5", "X Axis 42%", "Hat ↑"); null: nothing.</summary>
+    public string? Change { get; private set; }
+
     private static Main MainOf(DeviceKind kind) => kind switch
     {
         DeviceKind.WheelBase or DeviceKind.AllInOne => Main.Wheel,
@@ -83,6 +89,7 @@ internal sealed class DeviceActivity : FrameworkElement
             order.Clear();
         }
         connected = device?.Connected == true;
+        Change = null;
         read = device != null && hub.Read(device, state);
         long now = clock.ElapsedMilliseconds;
         if (read) Track(device!, now);
@@ -131,6 +138,7 @@ internal sealed class DeviceActivity : FrameworkElement
             if (double.IsNaN(rest[a])) { rest[a] = v; continue; }
             if (Math.Abs(v - rest[a]) <= Jitter) continue;
             rest[a] = v;
+            Change = F("{0} {1:0}%", K.AxisName(a), device.Shown(a, v) * 100);
             if (!hidden.Contains(a)) axisAt[a] = now;
         }
         bool anyWasDown = down.Take(buttons).Any(x => x);
@@ -145,6 +153,7 @@ internal sealed class DeviceActivity : FrameworkElement
             if (!anyWasDown) buttonsShown.Clear();
             anyWasDown = true;
             if (!buttonsShown.Contains(b)) buttonsShown.Add(b);
+            Change = buttonsShown.Count > 1 ? F("Buttons {0}", ButtonsText) : F("Button {0}", b + 1);
         }
         int pov = (device.Info?.Povs ?? 0) > 0 ? state.Povs[0] : -1;
         if (pov != lastPov)
@@ -152,7 +161,11 @@ internal sealed class DeviceActivity : FrameworkElement
             // pushed or let go: the tile shows the way it was pushed last
             lastPov = pov;
             hatAt = now;
-            if (pov >= 0) hatShown = pov;
+            if (pov >= 0)
+            {
+                hatShown = pov;
+                Change = F("Hat {0}", "↑↗→↘↓↙←↖"[(int)Math.Round(pov / 4500.0) % 8]);
+            }
         }
     }
 
@@ -190,6 +203,14 @@ internal sealed class DeviceActivity : FrameworkElement
         dc = context;
         Brush B(string key) => Ui.Brush(this, key);
         text = B("TextBrush"); muted = B("TextSecondaryBrush"); control = B("ControlBrush"); edge = B("ControlBorderStrongBrush"); accent = B("AccentBrush"); success = B("SuccessBrush");
+        if (OnStatus)
+        {
+            // the overlay's text and bar colours, on its own background
+            text = DaisysApp.Shell.StatusOverlay.TextBrush;
+            accent = DaisysApp.Shell.StatusOverlay.BarBrush;
+            var c = ((SolidColorBrush)text).Color;
+            muted = Faded(c, 170); control = Faded(c, 40); edge = Faded(c, 110);
+        }
         dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         // (catches right-clicks all over)
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
@@ -226,6 +247,13 @@ internal sealed class DeviceActivity : FrameworkElement
         if (!connected) dc.Pop();
         dc.Pop();
         dc.Pop();
+    }
+
+    private static Brush Faded(Color c, byte alpha)
+    {
+        var b = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
+        b.Freeze();
+        return b;
     }
 
     private static double MainWidth(Main main) => main switch

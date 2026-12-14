@@ -12,12 +12,11 @@ namespace DaisysApp.Applets.GameDevices;
 /// <summary>
 /// The tab: alerts on top while what's plugged in matches no profile, with a name to save it as one; on the left the
 /// profiles, and every device as a block that opens to its details, with its number and a green dot while it has input;
-/// the one picked on the right, its picture (which makes a widget), its axes and buttons, its Properties, and its axes'
-/// calibration under them (<see cref="CalibrationPanel"/>; clicking an axis picks it there).
+/// the one picked on the right, its picture, its axes and buttons, its Properties, and its axes' calibration under them (<see cref="CalibrationPanel"/>; clicking an axis picks it there).
 /// </summary>
 internal sealed class DevicesView : Grid
 {
-    private const string Chevron = "", ChevronUp = "", Warning = "", Check = "", Pencil = "", Gear = "", PopOut = "", Controller = "";
+    private const string Chevron = "", ChevronUp = "", Warning = "", Check = "", Pencil = "", Gear = "", Controller = "", Reset = "";
 
     private readonly DevicesHub hub;
     private readonly DevicesSettings settings;
@@ -34,7 +33,6 @@ internal sealed class DevicesView : Grid
     private readonly Border alertCard;
     private readonly TextBlock noneText = Ui.Note(T("No game controllers"), 4);
     private readonly TextBox profileName = new() { Width = 160, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-    private readonly FrameworkElement widgetList;
     private readonly DeviceArt art = new() { VerticalAlignment = VerticalAlignment.Top, Width = DeviceArt.W, Height = DeviceArt.H };
     private readonly ControllerState reading = new();
     private readonly List<(Device Device, Ellipse Dot)> dots = new();
@@ -52,7 +50,6 @@ internal sealed class DevicesView : Grid
         this.hub = hub;
         settings = hub.Settings;
         Margin = new Thickness(16);
-        widgetList = Widget.ListCard();
         calibration = new CalibrationPanel(CalibrationSettings.Load(), hub.Window);
         calibration.Changed += ShowAxisStates;
         calibration.Margin = new Thickness(0);
@@ -83,6 +80,30 @@ internal sealed class DevicesView : Grid
 
         var refresh = GameControllers.RefreshButton(T("Look for controllers again"));
         refresh.Margin = new Thickness(0);
+        // every device's inputs on the Status overlay: green while on
+        var toStatus = Ui.IconButton(Controller, "", T("Inputs on Status Overlay"));
+        toStatus.Padding = new Thickness(7, 4, 7, 4);
+        toStatus.Margin = new Thickness(0, 0, 5, 0);
+        toStatus.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(toStatus, T("Inputs on Status Overlay"));
+        void Lit()
+        {
+            if (hub.InputsOnStatus)
+            {
+                toStatus.SetResourceReference(Control.BackgroundProperty, "SuccessBrush");
+                toStatus.SetResourceReference(Control.BorderBrushProperty, "SuccessBrush");
+                toStatus.Foreground = Brushes.Black;
+            }
+            else
+            {
+                toStatus.ClearValue(Control.BackgroundProperty);
+                toStatus.ClearValue(Control.BorderBrushProperty);
+                toStatus.ClearValue(Control.ForegroundProperty);
+            }
+            AutomationProperties.SetItemStatus(toStatus, hub.InputsOnStatus ? "On" : "Off");
+        }
+        toStatus.Click += (_, _) => { hub.SetInputsOnStatus(!hub.InputsOnStatus); Lit(); };
+        Lit();
         applyOrder = Ui.Button(T("Apply Order"), ApplyOrder, T("Windows may ask for administrator rights, and devices drop out for a few seconds"), accent: true);
         cancelOrder = Ui.Button(T("Cancel"), () => { pending.Clear(); orderNote.Text = ""; Render(); });
         force.Content = T("Force");
@@ -94,16 +115,15 @@ internal sealed class DevicesView : Grid
         blocksHost.PreviewMouseLeftButtonUp += (_, e) => e.Handled = DragEnded(e.GetPosition(blocks));
         // (only its own: taking the mouse from a block's button raises this here too)
         blocksHost.LostMouseCapture += (_, e) => { if (e.OriginalSource == blocksHost) DragCancelled(); };
-        var left = new StackPanel { Children = { Ui.Header(T("Profiles"), new Thickness(0, 0, 0, 4)), profileRows, Ui.HeaderRow(T("Devices"), refresh), noneText, orderCard, blocksHost } };
+        var left = new StackPanel { Children = { Ui.Header(T("Profiles"), new Thickness(0, 0, 0, 4)), profileRows, Ui.HeaderRow(T("Devices"), toStatus, refresh), noneText, orderCard, blocksHost } };
         var leftScroll = Scroll(left);
         SetRow(leftScroll, 1);
         Children.Add(leftScroll);
-        var rightScroll = Scroll(new StackPanel { Children = { Ui.Card(right), widgetList } });
+        var rightScroll = Scroll(Ui.Card(right));
         SetRow(rightScroll, 1);
         SetColumn(rightScroll, 2);
         Children.Add(rightScroll);
 
-        Widget.Offer(art, () => { if (Selected is { } d) hub.MakeActivity(d); });
         hub.Changed += Render;
         hub.Ticked += Tick;
         IsVisibleChanged += (_, _) =>
@@ -356,7 +376,7 @@ internal sealed class DevicesView : Grid
         }
         head.Children.Add(nameText);
 
-        var pick = new Button { Content = head, Template = Ui.FlatRow, Padding = new Thickness(6), Cursor = Cursors.Hand, Background = Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = d.Connected && d.Number != null ? T("Drag to change its number, double-click to rename") : T("Double-click to rename") };
+        var pick = new Button { Content = head, Template = Ui.FlatRow, Padding = new Thickness(6), Cursor = Cursors.Hand, Background = Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = d.Connected && d.Number != null ? T("Drag to change its number, right-click to rename") : T("Right-click to rename") };
         AutomationProperties.SetName(pick, d.Name);
         pick.PreviewMouseLeftButtonDown += (_, e) =>
         {
@@ -372,12 +392,25 @@ internal sealed class DevicesView : Grid
             ShowDevice();
         };
 
-        var edit = new TextBox { Text = d.Name, Visibility = Visibility.Collapsed, Margin = new Thickness(6, 6, 6, 6) };
+        var edit = new TextBox { Text = d.Name, Margin = new Thickness(6, 6, 6, 6) };
         AutomationProperties.SetName(edit, T("Name"));
+        // (renamed: back to Windows' name; it doesn't take the focus, so the box stays open until it's clicked)
+        var reset = Ui.IconButton(Reset, "", F("Back to {0}", d.Known.WindowsName));
+        reset.SetResourceReference(StyleProperty, "DangerButton");
+        reset.Focusable = false;
+        reset.Padding = new Thickness(7, 4, 7, 4);
+        reset.Margin = new Thickness(0, 6, 6, 6);
+        reset.Visibility = d.Known.Name != null ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(reset, T("Default name"));
+        reset.Click += (_, _) => hub.Rename(d, "");   // (draws every block again)
+        var editRow = new DockPanel { Visibility = Visibility.Collapsed };
+        DockPanel.SetDock(reset, Dock.Right);
+        editRow.Children.Add(reset);
+        editRow.Children.Add(edit);
         void Editing(bool on)
         {
             pick.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
-            edit.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            editRow.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             if (!on) return;
             edit.Text = d.Name;
             edit.Focus();
@@ -393,6 +426,7 @@ internal sealed class DevicesView : Grid
             done = false;
         }
         pick.MouseDoubleClick += (_, e) => { e.Handled = true; Editing(true); };
+        pick.MouseRightButtonUp += (_, e) => { e.Handled = true; Editing(true); };
         edit.KeyDown += (_, e) =>
         {
             if (e.Key is Key.Enter or Key.Escape) { e.Handled = true; Finish(e.Key == Key.Enter); }
@@ -419,7 +453,7 @@ internal sealed class DevicesView : Grid
         var top = new DockPanel();
         DockPanel.SetDock(fold, Dock.Right);
         top.Children.Add(fold);
-        top.Children.Add(new Grid { Children = { pick, edit } });
+        top.Children.Add(new Grid { Children = { pick, editRow } });
         var frame = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(2), Margin = new Thickness(0, 0, 0, 6),
             Child = new StackPanel { Children = { top, details } }, Opacity = d.Connected ? 1 : 0.6 };
         frame.SetResourceReference(Border.BorderBrushProperty, alerts.Any(a => a.Order) ? "DangerBrush" : "CardBorderBrush");
@@ -502,14 +536,21 @@ internal sealed class DevicesView : Grid
             int occurrence = hub.Devices.Where(x => x.Info?.Name == c.Name).OrderBy(x => x.Position).ToList().FindIndex(x => x.Key == d.Key);
             _ = JoyProperties.Open(c.Name, Math.Max(0, occurrence));
         });
-        var activity = Ui.IconButton(PopOut, "", T("Device Widget"), () => hub.MakeActivity(d));
-        foreach (var b in new[] { activity, properties }) b.Padding = new Thickness(8, 5, 8, 5);
+        properties.Padding = new Thickness(8, 5, 8, 5);
         properties.IsEnabled = d.Connected;
         var name = Ui.Header(d.Name, new Thickness(0));
         name.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (d.Known.Name != null)
+        {
+            // renamed: Windows' name after it
+            var was = new System.Windows.Documents.Run($"  ({d.Known.WindowsName})") { FontWeight = FontWeights.Normal };
+            was.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextSecondaryBrush");
+            name.Inlines.Add(was);
+            name.ToolTip = $"{d.Name} ({d.Known.WindowsName})";
+        }
         // (Apply and Cancel are the calibration's, shown while it has changes; made once, so taken from the row before)
         foreach (var b in new[] { calibration.Cancel, calibration.Apply }) (b.Parent as Panel)?.Children.Remove(b);
-        right.Children.Add(Ui.HeaderRow(name, calibration.Cancel, calibration.Apply, activity, properties));
+        right.Children.Add(Ui.HeaderRow(name, calibration.Cancel, calibration.Apply, properties));
         bool calibrates = d.Info is { VJoy: false } ci && ci.HasAxis.Any(a => a);
         calibration.Show(calibrates ? d.Info : null);
         if (!d.Connected) right.Children.Add(Ui.Note(T("Not connected"), new Thickness(0, 0, 0, 6)));
@@ -601,7 +642,7 @@ internal sealed class DevicesView : Grid
     {
         foreach (var (axis, _, _, name, row) in axisRows)
         {
-            if (axis == calibration.Selected) row.SetResourceReference(BackgroundProperty, "RowSelectedBrush");
+            if (axis == calibration.Selected) row.SetResourceReference(Control.BackgroundProperty, "RowSelectedBrush");
             else row.Background = Brushes.Transparent;
             string brush = calibration.Moving(axis) ? "AccentBrush" : calibration.Has(axis) ? "SuccessBrush" : "TextSecondaryBrush";
             if (name.Tag as string == brush) continue;

@@ -13,8 +13,9 @@ one is, a warning when that changes, a live picture of what each one is doing, a
 - **Devices** (left): a block per device, in number order. A **green dot** while it has input, whichever device is
   showing on the right: an axis that moved, a button or hat that changed (a button held keeps it lit for 5 seconds, so a
   switch left on doesn't light it for ever; jitter under 1.5% of an axis doesn't count). The **number** is blue for the
-  first four. **Drag a block** to change its number (below). **Double-click the name** to rename it (Enter keeps it, Esc doesn't; empty goes back to Windows' name).
-  **Refresh** (top right) looks for devices again. A device in the profile in use but not plugged in stays, greyed.
+  first four. **Drag a block** to change its number (below). **Right-click the name** (or double-click it) to rename it (Enter keeps it, Esc doesn't; empty, or the
+  red reset button beside the box, goes back to Windows' name; since 4.31.1a). **Inputs on Status Overlay** (the controller
+  button left of Refresh, green while on; [below](#inputs-on-the-status-overlay)). **Refresh** (top right) looks for devices again. A device in the profile in use but not plugged in stays, greyed.
 - **Profiles** (above the devices, since 4.29.0): each [profile](#profiles), ticked for the one in use (green while
   what's plugged in matches it), its devices in its tooltip, the pencil to rename it (or double-click its name; Enter
   keeps it, Esc doesn't; since 4.29.1) and the trash can to delete it.
@@ -24,8 +25,9 @@ one is, a warning when that changes, a live picture of what each one is doing, a
   bar, its **role** (what it does in the picture) and **Invert** (the bar and the picture the other way round); under
   them its [Calibration](#calibration) (click an axis to calibrate it), then its buttons, which light when pressed, the
   parts split by a thin line. The drop-down after the buttons is how many it really has (Windows often says 128 for
-  32): kept for the device, it's what the tab, the picture and the Device Widget show. At the top right: **Cancel** and **Apply** while the
-  calibration has changes, **Device Widget** (below; also on a right-click of the picture) and **Properties**.
+  32): kept for the device, it's what the tab, the picture and the Status overlay show. At the top right: **Cancel** and **Apply** while the
+  calibration has changes, and **Properties**. A renamed device's header has Windows' name after it, in brackets (since
+  4.31.1a).
 
 Names, types, roles and Invert are only how the tab shows a device: they stay in this module's settings, and games and
 Windows see the device as they did. Only the calibration's Apply and Apply Order change what Windows reports.
@@ -115,18 +117,20 @@ throttle lever is at the top at full throttle. Devices send a throttle and a sti
 those axes' bars and percentages are the reading turned over (by role: `DeviceKinds.Reversed`). One that sends it the
 other way takes Invert.
 
-## Device Widget
+## Inputs on the Status overlay
 
-New in 4.6.0: the pop-out icon at the top right (the controller icon until 4.17.26, when the widget of the picture, Make
-Widget, was dropped) makes a small widget (Core's, one per device) of what the device is
-doing. On the left, its main control, always: a wheel's wheel (with its steering in %), a stick's stick (a yoke's too),
-a throttle's lever, a HOTAS's stick and lever, a handbrake's lever as the tab draws it (its % and its axis; since
-4.6.2); pedals and the other types have none. Then, side by side in the order they came, a tile for each other axis
-that moved (its value, a bar, and which axis it is: X Axis, Z Rotation…, since 4.6.2; throttle green, brake red, clutch
-blue, by role), the buttons pressed last (their numbers, the biggest text; several held together share a tile, a dot between them since 4.17.26) and the hat (the way it
-was pushed). Each tile fades out 2.5 seconds after it last changed (5 until 4.6.2), so a pedal held still goes too. A
-move under 1.5% doesn't count, as with the green dot; the first reading after it opens isn't a move. Devices are read
-while one shows, as they are while the tab does. Its text was made larger in 4.17.26.
+New in 4.31.1a (the Device Widgets', one per device since 4.6.0, merged into it): the controller button left of
+**Refresh**, green while it's on, sends every device's input to Core's [Status Overlay](../../../README.md) (Settings →
+General; made, to be placed, if there's none). Kept on after a restart (a Device Widget left open turned it on). When an
+axis moves, a button is pressed or the hat pushed, it shows the device's name, what changed (*Button 5*, *X Axis 42%*,
+*Hat ↗*) and a drawing of the device: on the left its main control, always: a wheel's wheel (with its steering in %), a
+stick's stick (a yoke's too), a throttle's lever, a HOTAS's stick and lever, a handbrake's lever as the tab draws it
+(its % and its axis); pedals and the other types have none. Then, side by side in the order they came, a tile for each
+other axis that moved (its value, a bar, and which axis it is; throttle green, brake red, clutch blue, by role), the
+buttons pressed last (their numbers, the biggest text; several held together share a tile, a dot between them) and
+the hat (the way it was pushed). Each tile fades out 2.5 seconds after it last changed; the overlay stays its **Shows
+for** after the last change, in its colours. A move under 1.5% doesn't count, as with the green dot; the first reading
+isn't a move. Devices are read while it's on, as they are while the tab shows.
 
 ## Calibration
 
@@ -178,7 +182,7 @@ when the page is. If the device isn't in its list the window shows as it is. Its
 
 ## Files
 
-Settings: `%APPDATA%\DaisysApp\GameDevices.json` (names, types, roles, Device Widgets, the profiles and the one in use, the
+Settings: `%APPDATA%\DaisysApp\GameDevices.json` (names, types, roles, Inputs on Status Overlay, the profiles and the one in use, the
 alerts) and `Calibration.json` (the axes left out of Find Ranges, and each axis's calibration before Daisy's App first
 changed it: the Calibration module's file, kept as it was). Log: `GameDevices-<date>.log`, with each calibration
 applied and what it was before (`Calibration-<date>.log` until 4.6.7).
@@ -195,7 +199,7 @@ one pretend device of each type, moving by themselves (calibrated only in memory
 | `DevicesHub.cs` | `Device`, `DevicesHub`: the list (Core's `GameControllers.ListAll` in `src/DaisysApp.Controllers`, with winmm's 16 numbers), a device matched to what's kept (`KnownFor`), numbers (`Numbers`), profiles (`Compare` finds the one matching, or the alerts: `Differences`; `SaveProfile`, `RenameProfile`, `DeleteProfile`), the bubble, widgets, the read timer |
 | `LiveDevices.cs` | Every device's readings, from Core's one reading of each (`ControllerFeed` in `src/DaisysApp.Controllers`, since 4.27.0: the same readings ForzaWheel, Button2Key and the Overlays get), looked at on a thread of its own; the green dot |
 | `DeviceKinds.cs` | The types, their roles, the guess, which axis does what (`Assign`) |
-| `DeviceActivity.cs` | The Device Widget's body: the main control (wheel, stick, lever, handbrake), and a tile per axis, buttons and hat as they're used, each fading out |
+| `DeviceActivity.cs` | A device's drawing on the Status overlay (the Device Widget's body until 4.31.1a), and what changed (`Change`): the main control (wheel, stick, lever, handbrake), and a tile per axis, buttons and hat as they're used, each fading out |
 | `DeviceArt.cs` | The pictures: one element drawn in a 480 × 280 space, shown at that size in the tab |
 | `DevicesView.cs` | The tab |
 | `JoyProperties.cs` | Properties, through joy.cpl (control ids 1020 and 1002 in its dialog, its list through UI Automation) |

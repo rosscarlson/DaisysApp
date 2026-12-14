@@ -168,9 +168,12 @@ Wizard's: only while it's open, and only then registered). **Show Unbound** list
   volume, mute, play / pause…), faded in, kept for **Shows for** (3 seconds by default) and faded out. It's a widget:
   **Make Widget** makes it and opens it to be placed (since 4.31.1), its trash can deletes it (nothing shows without
   one); **Volume and media keys** shows the keyboard's volume, mute and media keys (Windows' default playback
-  device's level after a volume key); its **Background** (and **Opacity**), **Text** and **Bar** colours; **Edit** moves
+  device's level after a volume key); **Shortcuts** shows a shortcut's key and what it did when it's pressed (since
+  4.31.1a; every module's, a controller button's too); Gaming → Devices' green button sends every controller's input
+  to it (since 4.31.1a); its **Background** (and **Opacity**), **Text** and **Bar** colours; **Edit** moves
   and stretches it, **Test** shows the volume now. Clicks go through it. Any module shows a status in it
-  with Core's `Shell/StatusOverlay` (`Show`, `Volume`, `Mute`, `PlayPause`); `StatusKeys` is the keyboard's keys (a
+  with Core's `Shell/StatusOverlay` (`Show`, with a note line and a drawing since 4.31.1a, `Volume`, `Mute`,
+  `PlayPause`, `Shortcut`); `StatusKeys` is the keyboard's keys (a
   low-level hook on its own thread that only looks). Kept in `StatusOverlay.json`.
 - **Daisy's Server** (since 3.26.5 here; 3.26.4 had it in Settings → Tools → Notepad) — the address and port of your
   [Daisy's Server](https://github.com/rosscarlson/DaisysServer) (blank on a new install), and your user and password

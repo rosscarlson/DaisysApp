@@ -22,15 +22,18 @@ public static class StatusOverlay
     {
         public const string Volume0 = "", Volume1 = "", Volume2 = "", Volume3 = "", Mute = "",
             Play = "", Pause = "", PlayPause = "", Next = "", Previous = "", Stop = "",
-            Microphone = "", MicOff = "", Info = "";
+            Microphone = "", MicOff = "", Info = "", Keyboard = "", Controller = "";
     }
 
     private const string FileName = "StatusOverlay";
     private static StatusSettings? settings;
     private static Widget? widget;
-    private static Border? box;
-    private static TextBlock? icon, title, value;
-    private static Border? track, fill;
+    /// <summary>What fades (the <see cref="card"/>, scaled to the widget); the card: the rounded box, as big as what it shows.</summary>
+    private static Viewbox? box;
+    private static Border? card;
+    private static StackPanel? row;
+    private static TextBlock? icon, title, value, note;
+    private static Border? track, fill, picture;
     private static System.Windows.Threading.DispatcherTimer? hold;
 
     public static StatusSettings Settings => settings ??= Load();
@@ -97,7 +100,40 @@ public static class StatusOverlay
     public static void Show(string glyph, string text, string? detail = null, double? level = null)
     {
         if (!Settings.Made) return;
-        OnUi(() => Present(glyph, text, detail, level));
+        OnUi(() => Present(glyph, text, detail, level, null, null));
+    }
+
+    /// <summary>
+    /// (since 4.31.1a, Core 0.70) As <see cref="Show(string, string, string?, double?)"/>, with a smaller
+    /// <paramref name="noteText"/> line under them and a <paramref name="drawing"/> under that (in the bar's place, 240 ×
+    /// 72; drawn as it likes, in <see cref="TextBrush"/> and <see cref="BarBrush"/>). The drawing is the caller's: an
+    /// element can be on screen in one place only, so it's taken from wherever it was. On the UI thread when there's a
+    /// drawing.
+    /// </summary>
+    public static void Show(string glyph, string text, string? detail, double? level, string? noteText, UIElement? drawing)
+    {
+        if (!Settings.Made) return;
+        OnUi(() => Present(glyph, text, detail, level, noteText, drawing));
+    }
+
+    /// <summary>A shortcut pressed (Core's shortcuts send them all): its key and what it did.</summary>
+    public static void Shortcut(string key, bool button, string? what)
+    {
+        if (!Settings.Shortcuts) return;
+        Show(button ? Glyphs.Controller : Glyphs.Keyboard, key, null, null, what, null);
+    }
+
+    /// <summary>The overlay's text colour, for a drawing shown in it.</summary>
+    public static Brush TextBrush => Frozen(ParseColor(Settings.TextColor, Colors.White));
+
+    /// <summary>The overlay's bar colour, for a drawing shown in it.</summary>
+    public static Brush BarBrush => Frozen(ParseColor(Settings.BarColor, Colors.DeepSkyBlue));
+
+    private static Brush Frozen(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
     }
 
     /// <summary>A volume (0–1), muted or not; <paramref name="name"/>: what it's the volume of (none: "Volume").</summary>
@@ -124,7 +160,7 @@ public static class StatusOverlay
     public static void Edit() => OnUi(() =>
     {
         if (!Settings.Made) return;
-        Present(Glyphs.Volume2, T("Volume"), "50%", 0.5, hold: false);
+        Present(Glyphs.Volume2, T("Volume"), "50%", 0.5, null, null, hold: false);
         widget!.BeginEdit();
     });
 
@@ -135,15 +171,25 @@ public static class StatusOverlay
         if (d.CheckAccess()) a(); else d.BeginInvoke(a);
     }
 
-    private static void Present(string glyph, string text, string? detail, double? level, bool hold = true)
+    private static void Present(string glyph, string text, string? detail, double? level, string? noteText, UIElement? drawing, bool hold = true)
     {
         Build();
         icon!.Text = glyph;
         title!.Text = text;
         value!.Text = detail ?? "";
         value.Visibility = string.IsNullOrEmpty(detail) ? Visibility.Collapsed : Visibility.Visible;
+        note!.Text = noteText ?? "";
+        note.Visibility = string.IsNullOrEmpty(noteText) ? Visibility.Collapsed : Visibility.Visible;
         track!.Visibility = level == null ? Visibility.Collapsed : Visibility.Visible;
         if (level is { } l) fill!.Width = Math.Clamp(l, 0, 1) * BarWidth;
+        if (picture!.Child != drawing)
+        {
+            // (an element has one parent: taken from where it was)
+            if (drawing is FrameworkElement { Parent: Decorator { } was } && was != picture) was.Child = null;
+            else if (drawing is FrameworkElement { Parent: Panel { } panel }) panel.Children.Remove(drawing);
+            picture.Child = drawing;
+        }
+        picture.Visibility = drawing == null ? Visibility.Collapsed : Visibility.Visible;
         widget!.Showing = true;
         Fade(1, 120);
         StatusOverlay.hold!.Stop();
@@ -175,16 +221,16 @@ public static class StatusOverlay
         DockPanel.SetDock(value, Dock.Right);
         top.Children.Add(value);
         top.Children.Add(title);
+        note = new TextBlock { FontSize = 15, Opacity = 0.75, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         fill = new Border { CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left };
         track = new Border { Height = 6, Width = BarWidth, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 8, 0, 0), Child = fill };
-        var words = new StackPanel { Width = BarWidth, VerticalAlignment = VerticalAlignment.Center, Children = { top, track } };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, words } };
-        // (drawn at one size and scaled to the widget's, so stretching it makes it bigger)
-        box = new Border
-        {
-            CornerRadius = new CornerRadius(18), Padding = new Thickness(18, 12, 20, 12), Opacity = 0,
-            Child = new Viewbox { Child = row, Stretch = Stretch.Uniform },
-        };
+        picture = new Border { Width = BarWidth, Height = 72, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+        var words = new StackPanel { Width = BarWidth, VerticalAlignment = VerticalAlignment.Center, Children = { top, note, track, picture } };
+        row = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, words } };
+        // (drawn at one size and scaled to fit the widget, so stretching it makes it bigger; the box only as big as what
+        // it shows, so a taller status, a device's, fits the same widget)
+        card = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(18, 12, 20, 12), Child = row };
+        box = new Viewbox { Child = card, Stretch = Stretch.Uniform, Opacity = 0 };
         hold = new System.Windows.Threading.DispatcherTimer();
         hold.Tick += (_, _) =>
         {
@@ -209,14 +255,14 @@ public static class StatusOverlay
         var s = Settings;
         var back = ParseColor(s.BackgroundColor, Colors.Black);
         back.A = (byte)Math.Round(255 * widget.BackgroundOpacity);
-        box.Background = new SolidColorBrush(back);
+        card!.Background = new SolidColorBrush(back);
         var text = new SolidColorBrush(ParseColor(s.TextColor, Colors.White));
-        icon!.Foreground = title!.Foreground = value!.Foreground = text;
+        icon!.Foreground = title!.Foreground = value!.Foreground = note!.Foreground = text;
         var bar = ParseColor(s.BarColor, Colors.DeepSkyBlue);
         fill!.Background = new SolidColorBrush(bar);
         track!.Background = new SolidColorBrush(Color.FromArgb(70, bar.R, bar.G, bar.B));
         // a shadow under faint backgrounds, to read over whatever is behind
-        ((FrameworkElement)box.Child).Effect = back.A < 128
+        row!.Effect = back.A < 128
             ? new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 0, BlurRadius = 5, Opacity = 0.9, Color = Colors.Black } : null;
     }
 
@@ -235,6 +281,8 @@ public sealed class StatusSettings : IWidgetPlace
     public bool Made { get; set; }
     /// <summary>The keyboard's volume, mute and media keys show it (Core's <see cref="StatusKeys"/>).</summary>
     public bool MediaKeys { get; set; } = true;
+    /// <summary>A shortcut pressed shows its key (since 4.31.1a).</summary>
+    public bool Shortcuts { get; set; } = true;
     /// <summary>How long a status stays, between fading in and out.</summary>
     public double Seconds { get; set; } = 3;
     public string BackgroundColor { get; set; } = "#000000";

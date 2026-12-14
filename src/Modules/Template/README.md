@@ -202,7 +202,9 @@ if `ToolSwitches.IsOn(moduleId, toolId)`. Switches take effect at the next start
   `"Video/Gaming"`; null opens nothing).
   `StatusOverlay.Volume(level, muted, name)`, `Mute`, `PlayPause(playing, name)` or `Show(glyph, text, detail, level)`
   (since 4.31.0, Core 0.69) shows a status on screen for a few seconds (the user's Status Overlay, Settings → General;
-  nothing while it's off): what your module just changed, such as a volume.
+  nothing while it's off): what your module just changed, such as a volume. Since 4.31.1a (Core 0.70)
+  `Show(glyph, text, detail, level, note, drawing)` adds a smaller line and an element of yours (240 × 72, drawn in
+  `StatusOverlay.TextBrush` / `BarBrush`; on the UI thread), as Gaming → Devices shows a controller.
   `Notifications.Show(title, text)` raises a Windows notification from the tray icon (a notice in the window without
   one). Both are in `DaisysApp.Shell` and can be called from any thread.
 - **Where your data goes**: files a module keeps adding to (history, sessions) belong in `AppPaths.LogFolder` or

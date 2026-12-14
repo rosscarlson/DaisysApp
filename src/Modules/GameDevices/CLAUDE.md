@@ -8,6 +8,15 @@ the tick follows); 4.6.7's Calibration (Find Ranges, Apply) on the SimJack pedal
 with real devices; Apply Order with a real veto; thrusters (4.17.25) on a real device. If Apply Order fails, read
 `Reorder:` and `SetConfig` lines in the rig's `GameDevices-<date>.log`.
 
+**4.31.1a (local, 2026-12-14; asked: a toggle left of Refresh, green while on, every input on Core's Status overlay
+with the device's name and axis/button, the Device Widget merged into it and removed; right-click to rename, a red
+reset in edit mode, Windows' name in brackets in the right side's header):** hub `InputsOnStatus` (settings, kept;
+turning it on with no overlay calls `StatusOverlay.MakeWidget`), `ToStatus` on the tick: a `DeviceActivity
+{ OnStatus = true }` per connected device, its `Change` → `StatusOverlay.Show(..., name, note: change, drawing)`.
+Reading runs while the tab shows or (on and the overlay made). `KnownDevice.Activity` only read to migrate (an open
+widget turns it on), then nulled. Reset button `Focusable = false` so the box's LostFocus doesn't close it first.
+Tested in DaisysDev with `DAISYSAPP_FAKE_CONTROLLER=1` (UIA: "Inputs on Status Overlay", "Default name").
+
 **4.29.0 (asked 2026-12-09: profiles in place of Set as Normal; a change matching a known profile switches to it
 silently, else warn with a way to save it as a new profile; publish as 4.29):** `DeviceProfile` (Name, Slots) in
 `Profiles`, `Profile` = the one in use (`Active`); the old `Normal` is migrated in `Load` to a profile "Normal" (then

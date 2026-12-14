@@ -336,7 +336,10 @@ public static class Hotkeys
     {
         if (suspended > 0) return;
         Press++;
-        foreach (var h in all.Where(h => h.Enabled && ControllerButtons.Same(h.Value, shortcut)).ToList())
+        var hit = all.Where(h => h.Enabled && ControllerButtons.Same(h.Value, shortcut)).ToList();
+        // (on the Status overlay: the key, and what it does)
+        if (hit.Count > 0) Shell.StatusOverlay.Shortcut(ControllerButtons.Describe(shortcut), ControllerButtons.IsButton(shortcut), string.Join(" · ", hit.Select(h => h.Label)));
+        foreach (var h in hit)
         {
             try
             {

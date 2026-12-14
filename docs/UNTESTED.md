@@ -2,6 +2,11 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.31.1a (Status Overlay: shortcuts; Devices' inputs on it; rename):** tested in DaisysDev with the pretend
+  devices: the green button (on, kept after a restart, off), the overlay showing a device's name, what changed and its
+  drawing, a renamed device's header, the reset button. Not tried: a shortcut pressed (no keys sent to the desktop)
+  and the right-click (the same edit as the pencil). To try: a shortcut, e.g. Audio's volume keys; on the rig, the
+  button on with the wheel and pedals; rename by right-click.
 - **4.31.1 (Status Overlay: Make Widget / Delete):** tested in DaisysDev (made, placed, Done, Test, deleted from the
   card, made again).
 - **4.31.0 (Status Overlay):** tested in DaisysDev on PLEX: Test (the volume, fades out after 3 s), a Volume Down
