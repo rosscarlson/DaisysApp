@@ -50,8 +50,9 @@
          0.68 (4.21.11): ScreenRecordings.RecordOverlays, Starting and KeepOut (the app's overlays left out of a recording);
          0.69 (4.31.0): Shell/StatusOverlay (a status on screen: volume, mute, play / pause…, any module's)
          0.70 (4.31.1a): StatusOverlay.Show with a note and a drawing, Shortcut, TextBrush, BarBrush;
-         Shared/Voicemeeter/VoicemeeterRemote (4.31.1b, from DaisysApp.Shared, forwarded there: the overlay reads Voicemeeter's gains) -->
-    <AssemblyVersion>0.70.0.0</AssemblyVersion>
+         Shared/Voicemeeter/VoicemeeterRemote (4.31.1b, from DaisysApp.Shared, forwarded there: the overlay reads Voicemeeter's gains);
+         0.71 (4.31.1c): StatusOverlay.Named (the user's own texts on it) -->
+    <AssemblyVersion>0.71.0.0</AssemblyVersion>
   </PropertyGroup>
 
   <ItemGroup>

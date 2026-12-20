@@ -28,6 +28,10 @@ short (under ~8 KB): condense what's done.
   every Strip/Bus Gain and Mute before the key and every 40 ms for 600 ms, the first that moved shown (`Gain`, dB, bar
   −60..+12); remembered for a key that moves nothing; connected when the keys hook starts (the first login is slower
   than Voicemeeter's reaction). A debug line per volume key in the app log.
+  **4.31.1c** (local, 2026-12-20; asked: a list of what it has shown, edited in place, beside the card's settings):
+  Core 0.71 `Named(name, under, id)`; `StatusTexts` (StatusTexts.json: every title, word detail and note, a note under
+  its title, a device's under its key; 400 at most, the edited kept), `StatusTextsView` (the list; its height follows
+  the left column's). Numbers aren't kept as texts: an axis is named without its %.
 
 - **4.27.0 (2026-12-01, the user and a friend: Devices' wheel jumpy after hours of a game, fine after a restart):**
   Controllers 0.3 `ControllerFeed`: each controller opened once, read on one thread ("DaisysApp-Controllers") at the

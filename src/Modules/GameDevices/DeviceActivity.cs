@@ -138,9 +138,11 @@ internal sealed class DeviceActivity : FrameworkElement
             if (double.IsNaN(rest[a])) { rest[a] = v; continue; }
             if (Math.Abs(v - rest[a]) <= Jitter) continue;
             rest[a] = v;
-            Change = F("{0} {1:0}%", K.AxisName(a), device.Shown(a, v) * 100);
+            Change = F("{0} {1:0}%", Named(K.AxisName(a)), device.Shown(a, v) * 100);
             if (!hidden.Contains(a)) axisAt[a] = now;
         }
+        // (the user's text for it, edited in the overlay's card: this device's own)
+        string Named(string name) => DaisysApp.Shell.StatusOverlay.Named(name, device.Name, device.Key);
         bool anyWasDown = down.Take(buttons).Any(x => x);
         for (int b = 0; b < buttons; b++)
         {
@@ -153,7 +155,7 @@ internal sealed class DeviceActivity : FrameworkElement
             if (!anyWasDown) buttonsShown.Clear();
             anyWasDown = true;
             if (!buttonsShown.Contains(b)) buttonsShown.Add(b);
-            Change = buttonsShown.Count > 1 ? F("Buttons {0}", ButtonsText) : F("Button {0}", b + 1);
+            Change = string.Join(" · ", buttonsShown.Select(x => Named(F("Button {0}", x + 1))));
         }
         int pov = (device.Info?.Povs ?? 0) > 0 ? state.Povs[0] : -1;
         if (pov != lastPov)
@@ -164,7 +166,7 @@ internal sealed class DeviceActivity : FrameworkElement
             if (pov >= 0)
             {
                 hatShown = pov;
-                Change = F("Hat {0}", "↑↗→↘↓↙←↖"[(int)Math.Round(pov / 4500.0) % 8]);
+                Change = Named(F("Hat {0}", "↑↗→↘↓↙←↖"[(int)Math.Round(pov / 4500.0) % 8]));
             }
         }
     }

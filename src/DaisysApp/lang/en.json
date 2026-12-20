@@ -595,5 +595,10 @@
   "Text": "Text",
   "Bar": "Bar",
   "Move and size it": "Move and size it",
-  "Test": "Test"
+  "Test": "Test",
+  "Shown Texts": "Shown Texts",
+  "What the overlay has shown; click one to edit it": "What the overlay has shown; click one to edit it",
+  "Click to edit": "Click to edit",
+  "Text for {0}": "Text for {0}",
+  "Back to {0}": "Back to {0}"
 }

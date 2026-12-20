@@ -7,7 +7,7 @@ namespace DaisysApp.Shell;
 /// <summary>
 /// The Status Overlay card, on Settings → General under Audio (<see cref="StatusOverlay"/>): on or off, the keyboard's
 /// keys, shortcuts, how long a status stays, its colours (as Video → Overlay's), Edit (move and size it) and Test, which shows the
-/// volume through the overlay's own API.
+/// volume through the overlay's own API. At the right, as tall as those: the texts it has shown, to edit (<see cref="StatusTextsView"/>).
 /// </summary>
 public sealed class StatusSettingsView : Border
 {
@@ -72,7 +72,13 @@ public sealed class StatusSettingsView : Border
         Unloaded += (_, _) => StatusOverlay.MadeChanged -= Fill;
         Loaded += (_, _) => { StatusOverlay.MadeChanged -= Fill; StatusOverlay.MadeChanged += Fill; Fill(); };
         details.Children.Add(buttons);
-        panel.Children.Add(details);
+        // the texts beside them, scrolled at the left side's height so the card is no taller
+        var texts = new StatusTextsView { Margin = new Thickness(24, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, Height = 0 };
+        details.VerticalAlignment = VerticalAlignment.Top;
+        details.SizeChanged += (_, _) => texts.Height = details.ActualHeight;
+        var columns = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition() }, Children = { details, texts } };
+        Grid.SetColumn(texts, 1);
+        panel.Children.Add(columns);
         Child = panel;
     }
 

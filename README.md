@@ -174,8 +174,10 @@ Wizard's: only while it's open, and only then registered). **Show Unbound** list
   to it (since 4.31.1a); its **Background** (and **Opacity**), **Text** and **Bar** colours; **Edit** moves
   and stretches it, **Test** shows the volume now. Clicks go through it. Any module shows a status in it
   with Core's `Shell/StatusOverlay` (`Show`, with a note line and a drawing since 4.31.1a, `Volume`, `Mute`,
-  `PlayPause`, `Shortcut`); `StatusKeys` is the keyboard's keys (a
+  `PlayPause`, `Shortcut`, `Named`); `StatusKeys` is the keyboard's keys (a
   low-level hook on its own thread that only looks). Kept in `StatusOverlay.json`.
+  **Shown Texts**, at the right (since 4.31.1c): every text it has shown, newest first; click one to edit what's shown in
+  its place (Enter keeps it, Esc doesn't, the red button or nothing typed puts the app's back). Kept in `StatusTexts.json`.
 - **Daisy's Server** (since 3.26.5 here; 3.26.4 had it in Settings → Tools → Notepad) — the address and port of your
   [Daisy's Server](https://github.com/rosscarlson/DaisysServer) (blank on a new install), and your user and password
   there (both empty: not signed in, which only SimEffects → Analysis' Share Session can use);

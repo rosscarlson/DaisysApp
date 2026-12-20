@@ -2,7 +2,6 @@
   "_language": "English",
   "_note": "Copy this file to your language's code (e.g. de.json) and translate each value (the text on the right). Keep the English on the left as it is, and keep {0}, {1}... (the app fills them in). Anything left out stays in English.",
   "{0} {1:0}%": "{0} {1:0}%",
-  "Buttons {0}": "Buttons {0}",
   "Button {0}": "Button {0}",
   "Hat {0}": "Hat {0}",
   "Button": "Button",

@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.31.1c** (local)
+- **Status Overlay: your own texts.** Its card (Settings → General) has two columns: its settings at the left, and at
+  the right, in a list that scrolls, every text the overlay has shown since this version (*Volume*, a shortcut's key
+  and what it did, a device and its buttons and axes), newest first. Click one to edit it in place: Enter keeps it, Esc
+  doesn't; the red button, or nothing typed, puts the app's own back. Numbers (42%, dB) stay. Buttons held together on a
+  device show each one's text (*Button 1 · Button 3*).
+
 **4.31.1b** (local)
 - **Status Overlay with Voicemeeter:** when Voicemeeter has the keyboard's volume keys (its gain and mute, Windows'
   volume left at 100%), the overlay shows the strip or bus that moved (its label, else *Voicemeeter A1*, *In 1*,

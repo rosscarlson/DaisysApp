@@ -116,11 +116,20 @@ public static class StatusOverlay
         OnUi(() => Present(glyph, text, detail, level, noteText, drawing));
     }
 
+    /// <summary>
+    /// (since 4.31.1c, Core 0.71) The user's text for <paramref name="name"/> (edited in the overlay's card), else itself;
+    /// it's added to the card's list. <see cref="Show(string, string, string?, double?)"/> does this for its text, and for
+    /// a detail without a number; a note made of parts ("Button 5", "X Axis" 42%) names each part with this, under its
+    /// text (<paramref name="under"/>; <paramref name="id"/>: what that is, if its name can change). On the UI thread.
+    /// </summary>
+    public static string Named(string name, string? under = null, string? id = null) => StatusTexts.Named(name, under, id);
+
     /// <summary>A shortcut pressed (Core's shortcuts send them all): its key and what it did.</summary>
     public static void Shortcut(string key, bool button, string? what)
     {
         if (!Settings.Shortcuts) return;
-        Show(button ? Glyphs.Controller : Glyphs.Keyboard, key, null, null, what, null);
+        if (!Settings.Made) return;
+        OnUi(() => Present(button ? Glyphs.Controller : Glyphs.Keyboard, key, null, null, what == null ? null : Named(what, key), null));
     }
 
     /// <summary>The overlay's text colour, for a drawing shown in it.</summary>
@@ -183,8 +192,9 @@ public static class StatusOverlay
     {
         Build();
         icon!.Text = glyph;
-        title!.Text = text;
-        value!.Text = detail ?? "";
+        title!.Text = Named(text);
+        // (words, "Muted": the user's too; a number is the value itself)
+        value!.Text = detail == null || detail.Any(char.IsDigit) ? detail ?? "" : Named(detail, text);
         value.Visibility = string.IsNullOrEmpty(detail) ? Visibility.Collapsed : Visibility.Visible;
         note!.Text = noteText ?? "";
         note.Visibility = string.IsNullOrEmpty(noteText) ? Visibility.Collapsed : Visibility.Visible;

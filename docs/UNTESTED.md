@@ -2,6 +2,9 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.31.1c (Status Overlay: Shown Texts):** tested in DaisysDev: the list fills (the volume, the pretend devices' axes and
+  buttons), Enter keeps an edit, Esc doesn't, the red button puts it back, an edited title and axis on the overlay,
+  edits kept in the file. To try: a real shortcut's key and action in the list, *Muted*, a real click and typing.
 - **4.31.1b (Status Overlay: Voicemeeter's volume keys):** tested in DaisysDev on PLEX (Voicemeeter Banana) with
   injected Volume Up / Down: *Voicemeeter A1* −14 → −12 → −14 dB, the first press after a start too. To try: the real
   keys, mute, and a bus at +12 dB (nothing moves: the last one shown again).
