@@ -32,6 +32,13 @@ short (under ~8 KB): condense what's done.
   Core 0.71 `Named(name, under, id)`; `StatusTexts` (StatusTexts.json: every title, word detail and note, a note under
   its title, a device's under its key; 400 at most, the edited kept), `StatusTextsView` (the list; its height follows
   the left column's). Numbers aren't kept as texts: an axis is named without its %.
+  **4.31.1d** (local, 2026-12-20; asked: the overlay is boring, "Styles" to try, the old one "Standard"; branch
+  `status-styles`, on top of `status-overlay`'s a–c): `StatusLooks.cs`: `StatusStyle.All` (id, name, own colours, maker)
+  and a `StatusLook` each (Standard, Glass, Pill, Ring, Neon, Minimal); `StatusMeter` (animated level, painted by the
+  look), `StatusIcon` (drawn volume and media icons, else the icon font). `StatusStylesView`: the tiles, live looks.
+  `StatusSettings.Style`, `Styles` (each style's colours; the flat ones are the style in use's). Nunito Bold/ExtraBold
+  in Core's `Fonts` (static: WPF can't vary a variable font). `tools/strings.py` rewrote other modules' en.json: keys
+  added by hand. Scripts: `%TEMP%\da-styles-test` (`sheet`: every style × status to a PNG; `styles.ps1`: UIA).
 
 - **4.27.0 (2026-12-01, the user and a friend: Devices' wheel jumpy after hours of a game, fine after a restart):**
   Controllers 0.3 `ControllerFeed`: each controller opened once, read on one thread ("DaisysApp-Controllers") at the

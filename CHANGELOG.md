@@ -3,6 +3,14 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.31.1d** (local)
+- **Status Overlay: styles.** Its card (Settings → General) has six, each shown as it looks: **Standard** (as it was),
+  **Glass** (a sheet of glass, the icon on a coloured disc, a thick bar with a knob), **Pill** (a capsule that fills up
+  behind the text), **Ring** (a round gauge, the value large beside it), **Neon** (cut corners, narrow capitals, a bar
+  of glowing segments) and **Minimal** (no box, a large thin value over a hairline). Each has its own font, icons and
+  bar. Background, opacity, text and bar colours are still yours to change, and each style keeps its own. In the new
+  ones the bar glides to its new level and goes grey when muted.
+
 **4.31.1c** (local)
 - **Status Overlay: your own texts.** Its card (Settings → General) has two columns: its settings at the left, and at
   the right, in a list that scrolls, every text the overlay has shown since this version (*Volume*, a shortcut's key

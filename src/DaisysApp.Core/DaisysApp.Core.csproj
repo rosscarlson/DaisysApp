@@ -51,9 +51,15 @@
          0.69 (4.31.0): Shell/StatusOverlay (a status on screen: volume, mute, play / pause…, any module's)
          0.70 (4.31.1a): StatusOverlay.Show with a note and a drawing, Shortcut, TextBrush, BarBrush;
          Shared/Voicemeeter/VoicemeeterRemote (4.31.1b, from DaisysApp.Shared, forwarded there: the overlay reads Voicemeeter's gains);
-         0.71 (4.31.1c): StatusOverlay.Named (the user's own texts on it) -->
+         0.71 (4.31.1c): StatusOverlay.Named (the user's own texts on it);
+         (4.31.1d: its styles, Shell/StatusLooks, nothing new for modules) -->
     <AssemblyVersion>0.71.0.0</AssemblyVersion>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Nunito (SIL Open Font License: Fonts/OFL.txt), Bold and ExtraBold: the Status Overlay's Ring style -->
+    <Resource Include="Fonts\*.ttf" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Vortice (Mini Mirror, Performance) needs this newer System.Text.Json; the app ships it so every module gets the

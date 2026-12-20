@@ -28,12 +28,11 @@ public static class StatusOverlay
     private const string FileName = "StatusOverlay";
     private static StatusSettings? settings;
     private static Widget? widget;
-    /// <summary>What fades (the <see cref="card"/>, scaled to the widget); the card: the rounded box, as big as what it shows.</summary>
+    /// <summary>What fades: the style's drawing, scaled to the widget.</summary>
     private static Viewbox? box;
-    private static Border? card;
-    private static StackPanel? row;
-    private static TextBlock? icon, title, value, note;
-    private static Border? track, fill, picture;
+    /// <summary>The style in use's drawing (since 4.31.1d: <see cref="StatusStyle"/>).</summary>
+    private static StatusLook? look;
+    private static StatusContent? shown;
     private static System.Windows.Threading.DispatcherTimer? hold;
 
     public static StatusSettings Settings => settings ??= Load();
@@ -43,8 +42,34 @@ public static class StatusOverlay
         var s = JsonStore.Load<StatusSettings>(FileName);
         s.Seconds = Math.Clamp(s.Seconds, 1, 30);
         s.Opacity = Math.Clamp(s.Opacity, 0, 1);
+        s.Style = StatusStyle.Of(s.Style).Id;
+        s.Styles ??= new();
         return s;
     }
+
+    /// <summary>(since 4.31.1d) Another style, in the colours it was left in (its own to begin with); the one before keeps its.</summary>
+    internal static void SetStyle(StatusStyle style)
+    {
+        var s = Settings;
+        if (s.Style == style.Id) return;
+        s.Styles[s.Style] = Colours(StatusStyle.Of(s.Style));
+        var c = Colours(style);
+        s.Style = style.Id;
+        (s.BackgroundColor, s.TextColor, s.BarColor, s.Opacity) = (c.Background, c.Text, c.Bar, c.Opacity);
+        JsonStore.Save(FileName, s);
+        OnUi(() =>
+        {
+            if (box == null) return;
+            Dress();
+            if (shown is { } last) look!.Fill(last);
+            Restyle();
+        });
+    }
+
+    /// <summary>A style's colours as they are now: the user's, else its own.</summary>
+    internal static StatusColours Colours(StatusStyle style) =>
+        style.Id == Settings.Style ? new(Settings.BackgroundColor, Settings.TextColor, Settings.BarColor, Settings.Opacity)
+            : Settings.Styles.TryGetValue(style.Id, out var c) ? c : style.Colours;
 
     /// <summary>Saves the settings and redraws it in them.</summary>
     public static void Save()
@@ -191,23 +216,11 @@ public static class StatusOverlay
     private static void Present(string glyph, string text, string? detail, double? level, string? noteText, UIElement? drawing, bool hold = true)
     {
         Build();
-        icon!.Text = glyph;
-        title!.Text = Named(text);
         // (words, "Muted": the user's too; a number is the value itself)
-        value!.Text = detail == null || detail.Any(char.IsDigit) ? detail ?? "" : Named(detail, text);
-        value.Visibility = string.IsNullOrEmpty(detail) ? Visibility.Collapsed : Visibility.Visible;
-        note!.Text = noteText ?? "";
-        note.Visibility = string.IsNullOrEmpty(noteText) ? Visibility.Collapsed : Visibility.Visible;
-        track!.Visibility = level == null ? Visibility.Collapsed : Visibility.Visible;
-        if (level is { } l) fill!.Width = Math.Clamp(l, 0, 1) * BarWidth;
-        if (picture!.Child != drawing)
-        {
-            // (an element has one parent: taken from where it was)
-            if (drawing is FrameworkElement { Parent: Decorator { } was } && was != picture) was.Child = null;
-            else if (drawing is FrameworkElement { Parent: Panel { } panel }) panel.Children.Remove(drawing);
-            picture.Child = drawing;
-        }
-        picture.Visibility = drawing == null ? Visibility.Collapsed : Visibility.Visible;
+        string name = Named(text);
+        shown = new StatusContent(glyph, name, detail == null || detail.Any(char.IsDigit) ? detail : Named(detail, text), level, noteText, drawing);
+        look!.Fill(shown);
+        if (look.Pops && box!.Opacity < 0.05) Pop();
         widget!.Showing = true;
         Fade(1, 120);
         StatusOverlay.hold!.Stop();
@@ -218,7 +231,16 @@ public static class StatusOverlay
         }
     }
 
-    private const double BarWidth = 240;
+    /// <summary>Grows in as it appears.</summary>
+    private static void Pop()
+    {
+        var grow = new ScaleTransform(1, 1);
+        look!.Root.RenderTransformOrigin = new Point(0.5, 0.5);
+        look.Root.RenderTransform = grow;
+        var a = new DoubleAnimation(0.9, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        grow.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+        grow.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+    }
 
     private static void Fade(double to, int ms, Action? done = null)
     {
@@ -231,24 +253,10 @@ public static class StatusOverlay
     private static void Build()
     {
         if (widget != null) return;
-        icon = new TextBlock { FontSize = 30, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
-        icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
-        title = new TextBlock { FontSize = 20, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        value = new TextBlock { FontSize = 20, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
-        var top = new DockPanel { LastChildFill = true };
-        DockPanel.SetDock(value, Dock.Right);
-        top.Children.Add(value);
-        top.Children.Add(title);
-        note = new TextBlock { FontSize = 15, Opacity = 0.75, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
-        fill = new Border { CornerRadius = new CornerRadius(3), HorizontalAlignment = HorizontalAlignment.Left };
-        track = new Border { Height = 6, Width = BarWidth, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 8, 0, 0), Child = fill };
-        picture = new Border { Width = BarWidth, Height = 72, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
-        var words = new StackPanel { Width = BarWidth, VerticalAlignment = VerticalAlignment.Center, Children = { top, note, track, picture } };
-        row = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, words } };
         // (drawn at one size and scaled to fit the widget, so stretching it makes it bigger; the box only as big as what
         // it shows, so a taller status, a device's, fits the same widget)
-        card = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(18, 12, 20, 12), Child = row };
-        box = new Viewbox { Child = card, Stretch = Stretch.Uniform, Opacity = 0 };
+        box = new Viewbox { Stretch = Stretch.Uniform, Opacity = 0 };
+        Dress();
         hold = new System.Windows.Threading.DispatcherTimer();
         hold.Tick += (_, _) =>
         {
@@ -267,21 +275,25 @@ public static class StatusOverlay
         widget.Showing = false;
     }
 
+    /// <summary>The drawing of the style in use.</summary>
+    private static void Dress()
+    {
+        look = StatusStyle.Of(Settings.Style).Make();
+        box!.Child = look.Root;
+    }
+
     private static void Restyle()
     {
-        if (box == null || widget == null) return;
-        var s = Settings;
-        var back = ParseColor(s.BackgroundColor, Colors.Black);
-        back.A = (byte)Math.Round(255 * widget.BackgroundOpacity);
-        card!.Background = new SolidColorBrush(back);
-        var text = new SolidColorBrush(ParseColor(s.TextColor, Colors.White));
-        icon!.Foreground = title!.Foreground = value!.Foreground = note!.Foreground = text;
-        var bar = ParseColor(s.BarColor, Colors.DeepSkyBlue);
-        fill!.Background = new SolidColorBrush(bar);
-        track!.Background = new SolidColorBrush(Color.FromArgb(70, bar.R, bar.G, bar.B));
-        // a shadow under faint backgrounds, to read over whatever is behind
-        row!.Effect = back.A < 128
-            ? new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 0, BlurRadius = 5, Opacity = 0.9, Color = Colors.Black } : null;
+        if (look == null || widget == null) return;
+        Colour(look, Colours(StatusStyle.Of(Settings.Style)) with { Opacity = widget.BackgroundOpacity });
+    }
+
+    /// <summary>Colours a style's drawing (the overlay's, a preview's).</summary>
+    internal static void Colour(StatusLook look, StatusColours c)
+    {
+        var back = ParseColor(c.Background, Colors.Black);
+        back.A = (byte)Math.Round(255 * Math.Clamp(c.Opacity, 0, 1));
+        look.Colour(back, ParseColor(c.Text, Colors.White), ParseColor(c.Bar, Colors.DeepSkyBlue));
     }
 
     public static Color ParseColor(string? text, Color fallback)
@@ -303,6 +315,10 @@ public sealed class StatusSettings : IWidgetPlace
     public bool Shortcuts { get; set; } = true;
     /// <summary>How long a status stays, between fading in and out.</summary>
     public double Seconds { get; set; } = 3;
+    /// <summary>How it's drawn (<see cref="StatusStyle"/>, since 4.31.1d); the colours and opacity below are that style's.</summary>
+    public string Style { get; set; } = "Standard";
+    /// <summary>The colours each style was left in, by its id.</summary>
+    public Dictionary<string, StatusColours> Styles { get; set; } = new();
     public string BackgroundColor { get; set; } = "#000000";
     public string TextColor { get; set; } = "#FFFFFF";
     public string BarColor { get; set; } = "#6CE7FF";
