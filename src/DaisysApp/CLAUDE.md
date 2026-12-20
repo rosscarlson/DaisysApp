@@ -6,39 +6,23 @@ short (under ~8 KB): condense what's done.
 
 ## Latest
 
-- **4.31.0 (2026-12-13, asked: a general Status overlay in Core, its card under Audio, volume / mute / play-pause
-  first, 3 s, colours as the FPS overlay's but rounded):** Core 0.69 `Shell/StatusOverlay` (API, settings, a `Widget`
-  with `card:false, clickThrough:true` hidden by `Showing` between statuses, body faded), `StatusKeys` (LL keyboard hook
-  on its own thread, looks only; volume read from the default render endpoint, shown at once then followed 0.5 s),
-  `StatusSettingsView` (Test goes through the API). Started in App after the modules (not in a product). Decisions
-  (mine): on by default, media keys on; next/previous/stop too; play/pause state unknown from keys ("Play / Pause";
-  a module that knows passes it). PLEX's default device stays at 100% under injected volume keys.
-  **4.31.1** (the user couldn't see it nor turn it on): made like any widget, `StatusSettings.Made` (replaces Enabled)
-  set by Make Widget (`MakeWidget`: opens it in edit), cleared by its Delete (`DeleteWidget`, strip or card); keys only
-  while made. Test scripts: `%TEMP%\da-status-test` (UIA: pick the main window by name, the widget is a window too).
-  **4.31.1a** (local, 2026-12-14; asked: shortcut keys on it; Devices' inputs on it, merged from the Device Widget):
-  Core 0.70: `Show(glyph, text, detail, level, note, drawing)` (6-arg overload, the 4-arg one kept), `Shortcut`
-  (from `Hotkeys.OnPressed`, `StatusSettings.Shortcuts`), `TextBrush`/`BarBrush`; the box is a `Viewbox` over the
-  rounded card (sized to its content, so a device's taller status fits the same widget). Devices: see its notes.
-  Not tried: a real shortcut (no keys sent). The app build doesn't rebuild modules: build the module's csproj too.
-  **4.31.1b** (local; the user: Voicemeeter has PLEX's volume keys, the overlay said Volume 100% each time):
-  `VoicemeeterRemote` moved from DaisysApp.Shared to Core (same namespace, `TypeForwardedTo` in Shared's
-  `Voicemeeter/Forwarded.cs`, one lock round every call; the DLL allows one login per process, so a second copy in Core
-  would fail its login: in DaisysDev, modules' old `DaisysApp.Shared.dll` did exactly that). `StatusVoicemeeter`:
-  every Strip/Bus Gain and Mute before the key and every 40 ms for 600 ms, the first that moved shown (`Gain`, dB, bar
-  −60..+12); remembered for a key that moves nothing; connected when the keys hook starts (the first login is slower
-  than Voicemeeter's reaction). A debug line per volume key in the app log.
-  **4.31.1c** (local, 2026-12-20; asked: a list of what it has shown, edited in place, beside the card's settings):
-  Core 0.71 `Named(name, under, id)`; `StatusTexts` (StatusTexts.json: every title, word detail and note, a note under
-  its title, a device's under its key; 400 at most, the edited kept), `StatusTextsView` (the list; its height follows
-  the left column's). Numbers aren't kept as texts: an axis is named without its %.
-  **4.31.1d** (local, 2026-12-20; asked: the overlay is boring, "Styles" to try, the old one "Standard"; branch
-  `status-styles`, on top of `status-overlay`'s a–c): `StatusLooks.cs`: `StatusStyle.All` (id, name, own colours, maker)
-  and a `StatusLook` each (Standard, Glass, Pill, Ring, Neon, Minimal); `StatusMeter` (animated level, painted by the
-  look), `StatusIcon` (drawn volume and media icons, else the icon font). `StatusStylesView`: the tiles, live looks.
-  `StatusSettings.Style`, `Styles` (each style's colours; the flat ones are the style in use's). Nunito Bold/ExtraBold
-  in Core's `Fonts` (static: WPF can't vary a variable font). `tools/strings.py` rewrote other modules' en.json: keys
-  added by hand. Scripts: `%TEMP%\da-styles-test` (`sheet`: every style × status to a PNG; `styles.ps1`: UIA).
+- **Status Overlay (4.31.0-4.31.1 released; 4.31.1a-d local, d on the share 2026-12-20, branches `status-overlay` a-c,
+  `status-styles` a-d, not pushed; Core 0.69-0.71).** Core's `Shell/Status*.cs`:
+  - `StatusOverlay`: the API (`Show`, with a note and drawing, `Volume`, `Mute`, `PlayPause`, `Shortcut`, `Named`,
+    `TextBrush`/`BarBrush`) and a click-through `Widget`, made by Make Widget (`StatusSettings.Made`), hidden by
+    `Showing` between statuses; the drawing in a `Viewbox`. Started in App after the modules, not in a product.
+  - `StatusKeys`: LL keyboard hook on its own thread, looks only; the volume shown, then followed 0.6 s. Keys don't
+    tell play from pause. `StatusVoicemeeter` (b: Voicemeeter has PLEX's volume keys, Windows stays at 100%): the strip
+    or bus that moved, in dB. `VoicemeeterRemote` is in Core, forwarded from Shared: one login per process.
+  - `StatusTexts`, `StatusTextsView` (c): every text shown, edited in place; numbers aren't kept.
+  - `StatusLooks` (d; asked: it looked boring, "Styles" to try, the old one "Standard"): `StatusStyle.All` and a
+    `StatusLook` each (Standard, Glass, Pill, Ring, Neon, Minimal), `StatusMeter` (animated level), `StatusIcon` (drawn
+    icons); tiles in `StatusStylesView`; `StatusSettings.Style`/`Styles` (each style keeps its colours). Nunito in
+    Core's `Fonts` is static: WPF can't vary a variable font.
+  - **Next:** the user picks a favourite style to refine; untried things are in `docs/UNTESTED.md`.
+  - Scripts: `%TEMP%\da-status-test` (UIA), `%TEMP%\da-styles-test` (`sheet`: every style x status to a PNG;
+    `styles.ps1`). The app build doesn't rebuild modules. `tools/strings.py` rewrites other modules' en.json: add only
+    your keys.
 
 - **4.27.0 (2026-12-01, the user and a friend: Devices' wheel jumpy after hours of a game, fine after a restart):**
   Controllers 0.3 `ControllerFeed`: each controller opened once, read on one thread ("DaisysApp-Controllers") at the
