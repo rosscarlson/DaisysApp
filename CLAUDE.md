@@ -5,7 +5,7 @@
 When the user names a module (and a sub-module), load only its row below: its README (what it does, and a **Code**
 section listing its files) and its folder. Each module is its own project under `src/Modules/<Folder>/` and depends only
 on `src/DaisysApp.Core` (tabs, settings, logs, translations; read only what the README's Code section names) and, for
-Audio, Hardware, Video, SimEffects and Support, `src/DaisysApp.Shared`; for ForzaWheel, Button2Key, ButtonBox, SimEffects and Devices, `src/DaisysApp.Controllers` (the one controller list). The shell (`src/DaisysApp`) and other modules aren't needed unless the
+Audio, Hardware, Video, SimEffects, Support and Music, `src/DaisysApp.Shared`; for ForzaWheel, Button2Key, ButtonBox, SimEffects and Devices, `src/DaisysApp.Controllers` (the one controller list). The shell (`src/DaisysApp`) and other modules aren't needed unless the
 change is about the window, Settings → General or the module loader. Folder names that don't match the tab are marked ⚠.
 
 | Tab → sub-tab | Folder (README.md inside) |
@@ -18,6 +18,7 @@ change is about the window, Settings → General or the module loader. Folder na
 | Tools → File Sync · Disk Usage · DiskMark · Renamer · Notepad · Terminal · Screen · Keyboard | `src/Modules/Tools/` → `FileSync/` · `DiskUsage/` · `DiskMark/` · `Renamer/` · `Notepad/` · `Terminal/` · `Screen/` · `Keyboard/` (shared code: `Shared/`; Notepad talks over the AI module's connection: Core's `Shell/RemoteChannels.cs`) |
 | SimEffects → Profiles · Shaker · Arduino · Notify · Wheel · AmbiLight · Overlays · Analysis | `src/Modules/SimEffects/` → `Profiles/` (the module's profiles and telemetry, `SimData`) · ⚠ `BassShaker/` · `Arduino/` (sketch in `Arduino/DaisysSim/`) · `Notify/` · `Wheel/` (Fanatec until 4.11.0) · `AmbiLight/` · ⚠ `InputOverlay/` (Overlays: Inputs, Dash, Analysis' block widgets) · `Analysis/` (its Race Analysis, Forza Analysis until 4.5.0: `Sessions/`) (shared: `Telemetry/`, `Lights/`) |
 | Support → Network Tools → Connection · Ping · Speed Test · Traceroute · Wi-Fi · Port Scan · Network Scan · Host Scan · Events · Stress Tests · Logs · Tools | `src/Modules/Support/` → `Networking/` (one README for its tools; a folder each: `Connection/` `Ping/` `SpeedTest/` `Traceroute/` `WiFi/` `PortScan/` ⚠ `DeviceScan/` (Network Scan) `HostScan/` `Events/`; probes shared by Port Scan and Host Scan: `Probes/`; the speed test is Core's `Shared/Network/`) · `StressTests/` (its own README) · `Logs/` · ⚠ `QuickTools/` (Tools) |
+| Music → Tracker | `src/Modules/Music/` → `Tracker/` (the model runs in a second copy: `SeparateTask`) |
 | AI | `src/Modules/AI/` (one README for the whole module) |
 | HA (Home Assistant) | `src/Modules/HomeAssistant/` (one README) |
 | Plex → Now Playing · Streams · Server · Database · Posters · Tautulli · Scanner | `src/Modules/Plex/` (one README; database work: `Database/`, banners: `Posters/`, Scanner: `Scanner/`, views: `Views/`) |

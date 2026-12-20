@@ -50,6 +50,8 @@ internal static class Storage
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppPaths.ShortName, "SimRecordings"), _ => true, false),
         new Kind("ai", T("AI conversations"), T("The AI tab's conversations with Gemini, OpenAI, Ollama and other providers (Claude Code keeps its own, in your user folder's .claude)"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppPaths.ShortName, "AI sessions"), _ => true, false),
+        new Kind("music", T("Split songs"), T("Music → Tracker's songs, each split into its instruments (opened again, a song is split again)"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppPaths.ShortName, "Music", "Songs"), _ => true, true),
         new Kind("iracing", T("iRacing races"), T("Gaming → iRacing's copy of your races, ratings and totals (deleted, the next sync fetches them all again)"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppPaths.ShortName, "iRacing"), _ => true, false),
         new Kind("eq", T("EQ wizard runs"), T("Audio → Levels' EQ wizard: what each run measured"),

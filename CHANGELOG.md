@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0a** (local)
+- **Music** (new module), its first tool **Tracker**: open or drop a song and it's split into **vocals, guitar,
+  piano, bass, drums** and **other** (horns and sax, strings, synths…). Each has a mute, a solo, a volume and a lane
+  showing how loud it is along the song; click a lane to play from there, drag across them to loop a part. **Practice**:
+  speed 50–150% in the same key, key ±12 semitones, tune ±50 cents, the output. Space plays and pauses; shortcuts for
+  play / pause, back and forward 5 s, loop and vocals. Each song keeps its mix; the songs split before are listed.
+- Songs are split by HT-Demucs (6 instruments) in ONNX Runtime: on the CPU (a 2:43 song in about 2 minutes on an
+  i7-8600K), or on an NVIDIA graphics card, GeForce 10 or newer, with the **NVIDIA GPU pack** (Settings → Music →
+  Tracker → Download, 1.7 GB: about 8× faster). The model (136 MB) downloads the first time.
+
 **4.31.1c** (local)
 - **Status Overlay: your own texts.** Its card (Settings → General) has two columns: its settings at the left, and at
   the right, in a list that scrolls, every text the overlay has shown since this version (*Volume*, a shortcut's key

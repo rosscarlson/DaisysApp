@@ -2,6 +2,11 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.32.0a (Music → Tracker, new):** tested in DaisysDev on PLEX: model download, CPU split (2:43 in 113 s), the GPU
+  pack downloaded from Settings and a GPU split (3:56 in 27 s), the lanes, play / pause (silent: master at 0); the mix,
+  mute, speed, key and loop checked by rendering the player to files. To try: hear it and play along (vocals off,
+  Other down for a sax part), click and drag on the lanes, speed and key while playing, the GPU pack on the 5070 Ti
+  (GAMER11), a few kinds of files (M4A, FLAC).
 - **4.31.1c (Status Overlay: Shown Texts):** tested in DaisysDev: the list fills (the volume, the pretend devices' axes and
   buttons), Enter keeps an edit, Esc doesn't, the red button puts it back, an edited title and axis on the overlay,
   edits kept in the file. To try: a real shortcut's key and action in the list, *Muted*, a real click and typing.

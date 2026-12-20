@@ -600,5 +600,7 @@
   "What the overlay has shown; click one to edit it": "What the overlay has shown; click one to edit it",
   "Click to edit": "Click to edit",
   "Text for {0}": "Text for {0}",
-  "Back to {0}": "Back to {0}"
+  "Back to {0}": "Back to {0}",
+  "Split songs": "Split songs",
+  "Music → Tracker's songs, each split into its instruments (opened again, a song is split again)": "Music → Tracker's songs, each split into its instruments (opened again, a song is split again)"
 }

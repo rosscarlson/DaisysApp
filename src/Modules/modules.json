@@ -11,6 +11,7 @@
     { "Name": "HomeAssistant", "DaisysApp": true, "Wrapper": true },
     { "Name": "iRacing",       "DaisysApp": true, "Wrapper": true },
     { "Name": "Joy2Key",       "DaisysApp": true, "Wrapper": true },
+    { "Name": "Music",         "DaisysApp": true, "Wrapper": true },
     { "Name": "Network",       "DaisysApp": true, "Wrapper": true },
     { "Name": "Plex",          "DaisysApp": true, "Wrapper": true },
     { "Name": "Rgb",           "DaisysApp": true, "Wrapper": true },

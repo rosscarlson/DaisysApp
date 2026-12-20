@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- See ../Directory.Build.props and ../Template/README.md. One module, its tools on sub-tabs: Tracker/ (a song split
+       into its instruments, each turned up, down or off, slowed and transposed, to play along with). -->
+  <ItemGroup>
+    <!-- audio devices and NAudio (decoding, WASAPI playback), copied into the module's folder -->
+    <ProjectReference Include="..\..\DaisysApp.Shared\DaisysApp.Shared.csproj" />
+    <!-- the separation model runs in ONNX Runtime (its CPU build here; the NVIDIA GPU pack, downloaded when asked for,
+         brings its CUDA build of the same version: Tracker/GpuPack.cs) -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.22.0" />
+    <!-- tempo and pitch (SoundTouch, ported to C#; LGPL-2.1) -->
+    <PackageReference Include="SoundTouch.Net" Version="2.3.2" />
+  </ItemGroup>
+  <!-- only Windows x64's native ONNX Runtime (the package carries every platform's) -->
+  <Target Name="OnlyWinX64" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)" Condition="'%(RuntimeTargetsCopyLocalItems.RuntimeIdentifier)' != 'win-x64' or '%(Extension)' == '.pdb' or '%(Extension)' == '.lib'" />
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+</Project>
