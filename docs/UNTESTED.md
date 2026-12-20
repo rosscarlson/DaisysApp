@@ -7,6 +7,9 @@ The full list of what is waiting on the user to try or report, newest first, mov
   mute, speed, key and loop checked by rendering the player to files. To try: hear it and play along (vocals off,
   Other down for a sax part), click and drag on the lanes, speed and key while playing, the GPU pack on the 5070 Ti
   (GAMER11), a few kinds of files (M4A, FLAC).
+- **4.31.1d (Status Overlay: styles):** tested in DaisysDev: each style picked and seen on screen, a colour changed, kept
+  while away and after a restart; every kind of status (mute, dB, media, shortcut, device) drawn off screen only. To
+  try: turning the volume knob (the bar gliding), mute, a shortcut and Devices' inputs in each style.
 - **4.31.1c (Status Overlay: Shown Texts):** tested in DaisysDev: the list fills (the volume, the pretend devices' axes and
   buttons), Enter keeps an edit, Esc doesn't, the red button puts it back, an edited title and axis on the overlay,
   edits kept in the file. To try: a real shortcut's key and action in the list, *Muted*, a real click and typing.

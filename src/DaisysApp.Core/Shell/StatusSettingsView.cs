@@ -6,7 +6,7 @@ namespace DaisysApp.Shell;
 
 /// <summary>
 /// The Status Overlay card, on Settings → General under Audio (<see cref="StatusOverlay"/>): on or off, the keyboard's
-/// keys, shortcuts, how long a status stays, its colours (as Video → Overlay's), Edit (move and size it) and Test, which shows the
+/// keys, shortcuts, how long a status stays, its style (<see cref="StatusStylesView"/>), its colours (as Video → Overlay's), Edit (move and size it) and Test, which shows the
 /// volume through the overlay's own API. At the right, as tall as those: the texts it has shown, to edit (<see cref="StatusTextsView"/>).
 /// </summary>
 public sealed class StatusSettingsView : Border
@@ -40,15 +40,29 @@ public sealed class StatusSettingsView : Border
         System.Windows.Automation.AutomationProperties.SetName(seconds, T("Shows for"));
         details.Children.Add(Row(T("Shows for"), seconds));
 
-        details.Children.Add(Row(T("Background"), Colours(BackgroundColors, () => s.BackgroundColor, c => s.BackgroundColor = c)));
+        // (since 4.31.1d) the styles, each drawn as it looks now; its colours and opacity are under them
+        var refresh = new List<Action>();
+        var styles = new StatusStylesView(() => { foreach (var r in refresh) r(); Preview(); }) { Margin = new Thickness(0, 0, 0, 8) };
+        details.Children.Add(styles);
+        details.Children.Add(Row(T("Background"), Colours(BackgroundColors, () => s.BackgroundColor, c => s.BackgroundColor = c, refresh, styles.Recolour)));
         var opacity = new Slider { Minimum = 0, Maximum = 100, Width = 160, SmallChange = 5, LargeChange = 10, IsSnapToTickEnabled = true, TickFrequency = 5,
             Value = Math.Round(s.Opacity * 100), VerticalAlignment = VerticalAlignment.Center };
         var percent = new TextBlock { Text = F("{0:0}%", opacity.Value), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        opacity.ValueChanged += (_, _) => { percent.Text = F("{0:0}%", opacity.Value); s.Opacity = opacity.Value / 100; StatusOverlay.Save(); Preview(); };
+        bool filling = false;
+        opacity.ValueChanged += (_, _) =>
+        {
+            percent.Text = F("{0:0}%", opacity.Value);
+            if (filling) return;
+            s.Opacity = opacity.Value / 100;
+            StatusOverlay.Save();
+            styles.Recolour();
+            Preview();
+        };
+        refresh.Add(() => { filling = true; opacity.Value = Math.Round(s.Opacity * 100); filling = false; });
         System.Windows.Automation.AutomationProperties.SetName(opacity, T("Opacity"));
         details.Children.Add(Row(T("Opacity"), new StackPanel { Orientation = Orientation.Horizontal, Children = { opacity, percent } }));
-        details.Children.Add(Row(T("Text"), Colours(TextColors, () => s.TextColor, c => s.TextColor = c)));
-        details.Children.Add(Row(T("Bar"), Colours(BarColors, () => s.BarColor, c => s.BarColor = c)));
+        details.Children.Add(Row(T("Text"), Colours(TextColors, () => s.TextColor, c => s.TextColor = c, refresh, styles.Recolour)));
+        details.Children.Add(Row(T("Bar"), Colours(BarColors, () => s.BarColor, c => s.BarColor = c, refresh, styles.Recolour)));
 
         // as every widget: Make Widget while there's none; Edit, Test and Delete while there is
         var make = new Button { Content = Shared.Widgets.Widget.MakeText, Padding = new Thickness(12, 3, 12, 3), ToolTip = T("Volume, mute and media on screen") };
@@ -90,11 +104,12 @@ public sealed class StatusSettingsView : Border
     }
 
     /// <summary>Swatches and a #RRGGBB box.</summary>
-    private static StackPanel Colours(string[] swatches, Func<string> get, Action<string> set)
+    private static StackPanel Colours(string[] swatches, Func<string> get, Action<string> set, List<Action> refresh, Action changed)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         var box = new TextBox { Width = 86, Text = get(), Margin = new Thickness(2, 0, 0, 0), VerticalContentAlignment = VerticalAlignment.Center };
-        void Pick(string c) { set(c); box.Text = c; StatusOverlay.Save(); Preview(); }
+        refresh.Add(() => box.Text = get());
+        void Pick(string c) { set(c); box.Text = c; StatusOverlay.Save(); changed(); Preview(); }
         foreach (string c in swatches)
         {
             var b = new Button { Width = 22, Height = 22, Margin = new Thickness(0, 0, 5, 0), ToolTip = c, Background = new SolidColorBrush(StatusOverlay.ParseColor(c, Colors.Black)),

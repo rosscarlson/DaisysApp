@@ -12,6 +12,15 @@ module's guide describes that module.)
 - Songs are split by HT-Demucs (6 instruments) in ONNX Runtime: on the CPU (a 2:43 song in about 2 minutes on an
   i7-8600K), or on an NVIDIA graphics card, GeForce 10 or newer, with the **NVIDIA GPU pack** (Settings → Music →
   Tracker → Download, 1.7 GB: about 8× faster). The model (136 MB) downloads the first time.
+- With 4.31.1d (below).
+
+**4.31.1d** (local)
+- **Status Overlay: styles.** Its card (Settings → General) has six, each shown as it looks: **Standard** (as it was),
+  **Glass** (a sheet of glass, the icon on a coloured disc, a thick bar with a knob), **Pill** (a capsule that fills up
+  behind the text), **Ring** (a round gauge, the value large beside it), **Neon** (cut corners, narrow capitals, a bar
+  of glowing segments) and **Minimal** (no box, a large thin value over a hairline). Each has its own font, icons and
+  bar. Background, opacity, text and bar colours are still yours to change, and each style keeps its own. In the new
+  ones the bar glides to its new level and goes grey when muted.
 
 **4.31.1c** (local)
 - **Status Overlay: your own texts.** Its card (Settings → General) has two columns: its settings at the left, and at
