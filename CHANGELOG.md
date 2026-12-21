@@ -3,6 +3,18 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0b** (local)
+- **Audio → Noise** (new sub-tab): the game's sound taken out of your mic, so Discord hears you (and anyone in the
+  room) but not the game's dialogue from the speakers. What the PC plays is the reference: WebRTC's echo canceller
+  (AEC3, as in Chrome and Discord) on the CPU, about 0.3–1% of one core on the 14900K, no graphics card. **Microphone**,
+  **Take out** (where the game plays: a playback device's loopback, or a recording device such as a Voicemeeter Out B
+  bus), **Send to** (where the cleaned mic goes: a Voicemeeter virtual input routed only to a B bus, or a virtual
+  cable; Discord listens on its other end), noise suppression (off to very high), auto level, level ±12 dB. **Live**:
+  the mic's, the game's and the cleaned levels, how much it's taking out while the game plays, its CPU time;
+  **Bypass** to compare, **Listen** on the app's output. Nothing on the system changes (no default device, no
+  Voicemeeter setting). Remembered on or off and started with the app, tried again every 5 s while a device is missing;
+  a **Noise** bubble in the title bar; shortcuts **Noise on / off** and **Noise bypass on / off** (on the Status Overlay).
+
 **4.32.0a** (local)
 - **Music** (new module), its first tool **Tracker**: open or drop a song and it's split into **vocals, guitar,
   piano, bass, drums** and **other** (horns and sax, strings, synths…). Each has a mute, a solo, a volume and a lane

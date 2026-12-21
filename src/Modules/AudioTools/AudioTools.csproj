@@ -1,8 +1,12 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <!-- See ../Directory.Build.props and ../Template/README.md. One module, three tools: Levels/, Tests/ and Delay/
-       (each was its own module before 0.15). -->
+  <!-- See ../Directory.Build.props and ../Template/README.md. One module, four tools: Levels/, Tests/, Delay/ and Noise/
+       (the first three were each their own module before 0.15). -->
   <ItemGroup>
     <!-- the shared audio, Voicemeeter or hardware code (copied into the module's folder, with NAudio) -->
     <ProjectReference Include="..\..\DaisysApp.Shared\DaisysApp.Shared.csproj" />
+    <!-- Noise: WebRTC's audio processing (BSD-3), only its Windows x64 webrtc-apm.dll from SoundFlow's package (its
+         C functions, called by Noise/WebRtcApm.cs; nothing else of the package or SoundFlow is used) -->
+    <PackageDownload Include="SoundFlow.Extensions.WebRtc.Apm" Version="[1.4.2]" />
+    <None Include="$(NuGetPackageRoot)soundflow.extensions.webrtc.apm\1.4.2\runtimes\win-x64\native\webrtc-apm.dll" Link="webrtc-apm.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 </Project>

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using DaisysApp.Applets.AudioTools.Delay;
 using DaisysApp.Applets.AudioTools.Levels;
+using DaisysApp.Applets.AudioTools.Noise;
 using DaisysApp.Applets.AudioTools.Tests;
 using DaisysApp.Shell;
 
@@ -10,11 +11,12 @@ namespace DaisysApp.Applets.AudioTools;
 /// <summary>
 /// Audio tab: three tools, each on its own sub-tab. <b>Levels</b>: every device's and app's volume and mute, with
 /// shortcuts. <b>Tests</b>: test signals, per-speaker levels and the auto-level and EQ wizards (Voicemeeter).
-/// <b>Delay</b>: syncs two Voicemeeter outputs with output delay. Each keeps its own settings file, as when they were
+/// <b>Delay</b>: syncs two Voicemeeter outputs with output delay. <b>Noise</b>: the game's sound taken out of the mic
+/// (WebRTC's echo canceller), sent on to an output for Discord. Each keeps its own settings file, as when they were
 /// separate tabs; the Id stays "AudioLevel" (Tests was the Audio tab before the others joined it).
 /// </summary>
 [Applet("AudioLevel", "Audio", "", Order = 10,
-    Description = "Every device's and app's volume with shortcuts, speaker tests and leveling, and syncing two Voicemeeter outputs")]
+    Description = "Every device's and app's volume with shortcuts, speaker tests and leveling, syncing two Voicemeeter outputs, and the game's sound taken out of your mic")]
 public sealed class AudioToolsApplet : IApplet
 {
     private const string Id = "AudioLevel";
@@ -27,6 +29,7 @@ public sealed class AudioToolsApplet : IApplet
     private readonly AudioLevelsView? levels;
     private readonly AudioLevelView? tests;
     private readonly AudioDelayView? delay;
+    private readonly NoiseTool? noise;
     private readonly FrameworkElement view;
     private readonly AudioToolsView? tabs;
     private readonly FrameworkElement? settingsView;
@@ -59,6 +62,11 @@ public sealed class AudioToolsApplet : IApplet
             delay = new AudioDelayView(delaySettings);
             pages.Add((AudioToolsSettings.Delay, T("Delay"), delay));
         }
+        if (On(AudioToolsSettings.Noise, T("Noise")))
+        {
+            noise = new NoiseTool(NoiseSettings.Load(), () => tabs?.Select(AudioToolsSettings.Noise));
+            pages.Add((AudioToolsSettings.Noise, T("Noise"), new NoiseView(noise)));
+        }
         // Settings → Audio: Volume's step, then Levels' options, two by two
         settingsView = levelsCards ?? volumeCard;
         if (pages.Count > 0) view = tabs = new AudioToolsView(toolsSettings, pages);
@@ -77,6 +85,7 @@ public sealed class AudioToolsApplet : IApplet
     {
         hotkeys?.Register();
         levels?.Refresh(force: true);
+        noise?.Start();
         // Levels and Delay connect to the audio devices (and Voicemeeter) as they're created
     }
 
@@ -99,6 +108,7 @@ public sealed class AudioToolsApplet : IApplet
         levelsSettings.Save(); // the volumes themselves live in Windows
         testsSettings.Save();
         delaySettings.Save();
+        noise?.Settings.Save();
     }
 
     public void Dispose()
@@ -107,5 +117,6 @@ public sealed class AudioToolsApplet : IApplet
         levels?.Shutdown();
         tests?.Shutdown();
         delay?.Shutdown();
+        noise?.Dispose();
     }
 }

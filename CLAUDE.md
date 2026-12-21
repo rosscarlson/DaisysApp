@@ -11,7 +11,7 @@ change is about the window, Settings → General or the module loader. Folder na
 | Tab → sub-tab | Folder (README.md inside) |
 |---|---|
 | Hardware → Performance · USB Monitor · Devices · Sensors · GPU Assign | `src/Modules/Hardware/` → `Performance/` · `UsbMonitor/` · `UsbMonitor/Devices/` (in USB Monitor's README) · `Sensors/` · `GpuAssign/` |
-| Audio → Volume · Levels · Delay | `src/Modules/AudioTools/` → ⚠ `Levels/` (Volume) · ⚠ `Tests/` (Levels) · `Delay/` |
+| Audio → Volume · Levels · Delay · Noise | `src/Modules/AudioTools/` → ⚠ `Levels/` (Volume) · ⚠ `Tests/` (Levels) · `Delay/` · `Noise/` |
 | Video → Resizer · Mini Mirror · Overlay · Recording | Resizer is its own module `src/Modules/Resizer/`; `src/Modules/Video/` → `MiniMirror/` · ⚠ `Gaming/` (Overlay and Recording) |
 | Gaming → Button2Key ("Butt2Key"; folder ⚠ `Joy2Key/`) · Button2Key Remote ("Butt2Key Remote") · ButtonBox · ForzaWheel · iRacing · Devices (with Calibration since 4.6.7) · RGB | each its own module: `src/Modules/Joy2Key/` · `Butt2KeyRemote/` · `ButtonBox/` · `ForzaWheel/` · `iRacing/` · ⚠ `GameDevices/` (calibration: `Calibration/`) · `Rgb/` (the tab: `src/Modules/Gaming/README.md`) |
 | Network → Zabbix | `src/Modules/Network/` → `Zabbix/` |

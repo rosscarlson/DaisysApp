@@ -9,7 +9,7 @@ namespace DaisysApp.Applets.AudioTools;
 public sealed class AudioToolsSettings
 {
     private const string FileName = "AudioTools";
-    public const string Levels = "levels", Tests = "tests", Delay = "delay";
+    public const string Levels = "levels", Tests = "tests", Delay = "delay", Noise = "noise";
 
     public string Tool { get; set; } = Levels;
 
@@ -51,6 +51,12 @@ internal sealed class AudioToolsView : UserControl
         Content = layout;
         var start = tools.FirstOrDefault(t => t.Id == settings.Tool);
         (start.Button ?? tools[0].Button).IsChecked = true;
+    }
+
+    /// <summary>Shows a tool's sub-tab (a title bar bubble's click).</summary>
+    public void Select(string id)
+    {
+        if (tools.FirstOrDefault(t => t.Id == id).Button is { } b) b.IsChecked = true;
     }
 
     private void Show(string id)

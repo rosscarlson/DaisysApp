@@ -2,6 +2,13 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.32.0b (Audio → Noise, new):** tested in DaisysDev on GAMER11: the C# wrapper on a simulated echo (100 ms late,
+  filtered: 23 dB taken out, a voice kept, 0.7–1.2% of a core); live with the io|2 mic, Voicemeeter Input's loopback
+  and VoiceMeeter Aux Output (44.1 kHz) as the reference, out to VAIO3 Input at no level: starts with the app, the
+  meters, 0.2–1% of a core, Start / Stop, Bypass and the bubbles, device picks restarting it. Not heard: no sound was
+  played. To try: Send to Voicemeeter AUX (or VAIO3) Input routed only to a spare B bus, Discord's
+  mic on that bus, a game's dialogue on the speakers while talking (Bypass to compare; Listen in headphones), the
+  game's FPS with it on.
 - **4.32.0a (Music → Tracker, new):** tested in DaisysDev on PLEX: model download, CPU split (2:43 in 113 s), the GPU
   pack downloaded from Settings and a GPU split (3:56 in 27 s), the lanes, play / pause (silent: master at 0); the mix,
   mute, speed, key and loop checked by rendering the player to files. To try: hear it and play along (vocals off,

@@ -3,3 +3,15 @@
 Past work on this part of Daisy's App, moved out of the root CLAUDE.md on 2026-10-26 (Claude Code reads this file only when it works in this folder). Entries touching several modules are in each one's notes. Keep it short: condense what's done.
 
 - **2.9.0 (asked: Audio Volume Bluetooth card; Button2Key profile pick-at-will; AI "everything I've said" window, question sound, Session/Activity label changes; short UI text):** `AudioTools/Levels/Bluetooth.cs` (BluetoothApis `BluetoothFindFirstDevice` for paired classic devices; connect/disconnect = KS one-shot `KSPROPSETID_BtAudio` reconnect 0 / disconnect 1 on the filter behind the device's endpoints (matched by address in `Connector.ConnectedToDeviceId`), else `BluetoothSetServiceState` off+on), `BluetoothCard.cs` (gear picker, blue/white, polled every 2 s via the view's timer), `AudioLevelsSettings.Bluetooth` (addresses). Button2Key `Joy2KeyEngine`: a game switches once when first seen (latch `lastGame`, reset when off or AutoSwitch off), no switch to Default at start or on close. AI: `SaidWindow.cs` (from ChatSearch's 💬 button; session top / project bottom = the transcript's project folder + agent files with the same folder; skips compact summaries (`isCompactSummary`, also in search now) and the notes/resume messages; Find with counts, Match case, Whole word; scroll uses `VerticalOffset + GetCharacterRect.Top`), `AiSettings.QuestionSound` + `SessionView.PlayAsk` in `NeedYou`, Session buttons Export / ⧉ Sess ID / red ✕ Process (`IconText`), Activity a line per kind, Waiting / Web Access / Other Tools. Tested in DaisysDev (Bluetooth card + empty picker (this PC has no Bluetooth radio, so connect is untested), Said window + Find, Session buttons). Not tested: real Bluetooth connect/disconnect, the sound, Button2Key switching with a game.
+- **4.32.0b (asked: an Audio "Noise" sub-module that takes the system's sound, a game's dialogue, out of the mic for
+  Discord; NVIDIA Broadcast too heavy on the 5070 Ti while gaming; don't change the default devices, Voicemeeter is
+  used everywhere):** `Noise/`. Echo cancellation with what's played as the reference: WebRTC AEC3 via
+  `webrtc-apm.dll` (SoundFlow.Extensions.WebRtc.Apm 1.4.2's win-x64 DLL, statically linked, needs nothing else;
+  `PackageDownload` + a `None` copy in the csproj, no SoundFlow). Its C API: float** deinterleaved, 10 ms frames,
+  any rate (it resamples), render and capture from separate threads (`apmGate` still serialises them so Stop can't
+  free it under a frame). Decided: the reference is a loopback (or a capture endpoint, "in:" prefix) and the output
+  a device the user picks (Voicemeeter AUX/VAIO3 Input → a B bus only, or VB-Cable), never auto-picked: one routed to
+  A1 would feed back. Tested on GAMER11 (this checkout's PC). Lesson: NAudio's RecordingStopped is posted later on the UI thread, so a restart's old capture
+  stopped the new one (`closed` flag). Harness: `%TEMP%\nz-harness` (`nz.exe -1|1` synthetic echo, `nz.exe list`,
+  `nz.exe live mic ref out`). Not done: drift by resampling (drops back to 40 ms past 120 ms instead), AEC3's own
+  stats (delay, ERLE; not in the C API).
