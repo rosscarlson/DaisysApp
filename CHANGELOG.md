@@ -3,6 +3,19 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0e** (local)
+- **Gaming → ButtonBox: the knob on USB.** The knob's line has a way to connect: **USB: Automatic** (the default:
+  every Espressif port in USB-Serial/JTAG mode is asked), a COM port, or **Network (WiFi)** with its address and
+  **Search** as before. Knob firmware 1.5 (with the module) takes the same lines over its cable; a picture's bytes go
+  1024 at a time, each after the knob's "more" (its USB port dropped what came faster: the picture broke).
+- **The 4 push buttons on the touchscreen:** a strip along the bottom of every page (STATUS too) with their names,
+  each lit red while it's held. Click a button on the box's face for its **Name on the touchscreen** (empty: "Button 1").
+  STATUS no longer has its own row of buttons.
+- **As it's typed:** names (a page's, a touchscreen button's, a push button's) reach the box and the knob a moment
+  after the last key, not when the field is left.
+- The box's firmware 2.1 (the ButtonBox repo): a touched button stays lit while it's held; the 3.5" panel's colours
+  (red and blue were swapped).
+
 **4.32.0d** (local)
 - **Gaming → ButtonBox: the touchscreen.** Each profile has pages of buttons on the box's 3.5" touchscreen (one to
   start with): click the screen on the box's face, pick a page (it shows on the box too), its **Name**, **Columns** and

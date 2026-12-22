@@ -18,6 +18,12 @@ public sealed class ButtonBoxSettings
     /// <summary>A game starting picks its profile.</summary>
     public bool AutoSwitch { get; set; } = true;
 
+    /// <summary>The round knob is on the network (at <see cref="KnobHost"/>), not its USB cable (since 4.32.0e).</summary>
+    public bool KnobOnNetwork { get; set; }
+
+    /// <summary>The round knob's COM port on USB ("COM7"), or empty: each of Espressif's is asked.</summary>
+    public string KnobPort { get; set; } = "";
+
     /// <summary>The round knob's address on the network (its firmware: <c>firmware/knob</c> in the ButtonBox repo).</summary>
     public string KnobHost { get; set; } = "bbknob.local";
 
@@ -59,6 +65,10 @@ public sealed class BoxProfile
     /// <summary>The touchscreen's pages of buttons in this profile (the status page comes after them, the same in every
     /// profile). A profile from before 4.32.0d: one page, <see cref="TouchScreen"/>'s defaults.</summary>
     public List<TouchScreen> Screens { get; set; } = new() { new TouchScreen() };
+
+    /// <summary>The 4 push buttons' names on the touchscreen's strip along its bottom (on every page), by input id
+    /// ("Button1"); none: "Button 1". Since 4.32.0e.</summary>
+    public Dictionary<string, string> ButtonNames { get; set; } = new();
 
     public BoxProfile Clone() => JsonSerializer.Deserialize<BoxProfile>(JsonSerializer.Serialize(this, ProfileStore.Options), ProfileStore.Options)!;
 

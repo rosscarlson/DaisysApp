@@ -7,9 +7,10 @@ using DaisysApp.Shared.Network;
 namespace DaisysApp.Applets.ButtonBox;
 
 /// <summary>
-/// The round knob over the network (its own ESP32-S3, on WiFi: <c>bbknob.local</c>; Bluetooth later), on a thread of its
-/// own: a TCP connection to its port <see cref="Port"/>, made again after a failure through Core's <see cref="RetryGuard"/>
-/// (5 s, doubling to a minute). Lines, both ways (the firmware's side: <c>firmware/knob</c> in the ButtonBox repo):
+/// The round knob (its own ESP32-S3), on a thread of its own: over its USB cable (a COM port of Espressif's in
+/// USB-Serial/JTAG mode, PID 1001: the one set, or each asked; firmware 1.4) or the network (WiFi: a TCP connection to
+/// its port <see cref="Port"/>, at <c>bbknob.local</c> or an address), made again after a failure through Core's
+/// <see cref="RetryGuard"/> (5 s, doubling to a minute; over USB also when Windows says a COM port came). Lines, both ways (the firmware's side: <c>firmware/knob</c> in the ButtonBox repo):
 /// <list type="bullet">
 /// <item>PC: <c>hello</c> → knob: <c>bbknob &lt;firmware&gt;</c> (or <c>busy</c>: another copy of the app has it).</item>
 /// <item>PC: <c>pages &lt;n&gt;</c>, then <c>img &lt;i&gt; &lt;bytes&gt;</c> and that many bytes for each page that changed
@@ -29,8 +30,16 @@ internal sealed class KnobLink : IDisposable
     private readonly AutoResetEvent wake = new(false);
     private readonly SynchronizationContext? ui = SynchronizationContext.Current;
     private readonly Thread thread;
+    private readonly IDisposable deviceWatch;
     private volatile bool stopping;
     private volatile string host;
+    private volatile string usb;
+
+    /// <summary>Why it isn't connected (the last try's failure), or null.</summary>
+    public volatile string? Problem;
+
+    /// <summary>Where it's connected ("COM7", or its address), or null.</summary>
+    public volatile string? Where;
 
     /// <summary>Connected (its firmware's version), or null.</summary>
     public volatile string? Firmware;
@@ -44,18 +53,31 @@ internal sealed class KnobLink : IDisposable
     /// <summary>Connected or lost (on the UI thread): on connecting, every page has to be sent.</summary>
     public event Action? Changed;
 
-    public KnobLink(string host)
+    /// <summary>host: its name or address, or null for USB; usb: its COM port, or "" for any of Espressif's.</summary>
+    public KnobLink(string? host, string usb = "")
     {
-        this.host = host;
+        this.host = host ?? "";
+        this.usb = usb;
+        deviceWatch = DeviceChanges.OnSettled(TimeSpan.FromSeconds(1), () => { if (Firmware == null && OnUsb) { guard.Reset(); wake.Set(); } }, DeviceChanges.ComPort);
         thread = new Thread(Run) { IsBackground = true, Name = "DaisysApp-ButtonBox-Knob" };
         thread.Start();
     }
 
+    /// <summary>Its name or address on the network, or "" when it's on USB.</summary>
     public string Host
     {
         get => host;
-        set { host = value; guard.Reset(); Drop = true; wake.Set(); }
+        set { host = value ?? ""; guard.Reset(); Drop = true; wake.Set(); }
     }
+
+    /// <summary>Its COM port when it's on USB ("" = any of Espressif's that answers).</summary>
+    public string Usb
+    {
+        get => usb;
+        set { usb = value ?? ""; guard.Reset(); Drop = true; wake.Set(); }
+    }
+
+    private bool OnUsb => host.Length == 0;
 
     private volatile bool Drop;
 
@@ -72,66 +94,206 @@ internal sealed class KnobLink : IDisposable
     {
         while (!stopping)
         {
-            if (string.IsNullOrWhiteSpace(host) || !guard.Begin())
+            if (!guard.Begin())
             {
-                wake.WaitOne(string.IsNullOrWhiteSpace(host) ? Timeout.Infinite : (int)Math.Max(guard.Wait.TotalMilliseconds, 500));
+                wake.WaitOne((int)Math.Max(guard.Wait.TotalMilliseconds, 500));
                 continue;
             }
+            Wire? wire = null;
             try
             {
-                using var client = new TcpClient { NoDelay = true };
-                var connect = client.ConnectAsync(host, Port);
-                if (!connect.Wait(4000)) throw new IOException("no answer");
-                using var stream = client.GetStream();
-                Write(stream, Encoding.ASCII.GetBytes("hello\n"));
-                var reader = new LineReader(client.Client);
-                long until = Environment.TickCount64 + 3000;
-                string? hello = null;
-                while (hello == null && Environment.TickCount64 < until)
-                {
-                    string? l = reader.Next();
-                    if (l == "busy") throw new IOException("in use by another copy of Daisy's App");
-                    if (l != null && l.StartsWith("bbknob")) hello = l;
-                    else if (!reader.Open) throw new IOException("closed");
-                }
-                if (hello == null) throw new IOException("not the knob");
-                guard.Succeeded();
                 Drop = false;
+                wire = OnUsb ? FindUsb() : Tcp(host);
+                guard.Succeeded();
+                Problem = null;
                 outbox.Clear();
                 Connection++;
-                Firmware = hello.Length > 7 ? hello[7..].Trim() : "";
-                log.Info($"Knob on {host}: firmware {Firmware}");
+                Where = wire.Where;
+                Firmware = wire.Hello.Length > 7 ? wire.Hello[7..].Trim() : "";
+                log.Info($"Knob on {Where}: firmware {Firmware}");
                 Post(() => Changed?.Invoke());
                 long heard = Environment.TickCount64, pinged = heard;
                 while (!stopping && !Drop)
                 {
-                    while (outbox.TryDequeue(out var data)) Write(stream, data);
+                    while (outbox.TryDequeue(out var data)) wire.Write(data);
                     long now = Environment.TickCount64;
-                    if (now - pinged > 5000) { Write(stream, Encoding.ASCII.GetBytes("ping\n")); pinged = now; }
+                    if (now - pinged > 5000) { wire.Write(Encoding.ASCII.GetBytes("ping\n")); pinged = now; }
                     if (now - heard > 15000) throw new IOException("stopped answering");
-                    while (reader.Next() is { } line)
+                    while (wire.Next() is { } line)
                     {
                         heard = Environment.TickCount64;
-                        if (line != "pong") Post(() => Received?.Invoke(line));
+                        if (line is "pick" or "fn" or "turn" or "home" || line.StartsWith("pick ") || line.StartsWith("fn ") || line.StartsWith("turn "))
+                            Post(() => Received?.Invoke(line));
                     }
-                    if (!reader.Open) throw new IOException("closed");
+                    if (!wire.Open) throw new IOException("closed");
                 }
             }
             catch (Exception ex)
             {
-                var wait = guard.Failed(ex is AggregateException a ? a.InnerException?.Message ?? ex.Message : ex.Message);
-                log.Debug(() => $"Knob {host}: {ex.Message} (again in {wait.TotalSeconds:0} s)");
+                Problem = ex is AggregateException a ? a.InnerException?.Message ?? ex.Message : ex.Message;
+                var wait = guard.Failed(Problem);
+                if (Firmware == null) Post(() => Changed?.Invoke());
+                log.Debug(() => $"Knob {(OnUsb ? "USB" : host)}: {ex.Message} (again in {wait.TotalSeconds:0} s)");
             }
+            finally { wire?.Dispose(); }
             if (Firmware != null)
             {
                 Firmware = null;
-                log.Info($"Knob on {host} lost");
+                log.Info($"Knob on {Where} lost");
+                Where = null;
                 Post(() => Changed?.Invoke());
             }
         }
     }
 
-    private static void Write(NetworkStream s, byte[] data) => s.Write(data, 0, data.Length);
+    /// <summary>The knob's link, either way: whole writes, lines as they come.</summary>
+    private abstract class Wire : IDisposable
+    {
+        private readonly StringBuilder line = new();
+        private readonly Queue<string> lines = new();
+        public string Where = "", Hello = "";
+        public bool Open { get; protected set; } = true;
+        public abstract void Write(byte[] data);
+        protected abstract int Read(byte[] buffer);
+        private readonly byte[] buffer = new byte[256];
+
+        private readonly Queue<string> held = new();
+
+        /// <summary>A line kept back while a picture was going (given out by <see cref="Next"/> after).</summary>
+        protected void Hold(string l) => held.Enqueue(l);
+
+        /// <summary>The next line read (more: it was the knob's "more"), or null.</summary>
+        protected string? NextRaw(out bool more)
+        {
+            var l = Read1();
+            more = l == "more";
+            return l;
+        }
+
+        public string? Next() => held.Count > 0 ? held.Dequeue() : Read1();
+
+        private string? Read1()
+        {
+            if (lines.Count > 0) return lines.Dequeue();
+            int n = Read(buffer);
+            for (int i = 0; i < n; i++)
+            {
+                char c = (char)buffer[i];
+                if (c is '\n' or '\r') { if (line.Length > 0) lines.Enqueue(line.ToString()); line.Clear(); }
+                else if (line.Length < 200) line.Append(c);
+            }
+            return lines.Count > 0 ? lines.Dequeue() : null;
+        }
+
+        /// <summary>Says hello and waits for the knob's answer (throws when it isn't the knob).</summary>
+        public void Greet(int ms)
+        {
+            Write(Encoding.ASCII.GetBytes("\nhello\n"));
+            long until = Environment.TickCount64 + ms;
+            while (Environment.TickCount64 < until)
+            {
+                string? l = Next();
+                if (l == "busy") throw new IOException(T("in use by another copy of Daisy's App"));
+                if (l != null && l.StartsWith("bbknob")) { Hello = l; return; }
+                if (!Open) throw new IOException("closed");
+            }
+            throw new IOException(T("not the knob"));
+        }
+
+        public abstract void Dispose();
+    }
+
+    private sealed class TcpWire : Wire
+    {
+        private readonly TcpClient client = new() { NoDelay = true };
+        private NetworkStream? stream;
+
+        public TcpWire(string host)
+        {
+            Where = host;
+            if (!client.ConnectAsync(host, Port).Wait(4000)) throw new IOException("no answer");
+            stream = client.GetStream();
+        }
+
+        public override void Write(byte[] data) => stream!.Write(data, 0, data.Length);
+
+        protected override int Read(byte[] buffer)
+        {
+            var s = client.Client;
+            if (!s.Poll(20_000, SelectMode.SelectRead)) return 0;
+            int n = s.Available == 0 ? 0 : s.Receive(buffer);
+            if (n == 0) Open = false;
+            return n;
+        }
+
+        public override void Dispose() { stream?.Dispose(); client.Dispose(); }
+    }
+
+    private sealed class UsbWire : Wire
+    {
+        private readonly SerialLink port;
+
+        public UsbWire(string name)
+        {
+            Where = name;
+            port = SerialPorts.Open(name, 115200, rts: false);
+        }
+
+        /// <summary>A picture's bytes (after an <c>img</c> or <c>fimg</c> line) go 1024 at a time, each after the knob's
+        /// <c>more</c> (firmware 1.5): its USB port drops what comes faster than it's stored.</summary>
+        public override void Write(byte[] data)
+        {
+            int head = Array.IndexOf(data, (byte)'\n') + 1;
+            bool picture = head > 0 && head < data.Length && (data.AsSpan().StartsWith("img "u8) || data.AsSpan().StartsWith("fimg "u8));
+            if (!picture) { port.Write(data); return; }
+            port.Write(data[..head]);
+            for (int at = head; at < data.Length; at += 1024)
+            {
+                if (at > head) WaitMore();
+                port.Write(data[at..Math.Min(data.Length, at + 1024)]);
+            }
+        }
+
+        private void WaitMore()
+        {
+            long until = Environment.TickCount64 + 3000;
+            while (Environment.TickCount64 < until)
+                if (NextRaw(out bool more) is { } l && !more) Hold(l);
+                else if (more) return;
+            throw new IOException("the knob stopped taking the picture");
+        }
+
+        protected override int Read(byte[] buffer) => port.Read(buffer);
+        public override void Dispose() => port.Dispose();
+    }
+
+    private static Wire Tcp(string host)
+    {
+        var w = new TcpWire(host);
+        try { w.Greet(3000); return w; }
+        catch { w.Dispose(); throw; }
+    }
+
+    /// <summary>The knob on USB: the port set, or each of Espressif's in USB-Serial/JTAG mode (PID 1001) asked.</summary>
+    private Wire FindUsb()
+    {
+        var ports = usb.Length > 0 ? new List<string> { usb }
+            : SerialPorts.OfVendor(BoxLink.Vendor).Where(p => p.HardwareId.Contains("PID_1001", StringComparison.OrdinalIgnoreCase)).Select(p => p.Port).ToList();
+        if (ports.Count == 0) throw new IOException(T("no knob's USB port found"));
+        string why = "";
+        foreach (var p in ports)
+        {
+            Wire? w = null;
+            try
+            {
+                w = new UsbWire(p);
+                w.Greet(1500);
+                return w;
+            }
+            catch (Exception ex) { w?.Dispose(); why = $"{p}: {ex.Message}"; }
+        }
+        throw new IOException(why);
+    }
 
     /// <summary>Looks for knobs: its name (<c>bbknob.local</c>), then every address of this PC's networks (a /24 each)
     /// asked on port <see cref="Port"/>. The addresses that answer as a knob (one in use by another copy of the app
@@ -185,30 +347,6 @@ internal sealed class KnobLink : IDisposable
         catch { return false; }
     }
 
-    /// <summary>Lines as they come, waiting up to 20 ms for bytes.</summary>
-    private sealed class LineReader(Socket s)
-    {
-        private readonly byte[] buffer = new byte[256];
-        private readonly StringBuilder line = new();
-        private readonly Queue<string> lines = new();
-        public bool Open { get; private set; } = true;
-
-        public string? Next()
-        {
-            if (lines.Count > 0) return lines.Dequeue();
-            if (!s.Poll(20_000, SelectMode.SelectRead)) return null;
-            int n = s.Available == 0 ? 0 : s.Receive(buffer);
-            if (n == 0) { Open = false; return null; }
-            for (int i = 0; i < n; i++)
-            {
-                char c = (char)buffer[i];
-                if (c is '\n' or '\r') { if (line.Length > 0) lines.Enqueue(line.ToString()); line.Clear(); }
-                else if (line.Length < 200) line.Append(c);
-            }
-            return lines.Count > 0 ? lines.Dequeue() : null;
-        }
-    }
-
     private void Post(Action a)
     {
         if (ui != null) ui.Post(_ => a(), null); else a();
@@ -217,6 +355,7 @@ internal sealed class KnobLink : IDisposable
     public void Dispose()
     {
         stopping = true;
+        deviceWatch.Dispose();
         wake.Set();
         thread.Join(500);
     }

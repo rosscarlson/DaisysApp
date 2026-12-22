@@ -60,7 +60,7 @@ internal sealed class TouchSync
     private (string Key, TouchPicture Picture) Draw(int i)
     {
         var p = inUse!;
-        var tabs = string.Join('|', TouchPage.Tabs(p));
+        var tabs = string.Join('|', TouchPage.Tabs(p)) + "\n" + string.Join('|', Enumerable.Range(1, 4).Select(n => TouchPage.ButtonName(p, n)));
         bool status = i == p.Screens.Count;
         string key = status
             ? $"status\n{p.Name}\n{tabs}"

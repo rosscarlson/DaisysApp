@@ -29,6 +29,8 @@ internal sealed class ButtonBoxView : UserControl
     private readonly TextBlock connection = Ui.Secondary(wrap: true), activity = Ui.Secondary(wrap: true), knobState = Ui.Secondary(wrap: true);
     private readonly Button update = new() { Padding = new Thickness(8, 3, 8, 3) };
     private readonly ComboBox boxPort = new();
+    private readonly ComboBox knobVia = new();
+    private bool fillingKnob;
     private bool fillingPorts;
     /// <summary>The round knob's id in <see cref="selected"/> (the knob's functions on the right).</summary>
     private const string KnobId = "Knob";
@@ -92,6 +94,12 @@ internal sealed class ButtonBoxView : UserControl
         var knobLabel = new TextBlock { Text = T("Knob"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         DockPanel.SetDock(knobLabel, Dock.Left);
         knobLine.Children.Add(knobLabel);
+        knobVia.MinWidth = 130;
+        knobVia.Margin = new Thickness(0, 0, 6, 0);
+        knobVia.ToolTip = T("How the knob is connected: its USB cable (Automatic: every Espressif one is asked), or the network");
+        AutomationProperties.SetName(knobVia, T("Knob connection"));
+        DockPanel.SetDock(knobVia, Dock.Left);
+        knobLine.Children.Add(knobVia);
         var host = new TextBox { Text = settings.KnobHost, ToolTip = T("The knob's name or address on the network") };
         AutomationProperties.SetName(host, T("Knob address"));
         host.LostKeyboardFocus += (_, _) =>
@@ -99,7 +107,7 @@ internal sealed class ButtonBoxView : UserControl
             if (host.Text.Trim() == settings.KnobHost) return;
             settings.KnobHost = host.Text.Trim();
             settings.Save();
-            knob.Link.Host = settings.KnobHost;
+            if (settings.KnobOnNetwork) knob.Link.Host = settings.KnobHost;
             ShowStatus();
         };
         var search = Small(T("Search"), () => { }, T("Looks for the knob on this PC's networks"));
@@ -123,8 +131,23 @@ internal sealed class ButtonBoxView : UserControl
             knobState.Text = F("{0} knobs found: pick one", found.Count);
         };
         DockPanel.SetDock(search, Dock.Right);
-        knobLine.Children.Insert(1, search);
+        knobLine.Children.Insert(2, search);
         knobLine.Children.Add(host);
+        void ShowVia() => host.Visibility = search.Visibility = settings.KnobOnNetwork ? Visibility.Visible : Visibility.Collapsed;
+        FillKnob();
+        ShowVia();
+        knobVia.DropDownOpened += (_, _) => FillKnob();
+        knobVia.SelectionChanged += (_, _) =>
+        {
+            if (fillingKnob || knobVia.SelectedItem is not ComboBoxItem { Tag: string via }) return;
+            settings.KnobOnNetwork = via == "net";
+            if (via != "net") settings.KnobPort = via;
+            settings.Save();
+            knob.Link.Usb = settings.KnobPort;
+            knob.Link.Host = settings.KnobOnNetwork ? settings.KnobHost : "";
+            ShowVia();
+            ShowStatus();
+        };
         status.Children.Add(knobLine);
         knobState.Margin = new Thickness(0, 4, 0, 0);
         status.Children.Add(knobState);
@@ -225,8 +248,23 @@ internal sealed class ButtonBoxView : UserControl
     {
         settings.KnobHost = address;
         settings.Save();
-        knob.Link.Host = address;
+        if (settings.KnobOnNetwork) knob.Link.Host = address;
         knobState.Text = F("Knob found at {0}", address);
+    }
+
+    /// <summary>The knob's ways: USB (Automatic, or a COM port), or the network.</summary>
+    private void FillKnob()
+    {
+        fillingKnob = true;
+        knobVia.Items.Clear();
+        knobVia.Items.Add(new ComboBoxItem { Content = T("USB: Automatic"), Tag = "" });
+        var ports = SerialPorts.List();
+        if (settings.KnobPort.Length > 0 && !ports.Any(p => p.Port == settings.KnobPort)) ports.Add(new SerialPorts.Info(settings.KnobPort, ""));
+        foreach (var p in ports) knobVia.Items.Add(new ComboBoxItem { Content = "USB: " + p.Display, Tag = p.Port });
+        knobVia.Items.Add(new ComboBoxItem { Content = T("Network (WiFi)"), Tag = "net" });
+        string now = settings.KnobOnNetwork ? "net" : settings.KnobPort;
+        knobVia.SelectedItem = knobVia.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == now) ?? knobVia.Items[0];
+        fillingKnob = false;
     }
 
     /// <summary>The box's port list: Automatic, then every COM port there is.</summary>
@@ -249,9 +287,11 @@ internal sealed class ButtonBoxView : UserControl
         connection.Text = engine.Link.Port is { } port
             ? F("Box connected on {0} (firmware {1})", port, engine.Link.Firmware ?? "?")
             : engine.Link.Problem is { } why ? F("Box not connected: {0}", why) : T("Box not connected: plug its USB-C into this PC");
-        knobState.Text = knob.Link.Firmware is { } fw ? F("Knob connected at {0} (firmware {1})", settings.KnobHost, fw) : F("Knob not connected at {0}: Search finds it", settings.KnobHost);
+        knobState.Text = knob.Link.Firmware is { } fw ? F("Knob connected on {0} (firmware {1})", knob.Link.Where ?? "?", fw)
+            : settings.KnobOnNetwork ? F("Knob not connected at {0}: Search finds it", settings.KnobHost)
+            : knob.Link.Problem is { } knobWhy ? F("Knob not connected: {0}", knobWhy) : T("Knob not connected: plug its USB-C into this PC");
         update.Content = F("Update the knob to {0}", KnobSync.BundledFirmware);
-        update.Visibility = knob.Link.Firmware == KnobSync.BundledFirmware ? Visibility.Collapsed : Visibility.Visible;
+        update.Visibility = !settings.KnobOnNetwork || knob.Link.Firmware == null || knob.Link.Firmware == KnobSync.BundledFirmware ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // ---- live ----
@@ -543,11 +583,23 @@ internal sealed class ButtonBoxView : UserControl
         s.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 2) });
         var box = new TextBox { Text = value, ToolTip = hint };
         AutomationProperties.SetName(box, label);
+        // sent to the box and the knob as it's typed (a moment after the last key), the tab redrawn once it's left
+        var typing = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        string saved = value;
+        typing.Tick += (_, _) =>
+        {
+            typing.Stop();
+            if (box.Text.Trim() == saved || !profiles.Contains(p)) return;
+            saved = box.Text.Trim();
+            set(saved);
+            Save(p);
+        };
+        box.TextChanged += (_, _) => { typing.Stop(); typing.Start(); };
         box.LostKeyboardFocus += (_, _) =>
         {
+            typing.Stop();
             if (box.Text.Trim() == value) return;
-            set(box.Text.Trim());
-            if (profiles.Contains(p)) Save(p);
+            if (box.Text.Trim() != saved) { saved = box.Text.Trim(); set(saved); if (profiles.Contains(p)) Save(p); }
             Dispatcher.BeginInvoke(Render);
         };
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Keyboard.ClearFocus(); };
@@ -623,6 +675,22 @@ internal sealed class ButtonBoxView : UserControl
             text.Children.Add(new TextBlock { Text = set ? a!.Summary() : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
             row.Children.Add(text);
             s.Children.Add(row);
+        }
+        if (c.Kind == ControlKind.Button)
+        {
+            s.Children.Add(new TextBlock { Text = T("Name on the touchscreen"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 2) });
+            var name = new TextBox { Text = p.ButtonNames.GetValueOrDefault(c.Id) ?? "", ToolTip = T("Shown on the strip along the touchscreen's bottom, lit while the button is held (empty: its number)") };
+            AutomationProperties.SetName(name, T("Name on the touchscreen"));
+            var typing = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            typing.Tick += (_, _) =>
+            {
+                typing.Stop();
+                if (string.IsNullOrWhiteSpace(name.Text)) p.ButtonNames.Remove(c.Id); else p.ButtonNames[c.Id] = name.Text.Trim();
+                Save(p);
+                DrawFace();
+            };
+            name.TextChanged += (_, _) => { typing.Stop(); typing.Start(); };
+            s.Children.Add(name);
         }
         s.Children.Add(Ui.Note(c.Kind switch
         {

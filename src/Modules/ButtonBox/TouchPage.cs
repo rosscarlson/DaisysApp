@@ -25,7 +25,10 @@ internal sealed record TouchPicture(BitmapSource Normal, BitmapSource Lit, List<
 /// </summary>
 internal static class TouchPage
 {
-    public const int W = 480, H = 320, TabH = 40;
+    public const int W = 480, H = 320, TabH = 40, StripH = 28, StripGap = 6;
+
+    /// <summary>Where the strip of the 4 push buttons starts (the bottom of every page).</summary>
+    public const double StripY = H - StripH - StripGap;
 
     private static readonly Color Acc = Color.FromRgb(255, 48, 32), Sec = Color.FromRgb(30, 178, 230),
         Navy = Color.FromRgb(12, 70, 160), Tile = Color.FromRgb(10, 22, 40), Empty = Color.FromRgb(16, 16, 20),
@@ -42,7 +45,7 @@ internal static class TouchPage
     {
         int cols = Math.Clamp(s.Columns, 1, 8), rows = Math.Clamp(s.Rows, 1, 6);
         const double gap = 8, top = TabH + 8;
-        double w = (W - gap * (cols + 1)) / cols, h = (H - top - gap * rows) / rows;
+        double w = (W - gap * (cols + 1)) / cols, h = (StripY - top - gap * rows) / rows;
         return new Rect(gap + cell % cols * (w + gap), top + cell / cols * (h + gap), w, h);
     }
 
@@ -66,6 +69,7 @@ internal static class TouchPage
                 if (!lit) zones.Add(('c', c.ToString(CultureInfo.InvariantCulture), r));
                 ButtonTile(d, r, b, lit);
             }
+            Strip(d, p, lit, lit ? null : zones);
         });
         return new TouchPicture(Draw(false), Draw(true), zones);
     }
@@ -116,30 +120,49 @@ internal static class TouchPage
             }
 
             const double x0 = 100, width = W - x0 - 10;
-            // buttons
-            Label(d, T("Buttons"), 120);
-            double bw = (width - 3 * 8) / 4;
-            for (int i = 0; i < 4; i++) Part($"Button{i + 1}", new Rect(x0 + i * (bw + 8), 104, bw, 34), (i + 1).ToString(CultureInfo.InvariantCulture), false);
-            // switches: up over down
-            Label(d, T("Switches"), 175);
+            // switches: up over down (the buttons are the strip at the bottom)
+            Label(d, T("Switches"), 131);
             double sw = (width - 7 * 6) / 8;
             for (int i = 0; i < 8; i++)
             {
                 double x = x0 + i * (sw + 6);
-                Part($"Toggle{i + 1}Up", new Rect(x, 148, sw, 26), $"{i + 1}▲", false);
-                Part($"Toggle{i + 1}Down", new Rect(x, 177, sw, 26), $"{i + 1}▼", false);
+                Part($"Toggle{i + 1}Up", new Rect(x, 104, sw, 26), $"{i + 1}▲", false);
+                Part($"Toggle{i + 1}Down", new Rect(x, 133, sw, 26), $"{i + 1}▼", false);
             }
             // knobs: turn right over press over turn left
-            Label(d, T("Knobs"), 254);
+            Label(d, T("Knobs"), 211);
             for (int i = 0; i < 8; i++)
             {
                 double x = x0 + i * (sw + 6);
-                Part($"Knob{i + 1}Right", new Rect(x, 214, sw, 24), "▶", true);
-                Part($"Knob{i + 1}Press", new Rect(x, 241, sw, 26), (i + 1).ToString(CultureInfo.InvariantCulture), false);
-                Part($"Knob{i + 1}Left", new Rect(x, 270, sw, 24), "◀", true);
+                Part($"Knob{i + 1}Right", new Rect(x, 172, sw, 24), "▶", true);
+                Part($"Knob{i + 1}Press", new Rect(x, 199, sw, 26), (i + 1).ToString(CultureInfo.InvariantCulture), false);
+                Part($"Knob{i + 1}Left", new Rect(x, 228, sw, 24), "◀", true);
             }
+            Strip(d, p, lit, lit ? null : zones);
         });
         return new TouchPicture(Draw(false), Draw(true), zones);
+    }
+
+    /// <summary>A push button's name on the strip.</summary>
+    public static string ButtonName(BoxProfile p, int i) =>
+        p.ButtonNames.TryGetValue($"Button{i}", out var n) && !string.IsNullOrWhiteSpace(n) ? n.Trim() : F("Button {0}", i);
+
+    /// <summary>The strip along the bottom of every page: the 4 push buttons under the screen, each lit (red) while
+    /// it's held.</summary>
+    private static void Strip(DrawingContext d, BoxProfile p, bool lit, List<(char, string, Rect)>? zones)
+    {
+        const double gap = 8;
+        double w = (W - gap * 5) / 4;
+        for (int i = 0; i < 4; i++)
+        {
+            var r = new Rect(gap + i * (w + gap), StripY, w, StripH);
+            zones?.Add(('l', $"Button{i + 1}", r));
+            d.DrawRoundedRectangle(Brush(lit ? Acc : Tile), new Pen(Brush(lit ? Acc : Navy), 1.2), Inset(r, 0.6), 7, 7);
+            string name = ButtonName(p, i + 1);
+            double size = 13;
+            while (size > 8 && Text(name, size, Black, White).WidthIncludingTrailingWhitespace > r.Width - 10) size--;
+            Centred(d, Text(name, size, Black, lit ? White : Sec), r.X + r.Width / 2, r.Y + r.Height / 2);
+        }
     }
 
     private static void Label(DrawingContext d, string s, double y) => Spaced(d, s.ToUpperInvariant(), 16, y, 9, Grey, 1.2, centre: false);

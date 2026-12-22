@@ -44,7 +44,11 @@ it's changed), its **Name** (its tab), **Columns** and **Rows** (up to 8 × 6), 
 Click a button there (double-click: Change…) for its **Name**, **Icon…** and what it does when **Touched** (Button2Key's
 window; a touch is a short press). Each profile has its own pages; a profile coming into use shows its first.
 
-**STATUS** is the same in every profile: the profile in use, and every button, switch (up / down) and knob (turn right,
+Along the bottom of every page (STATUS too) is a strip for the **4 push buttons** under the screen: their names (click
+a button on the box's face: **Name on the touchscreen**; empty: "Button 1"), each lit red while it's held. Names
+reach the box and the knob a moment after the last key.
+
+**STATUS** is the same in every profile: the profile in use, and every switch (up / down) and knob (turn right,
 press, turn left), lit red while it's held (cyan for a moment when a knob turns).
 
 Drawn here in the knob's look (black, cyan and navy, red for what's pressed) and sent to the box as pictures: each page,
@@ -53,7 +57,7 @@ switched off, and gets them again when the app finds it.
 
 ### The round knob
 
-The big knob at the bottom (a 1.28" round screen with its own ESP32-S3, on WiFi) picks the **profile in use**: each
+The big knob at the bottom (a 1.28" round screen with its own ESP32-S3, on its own USB cable or WiFi) picks the **profile in use**: each
 profile with **A page on the knob** ticked is a page there, in the profiles' order (**Up** / **Down** under the
 profiles change it, for the list and the knob). Turn the knob to browse the pages, press to load one: the app makes it
 the profile in use, and everything (the buttons, later the touchscreen) changes with it. After 8 s of browsing the knob
@@ -70,11 +74,14 @@ while ButtonBox is on and the app isn't the window in front. The arrows order th
 A page is drawn here in the look designed for the knob (black, the cyan-to-navy ring, a red marker where the page is
 among the others, its icon, its name, the line under it, a dot per page, PRESS TO LOAD or IN USE) and sent to the knob
 as a picture; the profile card shows it (its name, **Subtext**, **Pick an icon…**: the icon library Button2Key
-Remote uses), and the box's face shows the page in use. **Knob** under the on / off switch is its address
-(`bbknob.local`, or an IP address), with whether it's connected; **Search** looks for it on this PC's networks (its
-name, then every address on port 8271) and uses the one it finds (a menu when there are more). **Turn the knob the
+Remote uses), and the box's face shows the page in use. **Knob** under the on / off switch is how it's connected:
+**USB: Automatic** (the default: every Espressif port in USB-Serial/JTAG mode is asked), a COM port, or **Network
+(WiFi)**: its address (`bbknob.local`, or an IP address) and **Search**, which looks for it on this PC's networks (its
+name, then every address on port 8271) and uses the one it finds (a menu when there are more). The line under it says
+where it's connected, or why not. **Turn the knob the
 other way** (on: it browsed backwards as built) is sent to it (firmware 1.3); **Update the knob to …** (when it isn't on the firmware that came with
-the app, or not connected) sends that firmware over WiFi, and the knob restarts with it.
+the app; on the network only) sends that firmware over WiFi, and the knob restarts with it. On USB it's flashed
+with esptool (the ButtonBox repo).
 
 **On / off** switches off what the app sends (keys, macros…); joystick buttons are the box's own and keep working.
 **⟳** looks for the box again (it's also looked for when any COM port comes or goes). Beside it, the box's port:
@@ -100,8 +107,10 @@ each one, or on the port set in the tab. The same USB is the box's joystick (128
 
 The firmware is in the ButtonBox repo (`firmware/buttonbox`).
 
-**The knob** is reached over the network: a TCP connection to its port 8271 (made again after a failure, 5 s doubling
-to a minute, through Core's `RetryGuard`). Lines; its firmware is the ButtonBox repo's `firmware/knob`:
+**The knob** is reached over its USB cable (a COM port of Espressif's, PID 1001, firmware 1.4 on; looked for again
+when a COM port comes) or the network (a TCP connection to its port 8271), made again after a failure (5 s doubling to
+a minute, through Core's `RetryGuard`). The same lines either way; over USB a picture's bytes go 1024 at a time, each
+after the knob's `more` (firmware 1.5: its USB port drops what comes faster than it's stored). Lines; its firmware is the ButtonBox repo's `firmware/knob`:
 
 | From | Line | |
 |---|---|---|
@@ -124,7 +133,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 
 | File | |
 |---|---|
-| `%APPDATA%\DaisysApp\ButtonBox.json` | On / off, the profile in use, auto-switching, the knob's address (`KnobHost`), `KnobReverse`, the box's port (`BoxPort`, empty: Automatic) |
+| `%APPDATA%\DaisysApp\ButtonBox.json` | On / off, the profile in use, auto-switching, the knob's way (`KnobOnNetwork`, `KnobPort`: empty = USB Automatic) and address (`KnobHost`), `KnobReverse`, the box's port (`BoxPort`, empty: Automatic) |
 | `%APPDATA%\DaisysApp\ButtonBox\Profiles\<name>.json` | One file per profile: its games and what each input does (Button2Key's action format) |
 
 ```json
@@ -154,7 +163,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | `KnobPage.cs` | A knob page drawn (the v3 look), and as runs for the knob |
 | `KnobSync.cs` | The knob's pages (profiles, and the profile in use's functions) kept as the profiles are: drawn and sent only when they change; a page picked → the profile in use, a function → its action (`BoxEngine.Fire`); the firmware update |
 | `Firmware\knob.bin` | The knob's firmware (the ButtonBox repo's `firmware/knob`, built) |
-| `KnobLink.cs` | The knob's TCP connection (Core's `RetryGuard`); Search |
+| `KnobLink.cs` | The knob's connection, USB or TCP (Core's `RetryGuard`); Search |
 | `TouchPage.cs` | A touchscreen page drawn (a page of buttons, STATUS; normal and lit, with its zones), and as runs |
 | `TouchSync.cs` | The touchscreen's pages kept as the profile in use is: drawn and sent only when they change; a touch → its action |
 | `IconLibrary.cs`, `IconPickerWindow.cs` (`DaisysApp.Controllers/Icons/`) | The icon library (Button2Key Remote's until 4.29.1b) |

@@ -2,7 +2,7 @@
 
 Read only when working in this folder. Keep it short.
 
-## Where things stand (2026-12-09)
+## Where things stand (2026-12-22)
 
 - **4.29.1a (new):** the user asked for a Stream Deck-like sub-tab for their ESP32-S3 button box (hardware, firmware and
   wiring: `D:\OneDrive\Code\Windows\ButtonBox`), between Button2Key and ForzaWheel, reusing Button2Key's assignment code
@@ -40,3 +40,11 @@ Read only when working in this folder. Keep it short.
 - Tested: DaisysDev (tab, port list, page on the face); pages rendered to PNG by reflection
   (`%LOCALAPPDATA%\Temp\bbtest\render`). Not tried: firmware 2.0 on the box (its USB hung after the 1200-baud touch;
   needs a replug), touch calibration, Search on the LAN (the knob had no WiFi: needs the password again).
+- **4.32.0e (2026-12-22):** the user asked: the knob on USB instead of WiFi (it's powered by its own cable to the PC),
+  touched buttons lit while pressed, edits in sync live both ways, and a strip of the 4 push buttons' names on every
+  page, lit while held. Done: `KnobLink` has a `Wire` (TCP or USB; USB Automatic asks PID 1001 ports), settings
+  `KnobOnNetwork` / `KnobPort` (default USB Automatic); knob 1.5 paces pictures with `more` (without it the picture
+  broke: HWCDC drops on overflow); `BoxProfile.ButtonNames`; fields save 400 ms after the last key. Box firmware 2.1:
+  lit while held, MADCTL 0x28 (red/blue were swapped).
+- Tested in DaisysDev with the real box and knob (see docs/UNTESTED.md). **Touch reports nothing**: its pins were never
+  settled (the AITRIP's 9-pin header has none), so the box → app direction (tabs, taps) is untried.

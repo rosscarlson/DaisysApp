@@ -16,7 +16,7 @@ namespace DaisysApp.Applets.ButtonBox;
 internal sealed class KnobSync : IDisposable
 {
     /// <summary>The firmware in the module's folder (<c>Firmware\knob.bin</c>, the ButtonBox repo's <c>firmware/knob</c>).</summary>
-    public const string BundledFirmware = "1.3";
+    public const string BundledFirmware = "1.5";
 
     private static readonly Logging.Logger log = Logging.Log.Here;
 
@@ -39,7 +39,7 @@ internal sealed class KnobSync : IDisposable
     public KnobSync(ButtonBoxSettings settings)
     {
         this.settings = settings;
-        Link = new KnobLink(settings.KnobHost);
+        Link = new KnobLink(settings.KnobOnNetwork ? settings.KnobHost : null, settings.KnobPort);
         Link.Changed += Push;
         Link.Received += Received;
     }
@@ -160,6 +160,7 @@ internal sealed class KnobSync : IDisposable
     /// <summary>Sends the module's knob firmware to the knob's /update (its HTTP OTA); it restarts with it.</summary>
     public async Task<string> UpdateFirmware()
     {
+        if (!settings.KnobOnNetwork) return T("The knob is updated over WiFi: it's on USB");
         string file = Path.Combine(Path.GetDirectoryName(typeof(KnobSync).Assembly.Location)!, "Firmware", "knob.bin");
         try
         {
