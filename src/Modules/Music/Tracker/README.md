@@ -2,9 +2,9 @@
 
 *A tool of the [Music](../README.md) module.*
 
-Open a song (**Open…**, or drop the file on the tab: MP3, M4A, AAC, FLAC, WAV, WMA, OGG…) and it's split into six
-instruments: **vocals, guitar, piano, bass, drums** and **other** (everything else: horns and sax, strings, synths…).
-Each gets a row:
+Open a song (**Open…**, or drop the file on the tab: MP3, M4A, AAC, FLAC, WAV, WMA, OGG…) and it's split into
+instruments: **sax, vocals, guitar, piano, bass, drums** and **other** (everything else: strings, synths, other
+horns…). Each gets a row:
 
 - **M** mutes it, **S** solos it (several can be soloed), its slider sets its volume (0–150%; double-click for 100%).
 - Its **lane** shows how loud it is along the song (dimmed while it isn't heard). **Click** a lane to play from there;
@@ -40,9 +40,30 @@ overlap by a quarter and are cross-faded; each instrument is saved as it's finis
 all six), with its loudness for the lanes. Splitting shows a bubble in the title bar (Settings: **Title bar bubble
 while splitting**).
 
+## Sax
+
+The model has no sax (or any wind) stem: a sax comes out in **Other**, and partly in **Guitar**. So after the split
+(`LeadSplit`, in the same second copy, on one core) the lead line is taken out of those two into **Sax**:
+
+- Other is cut into 93 ms frames every 23 ms (STFT) (alone, so a real guitar's part can't take over). Each frame scores every pitch from 65 Hz (a
+  baritone's low A) to 1500 Hz (a soprano's altissimo), in 20-cent steps, by its first ten harmonics (the points half
+  way between count against it, so an octave too low loses); a Viterbi path through the scores follows the strongest
+  line, an octave's jump costing about half.
+- Where the path's note holds at least 40% of the frame's sound (by its harmonics), is steady (within a semitone of
+  its neighbours) and isn't near silence, there's a lead; gaps and blips under 70 ms are smoothed over, and it fades
+  in and out over 46 ms.
+- Each harmonic's peak is found in each channel of each instrument near where it should be, and kept as much as it
+  stands above the valleys beside it (a Wiener-like gain on ±2 bins). What's kept goes to Sax, the rest stays: every
+  instrument still adds up to the song.
+
+A sax playing one note at a time is what it follows: whatever leads (a trumpet, a synth's solo) lands there too, and
+the breath and the start of each note mostly stay in Other. About 5 s a minute of song. A song split before is done
+when it's opened (**Finding the sax**); `song.json`'s `Sax` is the way's version, and a newer one does it again (the
+old Sax put back into Other first). Splits run at below-normal priority.
+
 ## Playing
 
-The six WAVs are read in step and mixed at their volumes (changes ramp over a buffer, so nothing clicks), through
+The WAVs are read in step and mixed at their volumes (changes ramp over a buffer, so nothing clicks), through
 SoundTouch (C# port, LGPL-2.1) only when the speed or key isn't the song's, out through WASAPI (shared, 80 ms).
 
 ## Code
@@ -53,9 +74,10 @@ SoundTouch (C# port, LGPL-2.1) only when the speed or key isn't the song's, out 
 | `TrackerView.cs` | The tab: the song, the mixer (transport, a row and a lane per instrument, the timeline over the lanes), Practice, Songs |
 | `TrackerSettingsView.cs` | Settings → Music → Tracker: Split on, the GPU pack (Download with its progress, Remove), the songs' size |
 | `TrackerSettings.cs` | `MusicTracker.json`: engine, output, master, speed, key, tune, the last song, shortcuts |
-| `Songs.cs` | `Stems` (the model's six, their names and colours), `MusicPaths`, `Song` (a split song's folder and `song.json`: its mix and loop) |
-| `Separator.cs` | One split at a time: the model's download, `SeparateTask` run in a second copy, its progress file followed, cancel; the song's name from its tags |
-| `SeparateTask.cs` | In the second copy: ONNX Runtime pointed at its DLL (the module's CPU build, or the GPU pack's), the song decoded, the model run window by window, the WAVs, `peaks.bin` and `result.json` written |
+| `LeadSplit.cs` | Sax: the lead followed (salience, Viterbi, voicing) and lifted out of Other and Guitar (STFT masks; its own FFT) |
+| `Songs.cs` | `Stems` (the model's six and Sax, their names and colours), `MusicPaths`, `Song` (a split song's folder and `song.json`: its mix and loop) |
+| `Separator.cs` | One split at a time: the model's download, `SeparateTask` run in a second copy, its progress file followed, cancel; Sax after (or for an older song); the song's name from its tags |
+| `SeparateTask.cs` | In the second copy (below-normal priority; `sax <folder>` runs only `LeadSplit`): ONNX Runtime pointed at its DLL (the module's CPU build, or the GPU pack's), the song decoded, the model run window by window, the WAVs, `peaks.bin` and `result.json` written |
 | `Downloads.cs` | `Download.File` (checked against its SHA-256), `Model`, `GpuPack` (the wheels found on PyPI, their DLLs unpacked) |
 | `StemPlayer.cs` | The player: `Mixer` (the WAVs read in step, volumes, mute / solo, the loop), `Touch` (SoundTouch), WASAPI |
 | `Lanes.cs` | `Lane` (an instrument's loudness, drawn once per size) and `Timeline` (the loop, the play position; click to seek, drag to loop) |

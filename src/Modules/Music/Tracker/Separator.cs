@@ -69,6 +69,9 @@ public sealed class Separator
                 Set(T("Cancelled"), null);
                 return null;
             }
+            // (tried once: a song it fails on plays without a Sax lane)
+            song.Sax = LeadSplit.Version;
+            song.Save();
             if (result is not { Ok: true })
             {
                 log.Warn("Music → Tracker: split failed: " + (result?.Note ?? "no result (exit " + run.Result + ")"));
@@ -80,6 +83,7 @@ public sealed class Separator
             song.Engine = result.Engine;
             song.SplitSeconds = result.Seconds;
             song.Save();
+            await TakeSax(song);
             log.Info($"Music → Tracker: split {song.Title} ({song.Duration:0} s) on the {result.Engine.ToUpperInvariant()} in {result.Seconds:0.0} s"
                 + (result.Note != null ? " (" + result.Note + ")" : ""));
             Set(result.Note != null && result.Engine == "cpu" && gpu ? T("Split on the CPU: the GPU couldn't be used") : "", null);
@@ -103,6 +107,61 @@ public sealed class Separator
             Title = null;
             folder = null;
             Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Takes the sax out of a song's Other (<see cref="LeadSplit"/>), for a song split before there was a Sax lane or by an
+    /// older way: a few seconds, on one core at low priority. False if it couldn't (the song plays without a Sax lane).
+    /// </summary>
+    public async Task<bool> FindSax(Song song)
+    {
+        if (Busy) return false;
+        Busy = true;
+        Title = song.Title;
+        cancel = new CancellationTokenSource();
+        try { return await TakeSax(song); }
+        finally
+        {
+            Busy = false;
+            Title = null;
+            Set("", null);
+        }
+    }
+
+    private async Task<bool> TakeSax(Song song)
+    {
+        var log = Logging.Log.Here;
+        string doing = T("Finding the sax");
+        Set(doing, 0);
+        string folder = song.Folder, json = Path.Combine(folder, "sax.json");
+        try
+        {
+            try { File.Delete(json); } catch { }
+            var run = ModuleTasks.RunAsync<SeparateTask>(new[] { "sax", folder }, elevated: false);
+            while (!run.IsCompleted)
+            {
+                await Task.WhenAny(run, Task.Delay(400));
+                if (ReadProgress(folder) is { } p) Set(doing, p);
+            }
+            await run;
+            SeparationResult? result = null;
+            try { result = JsonSerializer.Deserialize<SeparationResult>(File.ReadAllText(json)); } catch { }
+            // (tried once: a song it fails on plays without a Sax lane)
+            song.Sax = LeadSplit.Version;
+            song.Save();
+            if (result is not { Ok: true })
+            {
+                log.Warn("Music → Tracker: couldn't find the sax in " + song.Title + ": " + (result?.Note ?? "no result (exit " + run.Result + ")"));
+                return false;
+            }
+            log.Info($"Music → Tracker: sax taken out of {song.Title} in {result.Seconds:0.0} s ({result.Note})");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.Error("Music → Tracker: finding the sax in " + song.Title, ex);
+            return false;
         }
     }
 

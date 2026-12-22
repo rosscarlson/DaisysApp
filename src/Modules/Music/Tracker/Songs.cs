@@ -21,10 +21,14 @@ public static class Stems
         new("vocals", T("Vocals"), "#E05A70"),
         new("guitar", T("Guitar"), "#50B860"),
         new("piano", T("Piano"), "#4A9AE0"),
+        new(LeadSplit.Id, T("Sax"), "#E8C040"),
     };
 
-    /// <summary>The order the lanes are shown in: vocals first, as the one most often turned off.</summary>
-    public static readonly int[] Shown = { 3, 4, 5, 1, 0, 2 };
+    /// <summary>How many of <see cref="All"/> the model gives; the rest are made from them (Sax from Other: LeadSplit).</summary>
+    public const int FromModel = 6;
+
+    /// <summary>The order the lanes are shown in: the sax and vocals first, as the ones most often turned off.</summary>
+    public static readonly int[] Shown = { 6, 3, 4, 5, 1, 0, 2 };
 }
 
 /// <summary>Where the module keeps what it downloads and makes (%LOCALAPPDATA%\DaisysApp\Music).</summary>
@@ -53,16 +57,22 @@ public sealed class Song
     public double LoopStart { get; set; } = -1;
     public double LoopEnd { get; set; } = -1;
     public bool Loop { get; set; }
+    /// <summary>Which <see cref="LeadSplit.Version"/> took the sax out of Other (0: not yet).</summary>
+    public int Sax { get; set; }
 
     [JsonIgnore]
     public string Folder => Path.Combine(MusicPaths.Songs, Id);
     [JsonIgnore]
     public double Duration => Frames / (double)SeparateTask.Rate;
 
-    /// <summary>Whether every instrument's file is there and the split finished.</summary>
+    /// <summary>Whether the model's instruments are all there and the split finished (Sax is made when it's opened, if need be).</summary>
     [JsonIgnore]
     public bool Complete =>
-        Frames > 0 && Stems.All.All(s => File.Exists(Path.Combine(Folder, s.Id + ".wav")));
+        Frames > 0 && Stems.All.Take(Stems.FromModel).All(s => File.Exists(Path.Combine(Folder, s.Id + ".wav")));
+
+    /// <summary>Whether the sax still has to be taken out of Other (a song split before 4.32.0e, or by an older way).</summary>
+    [JsonIgnore]
+    public bool NeedsSax => Sax < LeadSplit.Version;
 
     public double Volume(string stem) => Volumes.TryGetValue(stem, out var v) ? v : 1.0;
 
