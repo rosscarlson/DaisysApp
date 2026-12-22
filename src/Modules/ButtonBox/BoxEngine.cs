@@ -123,9 +123,8 @@ internal sealed class BoxEngine : IDisposable
     /// <summary>The joystick buttons of the profile in use, for the box.</summary>
     private IReadOnlyList<string> MapLines()
     {
-        // the switches fitted upside down: the box swaps their Up and Down itself (firmware 2.3)
-        // and the knobs turning the wrong way, the screen's brightness, on or off (2.4)
-        var lines = new List<string> { $"tflip {settings.FlippedSwitches}", $"kflip {settings.FlippedKnobs}", $"bright {settings.Brightness}",
+        // the screen's brightness, on or off (2.4); which way the switches and knobs read is the box's own (2.5)
+        var lines = new List<string> { $"bright {settings.Brightness}",
             settings.ScreenOff ? "screen off" : "screen on", "map clear" };
         // the System profile: every input its own button, whatever its file says (nothing's set in it)
         if (Active() is { IsSystem: true })

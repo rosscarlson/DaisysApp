@@ -27,6 +27,7 @@ public sealed class ButtonBoxApplet : IApplet
         knob = new KnobSync(settings);
         touch = new TouchSync(settings, engine.Link);
         engine.Link.Preferred = settings.BoxPort;
+        engine.Link.Off = knob.Link.Off = !settings.Enabled;
         view = new ButtonBoxView(settings, engine, knob, touch, profiles);
     }
 

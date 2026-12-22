@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0l** (local)
+- **Gaming → ButtonBox: which way the switches and knobs read is the box's alone.** Its firmware 2.5 swaps every
+  switch and knob as wired (they all read backwards); one still wrong is fixed on the System profile's switches' or
+  knobs' page (move it, press knob 8), kept in the box. The Invert boxes are gone (the app doesn't send its own any
+  more).
+- **Off** (top left) lets go of the box and the knob: both USB ports are free; On finds them again.
+
 **4.32.0k** (local)
 - **Gaming → ButtonBox: every touchscreen page has its name across the top** ("Page 2" when it has none).
 - **The System profile has 3 pages** (Buttons 1–3): all inputs, the switches, the knobs. On the switches' or knobs'

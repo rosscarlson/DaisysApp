@@ -46,11 +46,12 @@ internal sealed class TouchSync
         };
     }
 
-    /// <summary>The box's switches or knobs inverted from its System pages (settings changed and saved).</summary>
+    /// <summary>Which of the box's switches or knobs it reads the other way changed (from its System pages).</summary>
     public event Action? FlipsChanged;
 
-    // the switch (1–8) and knob used last on the System pages, to invert with knob 8's press
-    private int lastSwitch, lastKnob;
+    // the switch (1–8) and knob used last on the System pages, to invert with knob 8's press; the ones the box reads
+    // the other way (its "flips", firmware 2.5: the box keeps them)
+    private int lastSwitch, lastKnob, invSwitches, invKnobs;
 
     private void Pressed(string id)
     {
@@ -68,13 +69,8 @@ internal sealed class TouchSync
         {
             int n = Shown == 1 ? lastSwitch : lastKnob;
             if (n < 1) return;
-            int bit = 1 << (n - 1);
-            if (Shown == 1) settings.FlippedSwitches ^= bit; else settings.FlippedKnobs ^= bit;
-            settings.Save();
             log.Info($"Touchscreen: {(Shown == 1 ? "switch" : "knob")} {n} inverted");
-            link.Send(new[] { Shown == 1 ? $"tflip {settings.FlippedSwitches}" : $"kflip {settings.FlippedKnobs}" });
-            Push();
-            FlipsChanged?.Invoke();
+            link.Send(new[] { (Shown == 1 ? "tinv " : "kinv ") + n });  // the box answers "flips"
             return;
         }
         // "Toggle3Up", "Knob5Left"
@@ -117,10 +113,10 @@ internal sealed class TouchSync
         var p = inUse!;
         var strip = string.Join('|', TouchPage.PageNames(p));
         string key = p.IsSystem
-            ? $"system {i} {settings.FlippedSwitches} {settings.FlippedKnobs}\n{strip}"
+            ? $"system {i} {invSwitches} {invKnobs}\n{strip}"
             : $"{i}\n{strip}\n{JsonSerializer.Serialize(p.Screens[i], ProfileStore.Options)}";
         if (drawn.TryGetValue(i, out var d) && d.Key == key) return d;
-        var picture = p.IsSystem ? TouchPage.Status(p, i, settings.FlippedSwitches, settings.FlippedKnobs) : TouchPage.Buttons(p, i);
+        var picture = p.IsSystem ? TouchPage.Status(p, i, invSwitches, invKnobs) : TouchPage.Buttons(p, i);
         return drawn[i] = (key, picture);
     }
 
@@ -133,6 +129,7 @@ internal sealed class TouchSync
             sentCount = sentShown = -1;
             shownFor = null;
             sentFor = link.Connection;
+            link.Send(new[] { "flips" });
         }
         if (sentCount != Count) { link.Send(new[] { $"tpages {Count}" }); sentCount = Count; }
         for (int i = 0; i < Count; i++)
@@ -153,7 +150,19 @@ internal sealed class TouchSync
     private void Received(string line)
     {
         var f = line.Split(' ');
-        if (f[0] == "tpage" && f.Length > 1 && int.TryParse(f[1], out int page))
+        if (f[0] == "flips" && f.Length > 2 && int.TryParse(f[1], out int ts) && int.TryParse(f[2], out int ks))
+        {
+            void Set()
+            {
+                if (ts == invSwitches && ks == invKnobs) return;
+                invSwitches = ts;
+                invKnobs = ks;
+                Push();
+                FlipsChanged?.Invoke();
+            }
+            if (ui != null) ui.Post(_ => Set(), null); else Set();
+        }
+        else if (f[0] == "tpage" && f.Length > 1 && int.TryParse(f[1], out int page))
         {
             Shown = sentShown = page;
             ShownChanged?.Invoke();

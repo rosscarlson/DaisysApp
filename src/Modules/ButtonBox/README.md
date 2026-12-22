@@ -32,15 +32,17 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
    name, here and on the knob: typing a new one renames it), **Subtext** (the line under the name on the knob), its
    **Games** (program names, or **Select App**): a game starting picks its profile (the setting for that is to move
    elsewhere; it stays on). Under them, its page on the round knob: click it for its icon. The tray menu lists the
-   profiles too. **Export…** saves every profile and the box's settings (Invert, the knob's direction, brightness) to
+   profiles too. **Export…** saves every profile and the box's settings (the knob's direction, brightness) to
    one .zip; **Import…** on another PC loads them (a profile of the same name replaced; that PC's ports kept).
 4. **System** (always there, first unless moved; can't be renamed or deleted) is the box's own profile: nothing is set
    in it, every input is its own joystick button (1–44, as numbered), and the touchscreen shows the box's inputs, lit
    while they're used, to check the box by: all of them (Button 1), the switches (Button 2), the knobs (Button 3). On
    the switches' or knobs' page, move a switch or turn a knob, then press **knob 8**: it's inverted in the box itself
-   (as **Invert**), so it reads right without the app too; inverted ones are marked INV.
+   (its own setting, the only one: firmware 2.5), so it reads right in games and without the app too; inverted ones
+   are marked INV.
 
-**ButtonBox** at the top of the tab: **On** / **Off**, ↻ (look for the box again) and the gear (**ButtonBox
+**ButtonBox** at the top of the tab: **On** / **Off** (Off lets go of the box and the knob: their USB ports are free
+for anything else, and both lines say **Off**), ↻ (look for the box again) and the gear (**ButtonBox
 connections**: the box's port, **Automatic** or a COM port; the knob's, below). Under them, **Box** and **Knob**:
 **Connected: COM3 (2.4)** (the port and its firmware) or **Disconnected** (hover for why).
 
@@ -65,9 +67,10 @@ window; a touch is a short press). Each profile has its own pages; a profile com
 Without the app (nothing heard for 12 s) the box shows its own test screen: the last input (pressed or let go), what's
 held, and "Waiting for Daisy's App"; the knob shows an analog clock and ignores turns and presses until the app is back.
 
-A switch fitted upside down, or a knob turning the wrong way: click it on the box's face, **Invert**. It's the box's
-setting, not a profile's: the box swaps Up and Down (`tflip`) or Left and Right (`kflip`, firmware 2.4) itself, for
-games and the app alike.
+A switch or knob reading the wrong way: in the System profile, its page (Button 2 or 3), move it, press knob 8. The
+box keeps which way each reads (firmware 2.5: every switch and knob is swapped as wired, and `tinv <n>` / `kinv <n>`
+swap one back), for games and the app alike; the app has no setting of its own for it (the Invert boxes went in
+4.32.0l).
 
 Along the bottom of every page is a strip for the **4 push buttons** under the screen: the pages' names ("Page 2"
 when it has none), the page showing marked, each lit red while its button is held. Names reach the box and the knob a
@@ -131,7 +134,7 @@ each one, or on the port set in the tab. The same USB is the box's joystick (128
 | Box | `tap <page> <cell>`, `tpage <page>` | a button touched (its action is done here), a tab touched (none sent since 4.32.0j) |
 | Box | `more` | firmware 2.2 on: send the picture's next 2048 bytes (its USB port drops what comes faster) |
 | PC | `ping` → `pong` | every 5 s; 12 s without a line and the box shows its test screen |
-| PC | `tflip <mask>` | switches fitted upside down (bit 0 = Switch 1), sent with the map; the box keeps it |
+| PC | `tinv <n>`, `kinv <n>`, `flips` → `flips <switches> <knobs>` | switch / knob n read the other way (toggled, kept by the box; bit 0 = 1); `flips` asks, on connecting (2.5; `tflip` / `kflip` ignored) |
 
 The firmware is in the ButtonBox repo (`firmware/buttonbox`).
 

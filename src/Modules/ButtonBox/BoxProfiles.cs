@@ -30,12 +30,11 @@ public sealed class ButtonBoxSettings
     /// <summary>Turning the round knob goes the other way (it browsed backwards as built: on by default).</summary>
     public bool KnobReverse { get; set; } = true;
 
-    /// <summary>The switches fitted upside down, a bit each (bit 0 = Switch 1): the box swaps their Up and Down, for the
-    /// joystick, the app and its screens alike. The box's, not a profile's (since 4.32.0f).</summary>
+    /// <summary>Before 4.32.0l, the switches fitted upside down (sent to the box); which way they read is the box's own
+    /// now (firmware 2.5: its System pages, knob 8). Kept so older files still read.</summary>
     public int FlippedSwitches { get; set; }
 
-    /// <summary>The knobs turning the wrong way, a bit each (bit 0 = Knob 1): the box swaps their Left and Right (firmware
-    /// 2.4, since 4.32.0h).</summary>
+    /// <summary>Before 4.32.0l, the knobs turning the wrong way (as <see cref="FlippedSwitches"/>).</summary>
     public int FlippedKnobs { get; set; }
 
     /// <summary>The touchscreen's backlight, in percent (5–100), and whether it's on: the ButtonBox actions Screen

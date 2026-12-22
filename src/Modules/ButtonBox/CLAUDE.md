@@ -50,15 +50,21 @@ Read only when working in this folder. Keep it short.
   settled (the AITRIP's 9-pin header has none), so the box → app direction (tabs, taps) is untried.
 - **4.32.0g (2026-12-22; built as f, lost a race with Music's f):** the user's box never changed with the real app: its TinyUSB CDC drops bytes when the rx
   queue is full (while it blits a page), then every line after is garbage. Fixed by `more` pacing (2048, box 2.3) and
-  a ping. Also: the box's offline test screen (12 s without DA), the knob's clock (1.6, `time` from DA), and
-  `FlippedSwitches` (box-wide setting → `tflip`; the box swaps i^1 in onInput).
+  a ping. Also: the box's offline test screen (12 s without DA), the knob's clock (1.6, `time` from DA).
 - **4.32.0h (2026-12-22):** the user's wording / layout pass: header **ButtonBox** with On, ↻ and a gear (ports moved to
   a **ButtonBox connections** window), Box / Knob lines "Connected: COM3 (2.4)" or "Disconnected" (right-aligned,
   reason in the tooltip); auto-switch checkbox, All joystick buttons, A page on the knob (every profile is on it:
   `OnKnob` ignored) and Pick an icon (click the knob page) removed; "Select App" (renamed in place, Core untouched);
-  **Label:**; **Invert** for switches and knobs (`FlippedKnobs` → `kflip`, box 2.4). Button2Key's window: Switch
+  **Label:**. Button2Key's window: Switch
   profile is **ButtonBox** with a **Does** list (BindingWindow's new `commands`): Select profile, Screen brighter /
   dimmer / off and on, kept as Profile ":brighter" / ":dimmer" / ":screen" (BoxEngine.Command; names can't start with
   ':'); settings `Brightness`, `ScreenOff`, sent with the map. Box 2.4: `bright` (LEDC on GPIO 44, the new screen's LED
   pin once wired there), `screen on|off` (draws black: the panel's own DISPOFF showed white). Note: a changed
   BindingWindow needs every module's copy of DaisysApp.Controllers.dll (the first loaded wins).
+- **4.32.0j–l (2026-12-22):** no touchscreen tabs: 4 pages per profile, push buttons 1–4 pick them (`TouchSync` on
+  `link.Input`; they're not bound outside System), the page name always as a header (Page N). **System** profile (by
+  name, `IsSystem`, created if missing, not renamable / deletable): all joystick 1–44, 3 pages (all, switches, knobs).
+  Export / Import .zip in the profiles card. **0l:** directions are the box's alone (firmware 2.5: all swapped as
+  wired, `tinv`/`kinv` toggle one back, `flips` → masks for the INV marks; DA's `Flipped*` settings unused, Invert
+  boxes removed); knob 8's press on System pages 2/3 sends `tinv`/`kinv` for the switch / knob used last. **Off**
+  sets `BoxLink.Off` / `KnobLink.Off`: ports closed, not looked for.

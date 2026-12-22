@@ -79,7 +79,14 @@ internal sealed class KnobLink : IDisposable
 
     private bool OnUsb => host.Length == 0;
 
-    private volatile bool Drop;
+    private volatile bool Drop, off;
+
+    /// <summary>ButtonBox turned off: its port (or connection) let go, and not tried until it's on again (4.32.0l).</summary>
+    public bool Off
+    {
+        get => off;
+        set { if (off == value) return; off = value; Drop = value; if (!value) guard.Reset(); wake.Set(); }
+    }
 
     public void Send(string line) => Send(Encoding.ASCII.GetBytes(line + "\n"));
 
@@ -94,6 +101,7 @@ internal sealed class KnobLink : IDisposable
     {
         while (!stopping)
         {
+            if (off) { wake.WaitOne(1000); continue; }
             if (!guard.Begin())
             {
                 wake.WaitOne((int)Math.Max(guard.Wait.TotalMilliseconds, 500));

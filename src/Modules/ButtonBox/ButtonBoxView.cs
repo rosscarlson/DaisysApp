@@ -58,9 +58,17 @@ internal sealed class ButtonBoxView : UserControl
 
         // on / off, look again, the connections' settings; the box and the knob, connected or not
         onOff.SetResourceReference(StyleProperty, "ChipToggle");
-        onOff.ToolTip = T("Off: its keys, macros and the rest aren't sent (the box's joystick buttons are its own and still work)");
+        onOff.ToolTip = T("Off: lets go of the box and the knob (their USB ports free); the box's joystick buttons are its own and still work");
         AutomationProperties.SetName(onOff, T("ButtonBox on"));
-        onOff.Click += (_, _) => { settings.Enabled = onOff.IsChecked == true; settings.Save(); engine.Refresh(); ShowStatus(); };
+        onOff.Click += (_, _) =>
+        {
+            settings.Enabled = onOff.IsChecked == true;
+            settings.Save();
+            // off lets go of the box and the knob (their ports free for anything else)
+            engine.Link.Off = knob.Link.Off = !settings.Enabled;
+            engine.Refresh();
+            ShowStatus();
+        };
         var look = Ui.IconButton("\uE72C", "", T("Look for the box again"), engine.Link.LookAgain);
         look.Margin = new Thickness(8, 0, 0, 0);
         var gear = Ui.IconButton("\uE713", "", T("Connection settings: the box's and the knob's ports"), OpenConnections);
@@ -144,7 +152,7 @@ internal sealed class ButtonBoxView : UserControl
         knob.Update(profiles);
         touch.Run += engine.Fire;
         engine.PageStep += touch.Step;
-        touch.FlipsChanged += () => { if (IsVisible) Render(); };
+        touch.FlipsChanged += () => { if (IsVisible) DrawFace(); };
         touch.ShownChanged += () => { touchPage = touch.Shown; touchCell = -1; if (IsVisible) Render(); };
         engine.Link.Changed += () => touch.Update(this.profiles);
         touch.Update(profiles);
@@ -338,14 +346,15 @@ internal sealed class ButtonBoxView : UserControl
     {
         onOff.IsChecked = settings.Enabled;
         onOff.Content = settings.Enabled ? T("On") : T("Off");
-        connection.Text = engine.Link.Port is { } port ? F("Connected: {0} ({1})", port, engine.Link.Firmware ?? "?") : T("Disconnected");
+        string none = settings.Enabled ? T("Disconnected") : T("Off");
+        connection.Text = engine.Link.Port is { } port ? F("Connected: {0} ({1})", port, engine.Link.Firmware ?? "?") : none;
         connection.ToolTip = engine.Link.Port != null ? null : engine.Link.Problem ?? T("Plug its USB-C into this PC");
-        knobConnection.Text = knob.Link.Firmware is { } fw ? F("Connected: {0} ({1})", knob.Link.Where ?? "?", fw) : T("Disconnected");
+        knobConnection.Text = knob.Link.Firmware is { } fw ? F("Connected: {0} ({1})", knob.Link.Where ?? "?", fw) : none;
         knobConnection.ToolTip = knob.Link.Firmware != null ? null
             : settings.KnobOnNetwork ? F("Not at {0}: Search finds it (the gear)", settings.KnobHost)
             : knob.Link.Problem ?? T("Plug its USB-C into this PC");
         foreach (var t in new[] { connection, knobConnection })
-            t.SetResourceReference(TextBlock.ForegroundProperty, t.Text == T("Disconnected") ? "TextSecondaryBrush" : "TextBrush");
+            t.SetResourceReference(TextBlock.ForegroundProperty, t.Text == none ? "TextSecondaryBrush" : "TextBrush");
         update.Content = F("Update the knob to {0}", KnobSync.BundledFirmware);
         update.Visibility = !settings.KnobOnNetwork || knob.Link.Firmware == null || knob.Link.Firmware == KnobSync.BundledFirmware ? Visibility.Collapsed : Visibility.Visible;
         if (knobState.Text.Length == 0 && settings.KnobOnNetwork && knob.Link.Firmware == null) knobState.Text = F("Not at {0}: Search finds it", settings.KnobHost);
@@ -726,27 +735,6 @@ internal sealed class ButtonBoxView : UserControl
             row.Children.Add(text);
             s.Children.Add(row);
         }
-        if (c.Kind is ControlKind.Toggle or ControlKind.Knob)
-        {
-            // fitted the wrong way round: the box swaps Up and Down (Left and Right) itself, for games and the app alike
-            bool toggle = c.Kind == ControlKind.Toggle;
-            int bit = 1 << (c.Number - 1);
-            var flip = new CheckBox { Content = T("Invert"), IsChecked = ((toggle ? settings.FlippedSwitches : settings.FlippedKnobs) & bit) != 0,
-                Margin = new Thickness(0, 10, 0, 0),
-                ToolTip = toggle ? T("Swaps Up and Down, for the box (not this profile)") : T("Swaps Left and Right, for the box (not this profile)") };
-            AutomationProperties.SetName(flip, F("Invert {0}", c.Name));
-            flip.Click += (_, _) =>
-            {
-                bool on = flip.IsChecked == true;
-                if (toggle) settings.FlippedSwitches = on ? settings.FlippedSwitches | bit : settings.FlippedSwitches & ~bit;
-                else settings.FlippedKnobs = on ? settings.FlippedKnobs | bit : settings.FlippedKnobs & ~bit;
-                settings.Save();
-                engine.Refresh();
-                touch.Update(profiles);
-                DrawFace();
-            };
-            s.Children.Add(flip);
-        }
         if (pageButton)
         {
             p.Normalize();
@@ -1019,8 +1007,6 @@ internal sealed class ButtonBoxView : UserControl
                     settings.Enabled = s.Enabled;
                     settings.AutoSwitch = s.AutoSwitch;
                     settings.KnobReverse = s.KnobReverse;
-                    settings.FlippedSwitches = s.FlippedSwitches;
-                    settings.FlippedKnobs = s.FlippedKnobs;
                     settings.Brightness = s.Brightness;
                     settings.ScreenOff = s.ScreenOff;
                     settings.Active = s.Active;
@@ -1036,8 +1022,10 @@ internal sealed class ButtonBoxView : UserControl
         profiles = BoxProfileStore.Sort(profiles);
         if (!profiles.Any(x => x.Name.Equals(settings.Active, StringComparison.OrdinalIgnoreCase))) settings.Active = profiles[0].Name;
         settings.Save();
+        engine.Link.Off = knob.Link.Off = !settings.Enabled;
         engine.SetProfiles(profiles);
         Choose(settings.Active);
+        ShowStatus();
         knob.Resend();
         MessageBox.Show(Window.GetWindow(this), F("Loaded {0} and the box's settings.", P(count, "{0} profile", "{0} profiles")), T("ButtonBox"));
     }

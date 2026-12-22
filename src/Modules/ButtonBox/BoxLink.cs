@@ -52,7 +52,14 @@ internal sealed class BoxLink : IDisposable
         set { preferred = string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToUpperInvariant(); drop = true; LookAgain(); }
     }
     private volatile string? preferred;
-    private volatile bool drop;
+    private volatile bool drop, off;
+
+    /// <summary>ButtonBox turned off: its port let go, and not looked for until it's on again (since 4.32.0l).</summary>
+    public bool Off
+    {
+        get => off;
+        set { if (off == value) return; off = value; if (value) { drop = true; wake.Set(); } else LookAgain(); }
+    }
 
     /// <summary>Why the last look didn't find it (or null).</summary>
     public volatile string? Problem;
@@ -108,7 +115,7 @@ internal sealed class BoxLink : IDisposable
             if (drop) { drop = false; Close(); }
             if (link == null)
             {
-                if (look) { look = false; Find(); }
+                if (look && !off) { look = false; Find(); }
                 if (link == null) { wake.WaitOne(); continue; }
             }
             try
@@ -177,7 +184,7 @@ internal sealed class BoxLink : IDisposable
     private void Handle(string l)
     {
         if (l.Length > 2 && l[1] == ' ' && l[0] is 'd' or 'u') Input?.Invoke(l[2..].Trim(), l[0] == 'd');
-        else if (l.StartsWith("tap ") || l.StartsWith("tpage ")) Post(() => Line?.Invoke(l));
+        else if (l.StartsWith("tap ") || l.StartsWith("tpage ") || l.StartsWith("flips ")) Post(() => Line?.Invoke(l));
     }
 
     /// <summary>Asks each of the vendor's ports (not one in its ROM's USB-Serial/JTAG mode, PID 1001: the knob, or a
