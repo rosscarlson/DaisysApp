@@ -48,3 +48,7 @@ Read only when working in this folder. Keep it short.
   lit while held, MADCTL 0x28 (red/blue were swapped).
 - Tested in DaisysDev with the real box and knob (see docs/UNTESTED.md). **Touch reports nothing**: its pins were never
   settled (the AITRIP's 9-pin header has none), so the box → app direction (tabs, taps) is untried.
+- **4.32.0f (2026-12-22):** the user's box never changed with the real app: its TinyUSB CDC drops bytes when the rx
+  queue is full (while it blits a page), then every line after is garbage. Fixed by `more` pacing (2048, box 2.3) and
+  a ping. Also: the box's offline test screen (12 s without DA), the knob's clock (1.6, `time` from DA), and
+  `FlippedSwitches` (box-wide setting → `tflip`; the box swaps i^1 in onInput).

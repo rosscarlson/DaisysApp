@@ -112,12 +112,19 @@ internal sealed class KnobLink : IDisposable
                 Firmware = wire.Hello.Length > 7 ? wire.Hello[7..].Trim() : "";
                 log.Info($"Knob on {Where}: firmware {Firmware}");
                 Post(() => Changed?.Invoke());
-                long heard = Environment.TickCount64, pinged = heard;
+                long heard = Environment.TickCount64, pinged = heard, timed = 0;
                 while (!stopping && !Drop)
                 {
                     while (outbox.TryDequeue(out var data)) wire.Write(data);
                     long now = Environment.TickCount64;
                     if (now - pinged > 5000) { wire.Write(Encoding.ASCII.GetBytes("ping\n")); pinged = now; }
+                    // the PC's local time, for the knob's clock while the app isn't there (firmware 1.6)
+                    if (timed == 0 || now - timed > 600_000)
+                    {
+                        long local = new DateTimeOffset(DateTime.Now.Ticks, TimeSpan.Zero).ToUnixTimeSeconds();
+                        wire.Write(Encoding.ASCII.GetBytes($"time {local}\n"));
+                        timed = now;
+                    }
                     if (now - heard > 15000) throw new IOException("stopped answering");
                     while (wire.Next() is { } line)
                     {

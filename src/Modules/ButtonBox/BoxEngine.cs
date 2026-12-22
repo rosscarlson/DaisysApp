@@ -99,7 +99,8 @@ internal sealed class BoxEngine : IDisposable
     /// <summary>The joystick buttons of the profile in use, for the box.</summary>
     private IReadOnlyList<string> MapLines()
     {
-        var lines = new List<string> { "map clear" };
+        // the switches fitted upside down: the box swaps their Up and Down itself (firmware 2.3)
+        var lines = new List<string> { $"tflip {settings.FlippedSwitches}", "map clear" };
         if (Active() is { } p)
             foreach (var (id, a) in p.Inputs)
                 if (a.Kind == ActionKind.Joystick && !a.IsEmpty) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");

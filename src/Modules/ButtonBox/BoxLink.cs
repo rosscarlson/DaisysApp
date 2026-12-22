@@ -14,14 +14,18 @@ namespace DaisysApp.Applets.ButtonBox;
 /// <item>Box: <c>d &lt;input&gt;</c> pressed, <c>u &lt;input&gt;</c> let go (every input; a knob's detent is a d then a u).</item>
 /// <item>PC: <c>map clear</c>, <c>map &lt;input&gt; &lt;joystick&gt; &lt;button&gt;</c> for each joystick button, <c>map end</c>:
 /// the box presses those itself (and keeps the map, so it works without the app); the rest are the app's.</item>
-/// <item>PC: the touchscreen's pages (<see cref="TouchSync"/>); box: <c>tap &lt;page&gt; &lt;cell&gt;</c>, <c>tpage &lt;page&gt;</c>.</item>
+/// <item>PC: the touchscreen's pages (<see cref="TouchSync"/>); box: <c>tap &lt;page&gt; &lt;cell&gt;</c>, <c>tpage &lt;page&gt;</c>.
+/// From firmware 2.2 a picture's bytes go <see cref="Chunk"/> at a time, each after the box's <c>more</c> (its USB port
+/// dropped what came while it drew, and every line after was lost).</item>
+/// <item>PC: <c>ping</c> every 5 s → <c>pong</c> (firmware 2.2: 12 s without a line from the app and the box shows its
+/// own test screen).</item>
 /// </list>
 /// The port can be set (<see cref="Preferred"/>); otherwise each of Espressif's is asked.
 /// </summary>
 internal sealed class BoxLink : IDisposable
 {
     public const int Vendor = 0x303A;
-    public const int Baud = 115200;
+    public const int Baud = 115200, Chunk = 2048;
 
     private static readonly Logging.Logger log = Logging.Log.Here;
 
@@ -98,6 +102,7 @@ internal sealed class BoxLink : IDisposable
     {
         var buffer = new byte[512];
         var line = new StringBuilder();
+        long pinged = 0;
         while (!stopping)
         {
             if (drop) { drop = false; Close(); }
@@ -108,16 +113,9 @@ internal sealed class BoxLink : IDisposable
             }
             try
             {
-                // in pieces: each write may take up to a second
-                while (outbox.TryDequeue(out var data))
-                    for (int at = 0; at < data.Length; at += 4096) link.Write(data[at..Math.Min(data.Length, at + 4096)]);
-                int n = link.Read(buffer);
-                for (int i = 0; i < n; i++)
-                {
-                    char c = (char)buffer[i];
-                    if (c is '\n' or '\r') { if (line.Length > 0) Handle(line.ToString()); line.Clear(); }
-                    else if (line.Length < 200) line.Append(c);
-                }
+                while (outbox.TryDequeue(out var data)) Write(data, buffer, line);
+                if (Environment.TickCount64 - pinged > 5000) { link.Write("ping\n"u8.ToArray()); pinged = Environment.TickCount64; }
+                Take(link.Read(buffer), buffer, line);
             }
             catch (IOException ex)
             {
@@ -127,6 +125,54 @@ internal sealed class BoxLink : IDisposable
         }
         Close();
     }
+
+    /// <summary>Lines from what was read (a "more" counted in <see cref="mores"/>).</summary>
+    private void Take(int n, byte[] buffer, StringBuilder line)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            char c = (char)buffer[i];
+            if (c is '\n' or '\r')
+            {
+                if (line.Length > 0) { if (line.ToString() == "more") mores++; else Handle(line.ToString()); }
+                line.Clear();
+            }
+            else if (line.Length < 200) line.Append(c);
+        }
+    }
+
+    private int mores;
+
+    /// <summary>Writes a message: a picture (a <c>timg</c> / <c>tlit</c> line and its bytes) to firmware 2.2 on in
+    /// pieces, each after the box's "more"; anything else in pieces of 4096 (each write may take up to a second).</summary>
+    private void Write(byte[] data, byte[] buffer, StringBuilder line)
+    {
+        int head = Array.IndexOf(data, (byte)'\n') + 1;
+        bool picture = Paced && head > 0 && head < data.Length && (data.AsSpan().StartsWith("timg "u8) || data.AsSpan().StartsWith("tlit "u8));
+        if (!picture)
+        {
+            for (int at = 0; at < data.Length; at += 4096) link!.Write(data[at..Math.Min(data.Length, at + 4096)]);
+            return;
+        }
+        link!.Write(data[..head]);
+        for (int at = head; at < data.Length; at += Chunk)
+        {
+            if (at > head)
+            {
+                long until = Environment.TickCount64 + 3000;
+                while (mores == 0)
+                {
+                    if (Environment.TickCount64 > until) throw new IOException(F("{0} stopped taking the touchscreen's pictures", Port ?? ""));
+                    Take(link.Read(buffer), buffer, line);
+                }
+                mores--;
+            }
+            link.Write(data[at..Math.Min(data.Length, at + Chunk)]);
+        }
+    }
+
+    /// <summary>Firmware 2.2 on: pictures go a piece at a time.</summary>
+    private bool Paced => Version.TryParse(Firmware, out var v) && v >= new Version(2, 2);
 
     private void Handle(string l)
     {
@@ -165,6 +211,7 @@ internal sealed class BoxLink : IDisposable
                 int joy = f.Length > 3 && f[2] == "joy" && int.TryParse(f[3], out int j) ? j : 1;
                 Joysticks = Math.Clamp(joy, 1, 16);
                 link = s;
+                mores = 0;
                 Port = p.Port;
                 Problem = null;
                 Connection++;

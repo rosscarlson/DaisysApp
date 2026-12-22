@@ -2,6 +2,9 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.32.0f (ButtonBox: paced pictures, offline screens, upside-down switches):** tried in DaisysDev with the box (2.2)
+  and knob (1.6): the strip lit for the buttons and a profile picked in the tab reached both. Not tried: the offline test
+  screen and the knob's clock as seen by the user, Fitted upside down on the box (firmware 2.3 flashed, the swap untried).
 - **4.32.0e (ButtonBox: knob on USB, the push buttons' strip, as it's typed):** tried in DaisysDev with the box (firmware
   2.1) and the knob (1.5) on USB: both connect; the strip showed a typed name on the box and lit while a button was held;
   the knob's pictures came through clean (they broke before the "more" pacing); the box's colours match. Not tried: touch

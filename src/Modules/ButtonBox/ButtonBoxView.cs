@@ -676,6 +676,20 @@ internal sealed class ButtonBoxView : UserControl
             row.Children.Add(text);
             s.Children.Add(row);
         }
+        if (c.Kind == ControlKind.Toggle)
+        {
+            int bit = 1 << (c.Number - 1);
+            var flip = new CheckBox { Content = T("Fitted upside down (swap Up and Down)"), IsChecked = (settings.FlippedSwitches & bit) != 0,
+                Margin = new Thickness(0, 10, 0, 0), ToolTip = T("For the box, not this profile: the box swaps them itself, for games and the app alike") };
+            AutomationProperties.SetName(flip, F("Switch {0} fitted upside down", c.Number));
+            flip.Click += (_, _) =>
+            {
+                settings.FlippedSwitches = flip.IsChecked == true ? settings.FlippedSwitches | bit : settings.FlippedSwitches & ~bit;
+                settings.Save();
+                engine.Refresh();
+            };
+            s.Children.Add(flip);
+        }
         if (c.Kind == ControlKind.Button)
         {
             s.Children.Add(new TextBlock { Text = T("Name on the touchscreen"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 2) });

@@ -44,6 +44,12 @@ it's changed), its **Name** (its tab), **Columns** and **Rows** (up to 8 × 6), 
 Click a button there (double-click: Change…) for its **Name**, **Icon…** and what it does when **Touched** (Button2Key's
 window; a touch is a short press). Each profile has its own pages; a profile coming into use shows its first.
 
+Without the app (nothing heard for 12 s) the box shows its own test screen: the last input (pressed or let go), what's
+held, and "Waiting for Daisy's App"; the knob shows an analog clock and ignores turns and presses until the app is back.
+
+A switch fitted upside down: click it on the box's face, **Fitted upside down (swap Up and Down)**. It's the box's
+setting, not a profile's: the box swaps them itself (`tflip`), for games and the app alike.
+
 Along the bottom of every page (STATUS too) is a strip for the **4 push buttons** under the screen: their names (click
 a button on the box's face: **Name on the touchscreen**; empty: "Button 1"), each lit red while it's held. Names
 reach the box and the knob a moment after the last key.
@@ -104,6 +110,9 @@ each one, or on the port set in the tab. The same USB is the box's joystick (128
 | PC | `tzones <i> <kind>,<arg>,<x>,<y>,<w>,<h> …` | page i's tabs (`p`, a page), buttons (`c`, a cell) and lights (`l`, an input) |
 | PC | `tshow <i>` | the page to show |
 | Box | `tap <page> <cell>`, `tpage <page>` | a button touched (its action is done here), a tab touched |
+| Box | `more` | firmware 2.2 on: send the picture's next 2048 bytes (its USB port drops what comes faster) |
+| PC | `ping` → `pong` | every 5 s; 12 s without a line and the box shows its test screen |
+| PC | `tflip <mask>` | switches fitted upside down (bit 0 = Switch 1), sent with the map; the box keeps it |
 
 The firmware is in the ButtonBox repo (`firmware/buttonbox`).
 
@@ -119,6 +128,7 @@ after the knob's `more` (firmware 1.5: its USB port drops what comes faster than
 | PC | `img <i> <bytes>` then the bytes | page i's picture, 240 × 240, as runs: a count (2 bytes, little-endian) and an RGB565 colour (2 bytes, big-endian); only pages that changed are sent (all of them on connecting) |
 | PC | `fpages <n>`, `fimg <i> <kind> <bytes>` then the bytes | the profile in use's function pages (kind 0 a press, 1 a dial) |
 | PC | `show <i>` | the page in use (-1: none) |
+| PC | `time <seconds>` | the PC's local time as if it were UTC, on connecting and every 10 minutes: the clock shown without the app (1.6) |
 | PC | `dir <1/-1>` | which way turning goes (1.3) |
 | PC | `mode fn` / `mode home` | its functions (sent when a profile comes into use; home when it has none) or the profiles |
 | Knob | `pick <i>` | page i was pressed |

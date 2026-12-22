@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0f** (local)
+- **Gaming → ButtonBox: the touchscreen kept in step.** The box's USB port dropped what came while it drew a page, and
+  everything after was lost: nothing changed on it, pressed buttons didn't light. Pictures now go 2048 bytes at a time,
+  each after the box's "more" (box firmware 2.3), and the app pings the box every 5 s.
+- **Without the app** (nothing heard for 12 s), the box shows its own test screen: the last input, pressed or let go,
+  what's held, a count, and "Waiting for Daisy's App" small at the bottom; the knob shows an analog clock (the app
+  sends it the time; knob firmware 1.6) and ignores turns and presses until the app is back.
+- **Switches fitted upside down:** click a switch on the box's face, **Fitted upside down (swap Up and Down)**. The box
+  swaps them itself (it keeps the setting), so games, the app and its screens all see them the right way.
+
 **4.32.0e** (local)
 - **Gaming → ButtonBox: the knob on USB.** The knob's line has a way to connect: **USB: Automatic** (the default:
   every Espressif port in USB-Serial/JTAG mode is asked), a COM port, or **Network (WiFi)** with its address and

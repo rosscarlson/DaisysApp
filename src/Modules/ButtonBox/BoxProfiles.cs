@@ -30,6 +30,10 @@ public sealed class ButtonBoxSettings
     /// <summary>Turning the round knob goes the other way (it browsed backwards as built: on by default).</summary>
     public bool KnobReverse { get; set; } = true;
 
+    /// <summary>The switches fitted upside down, a bit each (bit 0 = Switch 1): the box swaps their Up and Down, for the
+    /// joystick, the app and its screens alike. The box's, not a profile's (since 4.32.0f).</summary>
+    public int FlippedSwitches { get; set; }
+
     /// <summary>The box's COM port ("COM10"), or empty: looked for on every port of Espressif's.</summary>
     public string BoxPort { get; set; } = "";
 
