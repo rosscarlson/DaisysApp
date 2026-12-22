@@ -1,7 +1,7 @@
 # ButtonBox
 
 *A module of [Daisy's App](../../../README.md): in Daisy's App it's the **ButtonBox** sub-tab of the
-[Gaming](../Gaming/README.md) tab, between Button2Key and ForzaWheel (since 4.29.1a; the round knob since 4.29.1b, its functions since 4.29.1c; the touchscreen since 4.32.0c). Switch Gaming on or off in Settings →
+[Gaming](../Gaming/README.md) tab, between Button2Key and ForzaWheel (since 4.29.1a; the round knob since 4.29.1b, its functions since 4.29.1c; the touchscreen since 4.32.0d). Switch Gaming on or off in Settings →
 General → Modules. Its code is in this folder; it's installed to `modules\ButtonBox\`.*
 
 Sets up the button box (an ESP32-S3 in a 3D-printed case, on one USB-C cable) as a Stream Deck is set up: a picture

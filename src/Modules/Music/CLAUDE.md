@@ -1,5 +1,10 @@
 # Music: notes
 
+- **4.32.0c (2026-12-21: "awful buzzing", every stem):** WasapiOut reads an ISampleProvider through NAudio's
+  WaveBuffer, a byte[] posing as float[]: `Array.Clear`/`Array.Copy` on it count *bytes*, so 3/4 of the last buffer
+  stayed under the next mix. The rendering harness passed a real float[] and missed it. Now `Touch.Read` works in its
+  own array and copies in by span; test through `ToWaveProvider()` (`%TEMP%\da-music-probe2`: error 0 vs the stems'
+  sum, the old code peaked at 7.1).
 - **4.32.0 (asked 2026-12-20: a Music module, first tool Tracker: a song split by instrument, vocals turned down or off,
   pitch shift and the like, to practise sax along with songs; whatever hardware does it best, this PC 8600K/1080 Ti,
   another 14900K/5070 Ti):** HT-Demucs 6s ONNX (StemSplitio/htdemucs-6s-onnx, fp16 weights: SNR vs fp32 49–80 dB per

@@ -217,7 +217,7 @@ public sealed class StemPlayer : IDisposable
         private readonly Mixer mixer;
         private readonly StemPlayer player;
         private readonly SoundTouchProcessor processor = new() { Channels = 2, SampleRate = SeparateTask.Rate };
-        private float[] input = new float[8192];
+        private float[] input = new float[8192], work = new float[8192];
         private bool active, ended;
 
         public Touch(Mixer mixer, StemPlayer player)
@@ -236,23 +236,23 @@ public sealed class StemPlayer : IDisposable
             ended = false;
         }
 
+        /// <remarks>
+        /// WASAPI's <paramref name="buffer"/> is NAudio's WaveBuffer: a byte[] seen as a float[], so Array.Clear and
+        /// Array.Copy on it count bytes, not floats (that left 3/4 of the last buffer in, mixed over: a buzz). Everything
+        /// is made in <see cref="work"/> and copied over as a span.
+        /// </remarks>
         public int Read(float[] buffer, int offset, int count)
         {
             int frames = count / 2, got;
             bool reachedEnd;
+            if (work.Length < frames * 2) work = new float[frames * 2];
             lock (player.gate)
             {
                 bool change = Math.Abs(player.tempo - 1) > 0.001 || Math.Abs(player.semitones) > 0.001;
                 if (change != active) { processor.Clear(); active = change; }
                 if (!active)
                 {
-                    if (offset == 0) got = mixer.Read(buffer, frames);
-                    else
-                    {
-                        if (input.Length < count) input = new float[count];
-                        got = mixer.Read(input, frames);
-                        Array.Copy(input, 0, buffer, offset, got * 2);
-                    }
+                    got = mixer.Read(work, frames);
                     reachedEnd = got < frames;
                 }
                 else
@@ -263,7 +263,7 @@ public sealed class StemPlayer : IDisposable
                     reachedEnd = false;
                     while (got < frames)
                     {
-                        got += processor.ReceiveSamples(buffer.AsSpan(offset + got * 2, (frames - got) * 2), frames - got);
+                        got += processor.ReceiveSamples(work.AsSpan(got * 2, (frames - got) * 2), frames - got);
                         if (got >= frames) break;
                         if (ended) { reachedEnd = true; break; }
                         int n = mixer.Read(input, input.Length / 2);
@@ -272,7 +272,8 @@ public sealed class StemPlayer : IDisposable
                     }
                 }
             }
-            if (got < frames) Array.Clear(buffer, offset + got * 2, (frames - got) * 2);
+            work.AsSpan(got * 2, (frames - got) * 2).Clear();
+            work.AsSpan(0, frames * 2).CopyTo(buffer.AsSpan(offset, frames * 2));
             if (reachedEnd)
             {
                 // (stopping from the audio thread would wait on itself)

@@ -3,7 +3,7 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
-**4.32.0c** (local)
+**4.32.0d** (local)
 - **Gaming → ButtonBox: the touchscreen.** Each profile has pages of buttons on the box's 3.5" touchscreen (one to
   start with): click the screen on the box's face, pick a page (it shows on the box too), its **Name**, **Columns** and
   **Rows**, **Add a page** / **Remove this page**; click a button for its **Name**, **Icon…** and what it does when
@@ -15,6 +15,10 @@ module's guide describes that module.)
   way** (on by default: it browsed backwards). Changes reach the box and the knob as they're made.
 - The knob's firmware 1.3 (which way it turns), with the module: **Update the knob to 1.3**. The box's firmware 2.0
   (the ButtonBox repo): a USB joystick of 128 buttons, the knobs' turns, the touchscreen's pages.
+
+**4.32.0c** (local)
+- **Music → Tracker** plays the song as it is: every instrument buzzed (each sound-card buffer was mixed over 3/4 of
+  the last one's). Splits from 4.32.0a are fine and play as they are.
 
 **4.32.0b** (local)
 - **Audio → Noise** (new sub-tab): the game's sound taken out of your mic, so Discord hears you (and anyone in the

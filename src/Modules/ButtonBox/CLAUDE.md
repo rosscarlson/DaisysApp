@@ -30,7 +30,7 @@ Read only when working in this folder. Keep it short.
 - Tested: the whole flow with the stand-in knob (pick → fpages/fimg → mode fn; fn and turn reach the app, logged
   "Knob: <function>"); Update the knob from DaisysDev on the real knob ("Updated to 1.2"). **Not tried:** turning and
   touching the real knob in fn mode (needs the user's DA on 4.29.1c), the HOME touch area (y > 190, x 75–165).
-- **4.32.0c (2026-12-21):** the user asked for a connect tool (knob IP + Search, the box's COM port) so changes apply
+- **4.32.0d (2026-12-21):** the user asked for a connect tool (knob IP + Search, the box's COM port) so changes apply
   live, touchscreen pages per profile (a grid of buttons, size set; 1 to start) plus a STATUS page, in the knob's look,
   and the knob's backwards turning fixed. Done: `TouchPage` (DA draws each page twice, normal and lit, + zones),
   `TouchSync` (sent over the box's serial link, only what changed), `BoxProfile.Screens`, settings `BoxPort`,

@@ -2,10 +2,12 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
-- **4.32.0c (ButtonBox: touchscreen pages, connecting, knob direction):** seen in DaisysDev (the tab, the port list,
+- **4.32.0d (ButtonBox: touchscreen pages, connecting, knob direction):** seen in DaisysDev (the tab, the port list,
   the touchscreen's page drawn on the face); the pages rendered to files and looked at. Not tried: the box's firmware
   2.0 on the box (its USB was stuck when it was to be flashed), touch (calibration a guess), Search on the real
   network (the knob wasn't on WiFi), Turn the knob the other way on the knob.
+- **4.32.0c (Music → Tracker's buzz):** the player read the way WASAPI reads it matches the instruments' sum exactly
+  (the old one peaked at 7× full scale); not heard here. To try: the Sanborn song as it is, then the 4.32.0a list.
 - **4.32.0b (Audio → Noise, new):** tested in DaisysDev on GAMER11: the C# wrapper on a simulated echo (100 ms late,
   filtered: 23 dB taken out, a voice kept, 0.7–1.2% of a core); live with the io|2 mic, Voicemeeter Input's loopback
   and VoiceMeeter Aux Output (44.1 kHz) as the reference, out to VAIO3 Input at no level: starts with the app, the

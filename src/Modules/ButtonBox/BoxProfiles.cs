@@ -57,7 +57,7 @@ public sealed class BoxProfile
     public List<KnobFunction> KnobFunctions { get; set; } = new();
 
     /// <summary>The touchscreen's pages of buttons in this profile (the status page comes after them, the same in every
-    /// profile). A profile from before 4.32.0c: one page, <see cref="TouchScreen"/>'s defaults.</summary>
+    /// profile). A profile from before 4.32.0d: one page, <see cref="TouchScreen"/>'s defaults.</summary>
     public List<TouchScreen> Screens { get; set; } = new() { new TouchScreen() };
 
     public BoxProfile Clone() => JsonSerializer.Deserialize<BoxProfile>(JsonSerializer.Serialize(this, ProfileStore.Options), ProfileStore.Options)!;
