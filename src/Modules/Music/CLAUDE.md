@@ -1,6 +1,6 @@
 # Music: notes
 
-- **4.32.0h (asked 2026-12-22: "transcribe the tracks to sheet music", a button by a track, a section, "select a section
+- **4.32.0i (asked 2026-12-22: "transcribe the tracks to sheet music", a button by a track, a section, "select a section
   for it to try again to get better/different results"):** Spotify's **Basic Pitch** (nmp.onnx 230 KB, Apache-2.0, in
   `BasicPitch\`, input 43844 samples at 22.05 kHz, outputs `StatefulPartitionedCall:1` note / `:2` onset (172×88))
   in the second copy (`notes <folder> <stem>`, 1 thread: 0.9 s per 30 s here); its posteriors kept as bytes so

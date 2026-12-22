@@ -3,7 +3,7 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
-**4.32.0h** (local)
+**4.32.0i** (local)
 - **Music → Tracker: sheet music.** A ♪ button by each instrument (all but Drums) writes out what it plays: its notes
   found by Spotify's Basic Pitch (a small model that comes with the module, ~5–10 s a song on one core at low
   priority, kept with the song) on the song's beats (tempo, 3 or 4 beats a bar, where bar 1 starts), spelled in the
@@ -15,6 +15,16 @@ module's guide describes that module.)
 - **Bars:** click one (it plays from there) or drag across several, then **Try again** reads them another way each
   click (more notes, fewer notes, held notes, as first heard), **Loop them**, or **Save…** them (or the whole part) as
   MusicXML for MuseScore and the like. The bar playing is lit, with a line where the song is, and the page follows it.
+
+**4.32.0h** (local)
+- **Gaming → ButtonBox, tidied:** the card is **ButtonBox** with On, ↻ and a gear: the box's and the knob's ports
+  moved to a small **ButtonBox connections** window. **Box** and **Knob** show **Connected: COM3 (2.4)** or
+  **Disconnected**. Gone: Switch to a game's profile (it stays on; its setting moves elsewhere), All joystick buttons,
+  A page on the knob (every profile is), Pick an icon (click the knob page). **Select App**, **Label:**.
+- **Invert** for switches and now knobs too (box firmware 2.4 swaps a knob's Left and Right).
+- **ButtonBox actions:** Button2Key's window's last choice is **ButtonBox**: Select profile, or **Screen brighter**,
+  **Screen dimmer**, **Screen off / on** for the box's touchscreen (firmware 2.4; dimming once the screen's backlight
+  pin is on GPIO 44).
 
 **4.32.0g** (local)
 - **Gaming → ButtonBox: the touchscreen kept in step.** The box's USB port dropped what came while it drew a page, and

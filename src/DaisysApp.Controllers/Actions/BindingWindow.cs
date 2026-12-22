@@ -33,7 +33,11 @@ public sealed class BindingWindow : Window
     /// it switches something else.</param>
     /// <param name="joysticks">How many joysticks the device has (the button box's): above 0 offers "Press a joystick
     /// button" first.</param>
-    public BindingWindow(string title, J2KAction? action, IEnumerable<string> profileNames, (string Choice, string Label, string Hint)? switchTexts = null, int joysticks = 0)
+    /// <param name="commands">The device's own commands, offered beside switching profile under its choice (a "Does"
+    /// list: Select profile, then these); one picked is kept as the action's Profile (its Value, which no profile's name
+    /// can be).</param>
+    public BindingWindow(string title, J2KAction? action, IEnumerable<string> profileNames, (string Choice, string Label, string Hint)? switchTexts = null, int joysticks = 0,
+        IReadOnlyList<(string Value, string Label)>? commands = null)
     {
         a = action?.Clone() ?? new J2KAction();
         Title = title;
@@ -145,13 +149,36 @@ public sealed class BindingWindow : Window
         // profile
         var profile = new ComboBox { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var n in profileNames) profile.Items.Add(n);
-        profile.SelectedItem = a.Profile;
+        int command = commands?.ToList().FindIndex(c => c.Value == a.Profile) ?? -1;
+        profile.SelectedItem = command >= 0 ? null : a.Profile;
         if (profile.SelectedIndex < 0 && profile.Items.Count > 0) profile.SelectedIndex = 0;
-        profile.SelectionChanged += (_, _) => a.Profile = profile.SelectedItem as string;
-        a.Profile ??= profile.SelectedItem as string;
-        profilePanel.Children.Add(Row(switchTexts?.Label ?? T("Switch to"), profile));
+        var profileRow = Row(switchTexts?.Label ?? T("Switch to"), profile);
         var profileHint = new TextBlock { Text = switchTexts?.Hint ?? T("Until another profile is picked or its game starts."), TextWrapping = TextWrapping.Wrap };
         profileHint.SetResourceReference(StyleProperty, "SecondaryText");
+        if (commands is { Count: > 0 })
+        {
+            // the device's commands beside Select profile
+            var does = new ComboBox { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
+            does.Items.Add(T("Select profile"));
+            foreach (var c in commands) does.Items.Add(c.Label);
+            does.SelectedIndex = command + 1;
+            void ShowDoes()
+            {
+                bool pick = does.SelectedIndex <= 0;
+                profileRow.Visibility = profileHint.Visibility = pick ? Visibility.Visible : Visibility.Collapsed;
+                a.Profile = pick ? profile.SelectedItem as string : commands[does.SelectedIndex - 1].Value;
+            }
+            does.SelectionChanged += (_, _) => ShowDoes();
+            profile.SelectionChanged += (_, _) => { if (does.SelectedIndex <= 0) a.Profile = profile.SelectedItem as string; };
+            profilePanel.Children.Add(Row(T("Does"), does));
+            ShowDoes();
+        }
+        else
+        {
+            profile.SelectionChanged += (_, _) => a.Profile = profile.SelectedItem as string;
+            a.Profile ??= profile.SelectedItem as string;
+        }
+        profilePanel.Children.Add(profileRow);
         profilePanel.Children.Add(profileHint);
         panel.Children.Add(profilePanel);
 

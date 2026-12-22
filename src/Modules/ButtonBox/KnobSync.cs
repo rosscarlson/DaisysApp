@@ -53,7 +53,7 @@ internal sealed class KnobSync : IDisposable
     public void Update(IEnumerable<BoxProfile> profiles)
     {
         var all = profiles.ToList();
-        pages = all.Where(p => p.OnKnob).ToList();
+        pages = all;
         inUse = all.FirstOrDefault(IsInUse);
         Push();
     }

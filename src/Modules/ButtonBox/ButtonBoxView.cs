@@ -26,10 +26,11 @@ internal sealed class ButtonBoxView : UserControl
     private List<BoxProfile> profiles;
 
     private readonly ToggleButton onOff = new() { MinWidth = 70, Padding = new Thickness(12, 4, 12, 4) };
-    private readonly TextBlock connection = Ui.Secondary(wrap: true), activity = Ui.Secondary(wrap: true), knobState = Ui.Secondary(wrap: true);
-    private readonly Button update = new() { Padding = new Thickness(8, 3, 8, 3) };
-    private readonly ComboBox boxPort = new();
-    private readonly ComboBox knobVia = new();
+    private readonly TextBlock connection = new(), knobConnection = new(), activity = Ui.Secondary(wrap: true);
+    // the connection settings' window, while it's open: its port lists, the knob's state there, Update the knob
+    private TextBlock knobState = Ui.Secondary(wrap: true);
+    private Button update = new();
+    private ComboBox boxPort = new(), knobVia = new();
     private bool fillingKnob;
     private bool fillingPorts;
     /// <summary>The round knob's id in <see cref="selected"/> (the knob's functions on the right).</summary>
@@ -54,114 +55,29 @@ internal sealed class ButtonBoxView : UserControl
         this.touch = touch;
         this.profiles = profiles;
 
-        // on / off, and the box
+        // on / off, look again, the connections' settings; the box and the knob, connected or not
         onOff.SetResourceReference(StyleProperty, "ChipToggle");
         onOff.ToolTip = T("Off: its keys, macros and the rest aren't sent (the box's joystick buttons are its own and still work)");
         AutomationProperties.SetName(onOff, T("ButtonBox on"));
         onOff.Click += (_, _) => { settings.Enabled = onOff.IsChecked == true; settings.Save(); engine.Refresh(); ShowStatus(); };
-        var look = Ui.IconButton("", "", T("Look for the box again"), engine.Link.LookAgain);
+        var look = Ui.IconButton("\uE72C", "", T("Look for the box again"), engine.Link.LookAgain);
         look.Margin = new Thickness(8, 0, 0, 0);
-        var onLine = new StackPanel { Orientation = Orientation.Horizontal };
-        onLine.Children.Add(onOff);
-        onLine.Children.Add(look);
-        boxPort.MinWidth = 130;
-        boxPort.Margin = new Thickness(8, 0, 0, 0);
-        boxPort.ToolTip = T("The box's USB port (Automatic: every Espressif one is asked)");
-        AutomationProperties.SetName(boxPort, T("Box port"));
-        FillPorts();
-        boxPort.DropDownOpened += (_, _) => FillPorts();
-        boxPort.SelectionChanged += (_, _) =>
-        {
-            if (fillingPorts || boxPort.SelectedItem is not ComboBoxItem { Tag: string port }) return;
-            settings.BoxPort = port;
-            settings.Save();
-            engine.Link.Preferred = port;
-        };
-        onLine.Children.Add(boxPort);
+        var gear = Ui.IconButton("\uE713", "", T("Connection settings: the box's and the knob's ports"), OpenConnections);
+        gear.Margin = new Thickness(4, 0, 0, 0);
+        var head = new DockPanel();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+        buttons.Children.Add(onOff);
+        buttons.Children.Add(look);
+        buttons.Children.Add(gear);
+        DockPanel.SetDock(buttons, Dock.Right);
+        head.Children.Add(buttons);
+        head.Children.Add(Ui.Header(T("ButtonBox")));
         var status = new StackPanel();
-        status.Children.Add(Ui.Header(T("ButtonBox on or off")));
-        status.Children.Add(onLine);
-        connection.Margin = new Thickness(0, 8, 0, 0);
-        status.Children.Add(connection);
-        activity.Margin = new Thickness(0, 4, 0, 0);
+        status.Children.Add(head);
+        status.Children.Add(StatusRow(T("Box"), connection, 6));
+        status.Children.Add(StatusRow(T("Knob"), knobConnection, 2));
+        activity.Margin = new Thickness(0, 6, 0, 0);
         status.Children.Add(activity);
-        var autoSwitch = new CheckBox { Content = new TextBlock { Text = T("Switch to a game's profile when the game starts"), TextWrapping = TextWrapping.Wrap },
-            IsChecked = settings.AutoSwitch, Margin = new Thickness(0, 8, 0, 0) };
-        autoSwitch.Click += (_, _) => { settings.AutoSwitch = autoSwitch.IsChecked == true; settings.Save(); engine.Refresh(); };
-        status.Children.Add(autoSwitch);
-        // the round knob: its address, and whether it's there
-        var knobLine = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-        var knobLabel = new TextBlock { Text = T("Knob"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-        DockPanel.SetDock(knobLabel, Dock.Left);
-        knobLine.Children.Add(knobLabel);
-        knobVia.MinWidth = 130;
-        knobVia.Margin = new Thickness(0, 0, 6, 0);
-        knobVia.ToolTip = T("How the knob is connected: its USB cable (Automatic: every Espressif one is asked), or the network");
-        AutomationProperties.SetName(knobVia, T("Knob connection"));
-        DockPanel.SetDock(knobVia, Dock.Left);
-        knobLine.Children.Add(knobVia);
-        var host = new TextBox { Text = settings.KnobHost, ToolTip = T("The knob's name or address on the network") };
-        AutomationProperties.SetName(host, T("Knob address"));
-        host.LostKeyboardFocus += (_, _) =>
-        {
-            if (host.Text.Trim() == settings.KnobHost) return;
-            settings.KnobHost = host.Text.Trim();
-            settings.Save();
-            if (settings.KnobOnNetwork) knob.Link.Host = settings.KnobHost;
-            ShowStatus();
-        };
-        var search = Small(T("Search"), () => { }, T("Looks for the knob on this PC's networks"));
-        search.Margin = new Thickness(6, 0, 0, 0);
-        search.Click += async (_, _) =>
-        {
-            search.IsEnabled = false;
-            knobState.Text = T("Looking for the knob…");
-            var found = await KnobLink.Search();
-            search.IsEnabled = true;
-            if (found.Count == 0) { knobState.Text = T("No knob found: is it on the same WiFi as this PC?"); return; }
-            if (found.Count == 1) { UseKnob(found[0]); host.Text = found[0]; return; }
-            var menu = new ContextMenu { PlacementTarget = search };
-            foreach (var ip in found)
-            {
-                var item = new MenuItem { Header = ip };
-                item.Click += (_, _) => { UseKnob(ip); host.Text = ip; };
-                menu.Items.Add(item);
-            }
-            menu.IsOpen = true;
-            knobState.Text = F("{0} knobs found: pick one", found.Count);
-        };
-        DockPanel.SetDock(search, Dock.Right);
-        knobLine.Children.Insert(2, search);
-        knobLine.Children.Add(host);
-        void ShowVia() => host.Visibility = search.Visibility = settings.KnobOnNetwork ? Visibility.Visible : Visibility.Collapsed;
-        FillKnob();
-        ShowVia();
-        knobVia.DropDownOpened += (_, _) => FillKnob();
-        knobVia.SelectionChanged += (_, _) =>
-        {
-            if (fillingKnob || knobVia.SelectedItem is not ComboBoxItem { Tag: string via }) return;
-            settings.KnobOnNetwork = via == "net";
-            if (via != "net") settings.KnobPort = via;
-            settings.Save();
-            knob.Link.Usb = settings.KnobPort;
-            knob.Link.Host = settings.KnobOnNetwork ? settings.KnobHost : "";
-            ShowVia();
-            ShowStatus();
-        };
-        status.Children.Add(knobLine);
-        knobState.Margin = new Thickness(0, 4, 0, 0);
-        status.Children.Add(knobState);
-        update.HorizontalAlignment = HorizontalAlignment.Left;
-        update.Margin = new Thickness(0, 6, 0, 0);
-        update.ToolTip = T("Sends the knob the firmware that came with this version, over WiFi; it restarts with it");
-        ConfirmButton.Arm(update, async () =>
-        {
-            update.IsEnabled = false;
-            knobState.Text = T("Updating the knob…");
-            knobState.Text = await knob.UpdateFirmware();
-            update.IsEnabled = true;
-        });
-        status.Children.Add(update);
         var reverse = new CheckBox { Content = T("Turn the knob the other way"), IsChecked = settings.KnobReverse, Margin = new Thickness(0, 8, 0, 0),
             ToolTip = T("Which way turning the round knob goes through its pages (firmware 1.3)") };
         reverse.Click += (_, _) => { settings.KnobReverse = reverse.IsChecked == true; settings.Save(); knob.Resend(); };
@@ -244,6 +160,136 @@ internal sealed class ButtonBoxView : UserControl
         if (IsVisible) Render();
     }
 
+    /// <summary>Button2Key's Switch profile choice, as the box's: ButtonBox (Select profile, the screen's commands).</summary>
+    private static (string, string, string) Choice => (T("ButtonBox"), T("Profile"), T("Until another profile is picked or its game starts."));
+
+    /// <summary>"Box" or "Knob" on the left, connected or not on the right.</summary>
+    private static DockPanel StatusRow(string label, TextBlock value, double top)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, top, 0, 0) };
+        var name = new TextBlock { Text = label };
+        DockPanel.SetDock(name, Dock.Left);
+        row.Children.Add(name);
+        value.HorizontalAlignment = HorizontalAlignment.Right;
+        value.TextAlignment = TextAlignment.Right;
+        row.Children.Add(value);
+        return row;
+    }
+
+    /// <summary>The games list's Add a running program… as Select App.</summary>
+    private static void RenamePick(DependencyObject list)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(list).OfType<DependencyObject>())
+        {
+            if (child is Button { Content: string text } b && text == T("Add a running program…")) { b.Content = T("Select App"); return; }
+            RenamePick(child);
+        }
+    }
+
+    /// <summary>The connections' settings: the box's port, the knob's (USB or the network, with its address and Search),
+    /// and Update the knob over the network.</summary>
+    private void OpenConnections()
+    {
+        var w = new Window
+        {
+            Title = T("ButtonBox connections"), Width = 420, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, Owner = Window.GetWindow(this),
+        };
+        w.SetResourceReference(BackgroundProperty, "WindowBrush");
+        w.SetResourceReference(ForegroundProperty, "TextBrush");
+        w.SourceInitialized += (_, _) => Theming.ThemeManager.ApplyTitleBar(w);
+        var s = new StackPanel { Margin = new Thickness(20) };
+
+        boxPort = new ComboBox { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = T("The box's USB port (Automatic: every Espressif one is asked)") };
+        AutomationProperties.SetName(boxPort, T("Box port"));
+        FillPorts();
+        boxPort.DropDownOpened += (_, _) => FillPorts();
+        boxPort.SelectionChanged += (_, _) =>
+        {
+            if (fillingPorts || boxPort.SelectedItem is not ComboBoxItem { Tag: string port }) return;
+            settings.BoxPort = port;
+            settings.Save();
+            engine.Link.Preferred = port;
+        };
+        s.Children.Add(new TextBlock { Text = T("Box"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        s.Children.Add(boxPort);
+
+        knobVia = new ComboBox { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = T("How the knob is connected: its USB cable (Automatic: every Espressif one is asked), or the network") };
+        AutomationProperties.SetName(knobVia, T("Knob connection"));
+        s.Children.Add(new TextBlock { Text = T("Knob"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
+        s.Children.Add(knobVia);
+        var netLine = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+        var host = new TextBox { Text = settings.KnobHost, ToolTip = T("The knob's name or address on the network") };
+        AutomationProperties.SetName(host, T("Knob address"));
+        host.LostKeyboardFocus += (_, _) =>
+        {
+            if (host.Text.Trim() == settings.KnobHost) return;
+            settings.KnobHost = host.Text.Trim();
+            settings.Save();
+            if (settings.KnobOnNetwork) knob.Link.Host = settings.KnobHost;
+            ShowStatus();
+        };
+        var search = Small(T("Search"), () => { }, T("Looks for the knob on this PC's networks"));
+        search.Margin = new Thickness(6, 0, 0, 0);
+        search.Click += async (_, _) =>
+        {
+            search.IsEnabled = false;
+            knobState.Text = T("Looking for the knob…");
+            var found = await KnobLink.Search();
+            search.IsEnabled = true;
+            if (found.Count == 0) { knobState.Text = T("No knob found: is it on the same WiFi as this PC?"); return; }
+            if (found.Count == 1) { UseKnob(found[0]); host.Text = found[0]; return; }
+            var menu = new ContextMenu { PlacementTarget = search };
+            foreach (var ip in found)
+            {
+                var item = new MenuItem { Header = ip };
+                item.Click += (_, _) => { UseKnob(ip); host.Text = ip; };
+                menu.Items.Add(item);
+            }
+            menu.IsOpen = true;
+            knobState.Text = F("{0} knobs found: pick one", found.Count);
+        };
+        DockPanel.SetDock(search, Dock.Right);
+        netLine.Children.Add(search);
+        netLine.Children.Add(host);
+        s.Children.Add(netLine);
+        knobState = Ui.Secondary(wrap: true);
+        knobState.Margin = new Thickness(0, 6, 0, 0);
+        s.Children.Add(knobState);
+        update = new Button { Padding = new Thickness(8, 3, 8, 3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0),
+            ToolTip = T("Sends the knob the firmware that came with this version, over WiFi; it restarts with it") };
+        ConfirmButton.Arm(update, async () =>
+        {
+            update.IsEnabled = false;
+            knobState.Text = T("Updating the knob…");
+            knobState.Text = await knob.UpdateFirmware();
+            update.IsEnabled = true;
+        });
+        s.Children.Add(update);
+        void ShowVia() => netLine.Visibility = settings.KnobOnNetwork ? Visibility.Visible : Visibility.Collapsed;
+        FillKnob();
+        ShowVia();
+        knobVia.DropDownOpened += (_, _) => FillKnob();
+        knobVia.SelectionChanged += (_, _) =>
+        {
+            if (fillingKnob || knobVia.SelectedItem is not ComboBoxItem { Tag: string via }) return;
+            settings.KnobOnNetwork = via == "net";
+            if (via != "net") settings.KnobPort = via;
+            settings.Save();
+            knob.Link.Usb = settings.KnobPort;
+            knob.Link.Host = settings.KnobOnNetwork ? settings.KnobHost : "";
+            ShowVia();
+            ShowStatus();
+        };
+        var close = new Button { Content = T("Close"), IsCancel = true, IsDefault = true, MinWidth = 80, Padding = new Thickness(10, 4, 10, 4),
+            HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
+        s.Children.Add(close);
+        w.Content = s;
+        ShowStatus();
+        w.ShowDialog();
+    }
+
     private void UseKnob(string address)
     {
         settings.KnobHost = address;
@@ -284,14 +330,17 @@ internal sealed class ButtonBoxView : UserControl
     {
         onOff.IsChecked = settings.Enabled;
         onOff.Content = settings.Enabled ? T("On") : T("Off");
-        connection.Text = engine.Link.Port is { } port
-            ? F("Box connected on {0} (firmware {1})", port, engine.Link.Firmware ?? "?")
-            : engine.Link.Problem is { } why ? F("Box not connected: {0}", why) : T("Box not connected: plug its USB-C into this PC");
-        knobState.Text = knob.Link.Firmware is { } fw ? F("Knob connected on {0} (firmware {1})", knob.Link.Where ?? "?", fw)
-            : settings.KnobOnNetwork ? F("Knob not connected at {0}: Search finds it", settings.KnobHost)
-            : knob.Link.Problem is { } knobWhy ? F("Knob not connected: {0}", knobWhy) : T("Knob not connected: plug its USB-C into this PC");
+        connection.Text = engine.Link.Port is { } port ? F("Connected: {0} ({1})", port, engine.Link.Firmware ?? "?") : T("Disconnected");
+        connection.ToolTip = engine.Link.Port != null ? null : engine.Link.Problem ?? T("Plug its USB-C into this PC");
+        knobConnection.Text = knob.Link.Firmware is { } fw ? F("Connected: {0} ({1})", knob.Link.Where ?? "?", fw) : T("Disconnected");
+        knobConnection.ToolTip = knob.Link.Firmware != null ? null
+            : settings.KnobOnNetwork ? F("Not at {0}: Search finds it (the gear)", settings.KnobHost)
+            : knob.Link.Problem ?? T("Plug its USB-C into this PC");
+        foreach (var t in new[] { connection, knobConnection })
+            t.SetResourceReference(TextBlock.ForegroundProperty, t.Text == T("Disconnected") ? "TextSecondaryBrush" : "TextBrush");
         update.Content = F("Update the knob to {0}", KnobSync.BundledFirmware);
         update.Visibility = !settings.KnobOnNetwork || knob.Link.Firmware == null || knob.Link.Firmware == KnobSync.BundledFirmware ? Visibility.Collapsed : Visibility.Visible;
+        if (knobState.Text.Length == 0 && settings.KnobOnNetwork && knob.Link.Firmware == null) knobState.Text = F("Not at {0}: Search finds it", settings.KnobHost);
     }
 
     // ---- live ----
@@ -352,32 +401,26 @@ internal sealed class ButtonBoxView : UserControl
         s.Children.Add(Field(T("Profile"), p.Name, T("Its name, here and on the knob"), v => { if (v.Length > 0) Rename(p, v); }, p, top: 0));
         s.Children.Add(Field(T("Subtext"), p.KnobCaption ?? "", T("The line under the name on the knob, e.g. Sim racing"), v => p.KnobCaption = v.Length > 0 ? v : null, p));
         s.Children.Add(new TextBlock { Text = T("Games"), Margin = new Thickness(0, 12, 0, 4) });
-        s.Children.Add(Ui.ProgramList(p.Programs, () => Save(p), T("Take {0} off this profile")));
-        var all = new Button { Content = T("All joystick buttons"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0),
-            ToolTip = T("Every input a button of joystick 1, in order (1–44)") };
-        ConfirmButton.Arm(all, () => { p.AllJoystick(); Save(p); Render(); });
-        s.Children.Add(all);
+        var games = Ui.ProgramList(p.Programs, () => Save(p), T("Take {0} off this profile"));
+        RenamePick(games);
+        s.Children.Add(games);
 
-        // its page on the round knob
-        var onKnob = new CheckBox { Content = T("A page on the knob"), IsChecked = p.OnKnob, Margin = new Thickness(0, 16, 0, 0),
-            ToolTip = T("Turn the knob to it and press to make this the profile in use") };
-        onKnob.Click += (_, _) => { p.OnKnob = onKnob.IsChecked == true; Save(p); Render(); };
-        s.Children.Add(onKnob);
-        if (p.OnKnob)
+        // its page on the round knob (every profile has one): click it for its icon
+        if (knob.Picture(p) is { } picture)
         {
-            var icon = Ui.Button(p.KnobIcon is { } i ? F("Icon: {0}", i) : T("Pick an icon…"), () =>
+            var page = Round(picture, 200, new Thickness(0, 16, 0, 0));
+            page.Cursor = Cursors.Hand;
+            page.ToolTip = T("Its page on the knob: click to choose its icon");
+            AutomationProperties.SetName(page, T("Knob page icon"));
+            page.MouseLeftButtonUp += (_, _) =>
             {
                 var w = new IconPickerWindow(p.KnobIcon, Ui.Brush("#1EB2E6"), Brushes.Black) { Owner = Window.GetWindow(this) };
                 if (w.ShowDialog() != true) return;
                 p.KnobIcon = w.Result;
                 Save(p);
                 Render();
-            });
-            icon.HorizontalAlignment = HorizontalAlignment.Left;
-            icon.Margin = new Thickness(0, 8, 0, 0);
-            s.Children.Add(icon);
-            if (knob.Picture(p) is { } picture)
-                s.Children.Add(Round(picture, 200, new Thickness(0, 12, 0, 0)));
+            };
+            s.Children.Add(page);
         }
         profileCard.Child = s;
     }
@@ -406,7 +449,6 @@ internal sealed class ButtonBoxView : UserControl
         round.MouseLeftButtonDown += (_, _) => { selected = KnobId; DrawFace(); ShowDetails(); };
         round.Children.Add(disc);
         if (knob.Picture(p) is { } picture) round.Children.Add(Round(picture, 158, new Thickness(0)));
-        else round.Children.Add(Centred(T("Not on the knob")));
         face.Children.Add(round);
     }
 
@@ -531,7 +573,7 @@ internal sealed class ButtonBoxView : UserControl
         row.Children.Add(change);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = T("Touched"), FontWeight = FontWeights.SemiBold });
-        text.Children.Add(new TextBlock { Text = b?.Action is { IsEmpty: false } a ? a.Summary() : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
+        text.Children.Add(new TextBlock { Text = b?.Action is { IsEmpty: false } a ? BoxEngine.Describe(a) : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
         row.Children.Add(text);
         box.Children.Add(row);
         if (b != null)
@@ -559,7 +601,7 @@ internal sealed class ButtonBoxView : UserControl
     private void EditTouchAction(BoxProfile p, TouchScreen screen, int cell)
     {
         screen.Buttons.TryGetValue(cell, out var b);
-        var w = new BindingWindow(F("{0} — {1}", screen.Name, b is { Name.Length: > 0 } ? b.Name : F("Button {0}", cell + 1)), b?.Action?.Clone(), profiles.Select(x => x.Name))
+        var w = new BindingWindow(F("{0} — {1}", screen.Name, b is { Name.Length: > 0 } ? b.Name : F("Button {0}", cell + 1)), b?.Action?.Clone(), profiles.Select(x => x.Name), Choice, commands: BoxEngine.Commands)
             { Owner = Window.GetWindow(this) };
         if (w.ShowDialog() != true) return;
         if (!screen.Buttons.TryGetValue(cell, out b)) screen.Buttons[cell] = b = new TouchButton();
@@ -646,7 +688,7 @@ internal sealed class ButtonBoxView : UserControl
     }
 
     /// <summary>What an input does, short enough for under a control: "J1 B5", or the action's summary.</summary>
-    private static string Short(J2KAction a) => a.Kind == ActionKind.Joystick ? F("J{0} B{1}", a.Joystick ?? 1, a.JoyButton) : a.Summary();
+    private static string Short(J2KAction a) => a.Kind == ActionKind.Joystick ? F("J{0} B{1}", a.Joystick ?? 1, a.JoyButton) : BoxEngine.Describe(a);
 
     private void ShowDetails()
     {
@@ -672,19 +714,24 @@ internal sealed class ButtonBoxView : UserControl
             }
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = BoxLayout.PartName(i), FontWeight = FontWeights.SemiBold });
-            text.Children.Add(new TextBlock { Text = set ? a!.Summary() : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
+            text.Children.Add(new TextBlock { Text = set ? BoxEngine.Describe(a!) : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
             row.Children.Add(text);
             s.Children.Add(row);
         }
-        if (c.Kind == ControlKind.Toggle)
+        if (c.Kind is ControlKind.Toggle or ControlKind.Knob)
         {
+            // fitted the wrong way round: the box swaps Up and Down (Left and Right) itself, for games and the app alike
+            bool toggle = c.Kind == ControlKind.Toggle;
             int bit = 1 << (c.Number - 1);
-            var flip = new CheckBox { Content = T("Fitted upside down (swap Up and Down)"), IsChecked = (settings.FlippedSwitches & bit) != 0,
-                Margin = new Thickness(0, 10, 0, 0), ToolTip = T("For the box, not this profile: the box swaps them itself, for games and the app alike") };
-            AutomationProperties.SetName(flip, F("Switch {0} fitted upside down", c.Number));
+            var flip = new CheckBox { Content = T("Invert"), IsChecked = ((toggle ? settings.FlippedSwitches : settings.FlippedKnobs) & bit) != 0,
+                Margin = new Thickness(0, 10, 0, 0),
+                ToolTip = toggle ? T("Swaps Up and Down, for the box (not this profile)") : T("Swaps Left and Right, for the box (not this profile)") };
+            AutomationProperties.SetName(flip, F("Invert {0}", c.Name));
             flip.Click += (_, _) =>
             {
-                settings.FlippedSwitches = flip.IsChecked == true ? settings.FlippedSwitches | bit : settings.FlippedSwitches & ~bit;
+                bool on = flip.IsChecked == true;
+                if (toggle) settings.FlippedSwitches = on ? settings.FlippedSwitches | bit : settings.FlippedSwitches & ~bit;
+                else settings.FlippedKnobs = on ? settings.FlippedKnobs | bit : settings.FlippedKnobs & ~bit;
                 settings.Save();
                 engine.Refresh();
             };
@@ -692,9 +739,12 @@ internal sealed class ButtonBoxView : UserControl
         }
         if (c.Kind == ControlKind.Button)
         {
-            s.Children.Add(new TextBlock { Text = T("Name on the touchscreen"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 2) });
+            var labelRow = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var label = new TextBlock { Text = T("Label:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            DockPanel.SetDock(label, Dock.Left);
+            labelRow.Children.Add(label);
             var name = new TextBox { Text = p.ButtonNames.GetValueOrDefault(c.Id) ?? "", ToolTip = T("Shown on the strip along the touchscreen's bottom, lit while the button is held (empty: its number)") };
-            AutomationProperties.SetName(name, T("Name on the touchscreen"));
+            AutomationProperties.SetName(name, T("Label"));
             var typing = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             typing.Tick += (_, _) =>
             {
@@ -704,14 +754,10 @@ internal sealed class ButtonBoxView : UserControl
                 DrawFace();
             };
             name.TextChanged += (_, _) => { typing.Stop(); typing.Start(); };
-            s.Children.Add(name);
+            labelRow.Children.Add(name);
+            s.Children.Add(labelRow);
         }
-        s.Children.Add(Ui.Note(c.Kind switch
-        {
-            ControlKind.Toggle => T("A switch springs back to the middle: Up and Down are each held while it's pushed."),
-            ControlKind.Knob => T("Each click of a turn is a short press."),
-            _ => T("Held, it's held: keys set to Repeat press again and again."),
-        }, 12));
+        if (c.Kind == ControlKind.Knob) s.Children.Add(Ui.Note(T("Each click of a turn is a short press."), 12));
         details.Child = s;
     }
 
@@ -781,7 +827,7 @@ internal sealed class ButtonBoxView : UserControl
         var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
         var change = Small(T("Change…"), () =>
         {
-            var w = new BindingWindow(F("{0} — {1}", f.Name, label), action, profiles.Select(x => x.Name)) { Owner = Window.GetWindow(this) };
+            var w = new BindingWindow(F("{0} — {1}", f.Name, label), action, profiles.Select(x => x.Name), Choice, commands: BoxEngine.Commands) { Owner = Window.GetWindow(this) };
             if (w.ShowDialog() != true) return;
             set(w.Result);
             Save(p);
@@ -797,7 +843,7 @@ internal sealed class ButtonBoxView : UserControl
         }
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold });
-        text.Children.Add(new TextBlock { Text = action is { IsEmpty: false } ? action.Summary() : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
+        text.Children.Add(new TextBlock { Text = action is { IsEmpty: false } ? BoxEngine.Describe(action) : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
         row.Children.Add(text);
         return row;
     }
@@ -824,7 +870,7 @@ internal sealed class ButtonBoxView : UserControl
         if (action.Kind == ActionKind.Joystick)
             action.Mode = BoxLayout.IsTurn(i.Id) ? PressMode.Tap : i.Id.StartsWith("Button") ? PressMode.Repeat : PressMode.Hold;
         int joysticks = engine.Link.Port != null ? engine.Link.Joysticks : 4;
-        var w = new BindingWindow(BoxLayout.Describe(i.Id), action, profiles.Select(x => x.Name), joysticks: joysticks) { Owner = Window.GetWindow(this) };
+        var w = new BindingWindow(BoxLayout.Describe(i.Id), action, profiles.Select(x => x.Name), Choice, joysticks: joysticks, commands: BoxEngine.Commands) { Owner = Window.GetWindow(this) };
         if (w.ShowDialog() != true) return;
         if (w.Result is { } r) p.Inputs[i.Id] = r; else p.Inputs.Remove(i.Id);
         Save(p);
@@ -867,7 +913,8 @@ internal sealed class ButtonBoxView : UserControl
     /// <summary>A profile's new name (from its Profile box): a free one, its file renamed, Switch profile actions following it.</summary>
     private void Rename(BoxProfile p, string name)
     {
-        if (name == p.Name) return;
+        name = name.TrimStart(':').Trim();
+        if (name.Length == 0 || name == p.Name) return;
         name = BoxProfileStore.FreeName(name, profiles.Where(x => x != p));
         BoxProfileStore.Delete(p.Name);
         string old = p.Name;

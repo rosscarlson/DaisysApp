@@ -30,11 +30,21 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
 3. **Profiles** on the left: **New**, **Copy**, **Delete**, and the arrows (the order, here and on the knob). Picking
    one makes it the profile in use (the box and the knob change with it). Under them, the profile: **Profile** (its
    name, here and on the knob: typing a new one renames it), **Subtext** (the line under the name on the knob), its
-   **Games** (program names, or **Add a running program…**). With **Switch to a game's profile when the game starts**,
-   a game starting picks its profile. The tray menu lists the profiles too.
+   **Games** (program names, or **Select App**): a game starting picks its profile (the setting for that is to move
+   elsewhere; it stays on). Under them, its page on the round knob: click it for its icon. The tray menu lists the
+   profiles too.
+
+**ButtonBox** at the top of the tab: **On** / **Off**, ↻ (look for the box again) and the gear (**ButtonBox
+connections**: the box's port, **Automatic** or a COM port; the knob's, below). Under them, **Box** and **Knob**:
+**Connected: COM3 (2.4)** (the port and its firmware) or **Disconnected** (hover for why).
+
+In Button2Key's window, the last choice is **ButtonBox**: **Does** **Select profile** (and which), or the box's own
+**Screen brighter**, **Screen dimmer** (15 % a press, 5–100 %) and **Screen off / on** (black while off; box firmware
+2.4). The brightness and on / off are kept and sent when the box connects. Dimming needs the screen's LED (backlight)
+pin on GPIO 44 instead of 3V3 (PWM); off works either way.
 
 A new box gets the profile **Default**: every input a button of joystick 1, in the face's order (Button 1–4 = 1–4,
-Switch 1 up / down = 5 / 6 … Knob 8 = 42–44). **All joystick buttons** puts a profile back to that.
+Switch 1 up / down = 5 / 6 … Knob 8 = 42–44).
 
 ### The touchscreen
 
@@ -47,11 +57,12 @@ window; a touch is a short press). Each profile has its own pages; a profile com
 Without the app (nothing heard for 12 s) the box shows its own test screen: the last input (pressed or let go), what's
 held, and "Waiting for Daisy's App"; the knob shows an analog clock and ignores turns and presses until the app is back.
 
-A switch fitted upside down: click it on the box's face, **Fitted upside down (swap Up and Down)**. It's the box's
-setting, not a profile's: the box swaps them itself (`tflip`), for games and the app alike.
+A switch fitted upside down, or a knob turning the wrong way: click it on the box's face, **Invert**. It's the box's
+setting, not a profile's: the box swaps Up and Down (`tflip`) or Left and Right (`kflip`, firmware 2.4) itself, for
+games and the app alike.
 
 Along the bottom of every page (STATUS too) is a strip for the **4 push buttons** under the screen: their names (click
-a button on the box's face: **Name on the touchscreen**; empty: "Button 1"), each lit red while it's held. Names
+a button on the box's face: **Label:**; empty: "Button 1"), each lit red while it's held. Names
 reach the box and the knob a moment after the last key.
 
 **STATUS** is the same in every profile: the profile in use, and every switch (up / down) and knob (turn right,
@@ -64,7 +75,7 @@ switched off, and gets them again when the app finds it.
 ### The round knob
 
 The big knob at the bottom (a 1.28" round screen with its own ESP32-S3, on its own USB cable or WiFi) picks the **profile in use**: each
-profile with **A page on the knob** ticked is a page there, in the profiles' order (**Up** / **Down** under the
+profile is a page there, in the profiles' order (**Up** / **Down** under the
 profiles change it, for the list and the knob). Turn the knob to browse the pages, press to load one: the app makes it
 the profile in use, and everything (the buttons, later the touchscreen) changes with it. After 8 s of browsing the knob
 goes back to the one in use. A game starting picks its profile on the knob too; one picked on the knob is the one
@@ -79,12 +90,12 @@ while ButtonBox is on and the app isn't the window in front. The arrows order th
 
 A page is drawn here in the look designed for the knob (black, the cyan-to-navy ring, a red marker where the page is
 among the others, its icon, its name, the line under it, a dot per page, PRESS TO LOAD or IN USE) and sent to the knob
-as a picture; the profile card shows it (its name, **Subtext**, **Pick an icon…**: the icon library Button2Key
-Remote uses), and the box's face shows the page in use. **Knob** under the on / off switch is how it's connected:
+as a picture; the profile card shows it (its name, **Subtext**; click it for its icon: the icon library Button2Key
+Remote uses), and the box's face shows the page in use. **Knob** in ButtonBox connections (the gear) is how it's connected:
 **USB: Automatic** (the default: every Espressif port in USB-Serial/JTAG mode is asked), a COM port, or **Network
 (WiFi)**: its address (`bbknob.local`, or an IP address) and **Search**, which looks for it on this PC's networks (its
 name, then every address on port 8271) and uses the one it finds (a menu when there are more). The line under it says
-where it's connected, or why not. **Turn the knob the
+where it's connected, or why not (and the tab's **Knob** line, hovered). **Turn the knob the
 other way** (on: it browsed backwards as built) is sent to it (firmware 1.3); **Update the knob to …** (when it isn't on the firmware that came with
 the app; on the network only) sends that firmware over WiFi, and the knob restarts with it. On USB it's flashed
 with esptool (the ButtonBox repo).

@@ -2,13 +2,17 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
-- **4.32.0h (Music → Tracker's sheet music):** checked in a harness (no UI, idle priority) on the three songs in
+- **4.32.0i (Music → Tracker's sheet music):** checked in a harness (no UI, idle priority) on the three songs in
   `D:\Temp\Music` (`%TEMP%\da-sax-test`): Sax written out in 40–55 s each the first time (beats + notes; ~12 s for
   another instrument), notes in 0.1–0.2 s; keys F minor (Tin Tin Deo), E♭ (Prince), F (Highroller); Tin Tin Deo 120 BPM
   and Highroller 111 BPM in 4/4 with sixteenths; Prince found as 4/4 at 111 but reads as a swung 3/4 at 221 (Time 3/4,
   Beat Twice as fast: its waltz rhythm shows). Sheets drawn to PNGs and looked at (alto in D minor for F minor, piano
   on two staves, triplets, swing). Not tried: the tab in DaisysDev (♪, clicks and drags, Try again, Save… into
   MuseScore), whether the notes are the ones played (by ear / by the user reading along).
+- **4.32.0h (ButtonBox tidy, Invert for knobs, screen actions):** tried in DaisysDev with the box (2.4): the tab, the
+  connections window, Button2Key's window with ButtonBox → Does, and Screen off / on on a button (black, then back).
+  Not tried: knob Invert on a real knob, Screen brighter / dimmer (needs the backlight on GPIO 44), the connections
+  window's Network / Search.
 - **4.32.0g (ButtonBox: paced pictures, offline screens, upside-down switches):** tried in DaisysDev with the box (2.2)
   and knob (1.6): the strip lit for the buttons and a profile picked in the tab reached both. Not tried: the offline test
   screen and the knob's clock as seen by the user, Fitted upside down on the box (firmware 2.3 flashed, the swap untried).
