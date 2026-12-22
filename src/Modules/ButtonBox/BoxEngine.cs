@@ -46,10 +46,26 @@ internal sealed class BoxEngine : IDisposable
     public string? LastSent => runner.LastSent;
     public DateTime LastSentAt => runner.LastSentAt;
 
+    /// <summary>The box's own commands, offered under the ButtonBox choice beside Select profile; kept as the action's
+    /// Profile (a profile's name can't start with ':').</summary>
+    public static (string Value, string Label)[] Commands => new[]
+    {
+        (":brighter", T("Screen brighter")), (":dimmer", T("Screen dimmer")), (":screen", T("Screen off / on")),
+    };
+
+    /// <summary>What an action does, in words: the box's commands by their names, the rest as Button2Key says.</summary>
+    public static string Describe(J2KAction a) =>
+        a.Kind == ActionKind.Profile && Commands.FirstOrDefault(c => c.Value == a.Profile) is { Label: { } label } ? label
+        : a.Kind == ActionKind.Profile ? F("Select profile: {0}", a.Profile) : a.Summary();
+
     public BoxEngine(ButtonBoxSettings settings)
     {
         this.settings = settings;
-        runner.SwitchTo = name => { lock (gate) switchTo = name; };
+        runner.SwitchTo = name =>
+        {
+            if (name is { Length: > 0 } && name[0] == ':') { Command(name); return; }
+            lock (gate) switchTo = name;
+        };
         Link.Map = MapLines;
         Link.Input += (id, down) =>
         {
@@ -100,12 +116,28 @@ internal sealed class BoxEngine : IDisposable
     private IReadOnlyList<string> MapLines()
     {
         // the switches fitted upside down: the box swaps their Up and Down itself (firmware 2.3)
-        var lines = new List<string> { $"tflip {settings.FlippedSwitches}", "map clear" };
+        // and the knobs turning the wrong way, the screen's brightness, on or off (2.4)
+        var lines = new List<string> { $"tflip {settings.FlippedSwitches}", $"kflip {settings.FlippedKnobs}", $"bright {settings.Brightness}",
+            settings.ScreenOff ? "screen off" : "screen on", "map clear" };
         if (Active() is { } p)
             foreach (var (id, a) in p.Inputs)
                 if (a.Kind == ActionKind.Joystick && !a.IsEmpty) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");
         lines.Add("map end");
         return lines;
+    }
+
+    /// <summary>One of the box's commands (<see cref="Commands"/>): the screen brighter, dimmer, off or on.</summary>
+    private void Command(string name)
+    {
+        switch (name)
+        {
+            case ":brighter": settings.Brightness = Math.Min(100, settings.Brightness + 15); settings.ScreenOff = false; break;
+            case ":dimmer": settings.Brightness = Math.Max(5, settings.Brightness - 15); settings.ScreenOff = false; break;
+            case ":screen": settings.ScreenOff = !settings.ScreenOff; break;
+            default: return;
+        }
+        Link.Send(new[] { $"bright {settings.Brightness}", settings.ScreenOff ? "screen off" : "screen on" });
+        Post(settings.Save);
     }
 
     private void OnPrograms(Shared.RunningPrograms.Snapshot running)

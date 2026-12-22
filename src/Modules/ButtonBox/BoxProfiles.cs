@@ -34,6 +34,15 @@ public sealed class ButtonBoxSettings
     /// joystick, the app and its screens alike. The box's, not a profile's (since 4.32.0f).</summary>
     public int FlippedSwitches { get; set; }
 
+    /// <summary>The knobs turning the wrong way, a bit each (bit 0 = Knob 1): the box swaps their Left and Right (firmware
+    /// 2.4, since 4.32.0h).</summary>
+    public int FlippedKnobs { get; set; }
+
+    /// <summary>The touchscreen's backlight, in percent (5–100), and whether it's on: the ButtonBox actions Screen
+    /// brighter / dimmer / off and on (firmware 2.4; the backlight dims once its LED pin is on GPIO 44).</summary>
+    public int Brightness { get; set; } = 100;
+    public bool ScreenOff { get; set; }
+
     /// <summary>The box's COM port ("COM10"), or empty: looked for on every port of Espressif's.</summary>
     public string BoxPort { get; set; } = "";
 
@@ -55,7 +64,8 @@ public sealed class BoxProfile
     /// <summary>Its place in the list and on the knob (lowest first).</summary>
     public int Order { get; set; }
 
-    /// <summary>A page on the round knob, to pick it there.</summary>
+    /// <summary>Before 4.32.0h, a profile could be left off the round knob; every one is on it now (kept so older files
+    /// still read).</summary>
     public bool OnKnob { get; set; } = true;
 
     /// <summary>The knob page's subtext (the line under the name, which is the profile's) and its icon (the icon library's

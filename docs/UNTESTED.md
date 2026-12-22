@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.32.0h (ButtonBox tidy, Invert for knobs, screen actions):** tried in DaisysDev with the box (2.4): the tab, the
+  connections window, Button2Key's window with ButtonBox → Does, and Screen off / on on a button (black, then back).
+  Not tried: knob Invert on a real knob, Screen brighter / dimmer (needs the backlight on GPIO 44), the connections
+  window's Network / Search.
 - **4.32.0g (ButtonBox: paced pictures, offline screens, upside-down switches):** tried in DaisysDev with the box (2.2)
   and knob (1.6): the strip lit for the buttons and a profile picked in the tab reached both. Not tried: the offline test
   screen and the knob's clock as seen by the user, Fitted upside down on the box (firmware 2.3 flashed, the swap untried).

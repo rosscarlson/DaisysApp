@@ -52,3 +52,13 @@ Read only when working in this folder. Keep it short.
   queue is full (while it blits a page), then every line after is garbage. Fixed by `more` pacing (2048, box 2.3) and
   a ping. Also: the box's offline test screen (12 s without DA), the knob's clock (1.6, `time` from DA), and
   `FlippedSwitches` (box-wide setting → `tflip`; the box swaps i^1 in onInput).
+- **4.32.0h (2026-12-22):** the user's wording / layout pass: header **ButtonBox** with On, ↻ and a gear (ports moved to
+  a **ButtonBox connections** window), Box / Knob lines "Connected: COM3 (2.4)" or "Disconnected" (right-aligned,
+  reason in the tooltip); auto-switch checkbox, All joystick buttons, A page on the knob (every profile is on it:
+  `OnKnob` ignored) and Pick an icon (click the knob page) removed; "Select App" (renamed in place, Core untouched);
+  **Label:**; **Invert** for switches and knobs (`FlippedKnobs` → `kflip`, box 2.4). Button2Key's window: Switch
+  profile is **ButtonBox** with a **Does** list (BindingWindow's new `commands`): Select profile, Screen brighter /
+  dimmer / off and on, kept as Profile ":brighter" / ":dimmer" / ":screen" (BoxEngine.Command; names can't start with
+  ':'); settings `Brightness`, `ScreenOff`, sent with the map. Box 2.4: `bright` (LEDC on GPIO 44, the new screen's LED
+  pin once wired there), `screen on|off` (draws black: the panel's own DISPOFF showed white). Note: a changed
+  BindingWindow needs every module's copy of DaisysApp.Controllers.dll (the first loaded wins).

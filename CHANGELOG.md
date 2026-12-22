@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0h** (local)
+- **Gaming → ButtonBox, tidied:** the card is **ButtonBox** with On, ↻ and a gear: the box's and the knob's ports
+  moved to a small **ButtonBox connections** window. **Box** and **Knob** show **Connected: COM3 (2.4)** or
+  **Disconnected**. Gone: Switch to a game's profile (it stays on; its setting moves elsewhere), All joystick buttons,
+  A page on the knob (every profile is), Pick an icon (click the knob page). **Select App**, **Label:**.
+- **Invert** for switches and now knobs too (box firmware 2.4 swaps a knob's Left and Right).
+- **ButtonBox actions:** Button2Key's window's last choice is **ButtonBox**: Select profile, or **Screen brighter**,
+  **Screen dimmer**, **Screen off / on** for the box's touchscreen (firmware 2.4; dimming once the screen's backlight
+  pin is on GPIO 44).
+
 **4.32.0g** (local)
 - **Gaming → ButtonBox: the touchscreen kept in step.** The box's USB port dropped what came while it drew a page, and
   everything after was lost: nothing changed on it, pressed buttons didn't light. Pictures now go 2048 bytes at a time,
