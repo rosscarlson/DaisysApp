@@ -35,7 +35,7 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
    profiles too. **Export…** saves every profile and the box's settings (the knob's direction, brightness) to
    one .zip; **Import…** on another PC loads them (a profile of the same name replaced; that PC's ports kept).
 4. **System** (always there, first unless moved; can't be renamed or deleted) is the box's own profile: nothing is set
-   in it, every input is its own joystick button (1–44, as numbered), and the touchscreen shows the box's inputs, lit
+   in it, its inputs do nothing (they were joystick buttons before 4.32.0m), and the touchscreen shows the box's inputs, lit
    while they're used, to check the box by: all of them (Button 1), the switches (Button 2), the knobs (Button 3). On
    the switches' or knobs' page, move a switch or turn a knob, then press **knob 8**: it's inverted in the box itself
    (its own setting, the only one: firmware 2.5), so it reads right in games and without the app too; inverted ones
@@ -106,8 +106,8 @@ Remote uses), and the box's face shows the page in use. **Knob** in ButtonBox co
 **USB: Automatic** (the default: every Espressif port in USB-Serial/JTAG mode is asked), a COM port, or **Network
 (WiFi)**: its address (`bbknob.local`, or an IP address) and **Search**, which looks for it on this PC's networks (its
 name, then every address on port 8271) and uses the one it finds (a menu when there are more). The line under it says
-where it's connected, or why not (and the tab's **Knob** line, hovered). **Turn the knob the
-other way** (on: it browsed backwards as built) is sent to it (firmware 1.3); **Update the knob to …** (when it isn't on the firmware that came with
+where it's connected, or why not (and the tab's **Knob** line, hovered). **Invert Knob**
+(in the same window; on: it browsed backwards as built) is sent to it (firmware 1.3); **Update the knob to …** (when it isn't on the firmware that came with
 the app; on the network only) sends that firmware over WiFi, and the knob restarts with it. On USB it's flashed
 with esptool (the ButtonBox repo).
 

@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0m** (local)
+- **Gaming → ButtonBox:** the System profile's inputs do nothing (they were all joystick buttons; its file is cleared
+  once). **Invert Knob** (which way the round knob goes through its pages) moved to the gear's window.
+
 **4.32.0l** (local)
 - **Gaming → ButtonBox: which way the switches and knobs read is the box's alone.** Its firmware 2.5 swaps every
   switch and knob as wired (they all read backwards); one still wrong is fixed on the System profile's switches' or

@@ -94,8 +94,8 @@ public sealed class BoxProfile
     /// pages' names now (kept so older files still read).</summary>
     public Dictionary<string, string> ButtonNames { get; set; } = new();
 
-    /// <summary>The System profile (by its name, always there): nothing set in it; every input is its own joystick
-    /// button (<see cref="AllJoystick"/>'s), and the touchscreen shows what's pressed (since 4.32.0j).</summary>
+    /// <summary>The System profile (by its name, always there): nothing set in it (its inputs do nothing; 4.32.0m), and
+    /// the touchscreen shows what's pressed (since 4.32.0j).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsSystem => Name.Equals(BoxProfileStore.SystemName, StringComparison.OrdinalIgnoreCase);
 
@@ -167,6 +167,8 @@ public static class BoxProfileStore
                         if (p == null) continue;
                         if (string.IsNullOrWhiteSpace(p.Name)) p.Name = Path.GetFileNameWithoutExtension(file);
                         p.Normalize();
+                        // System's inputs were all joystick buttons before 4.32.0m: nothing now
+                        if (p.IsSystem && p.Inputs.Count > 0) { p.Inputs.Clear(); Save(p); }
                         if (list.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))) continue;
                         list.Add(p);
                     }
@@ -185,7 +187,6 @@ public static class BoxProfileStore
         if (!list.Any(p => p.IsSystem))
         {
             var sys = new BoxProfile { Name = SystemName, Order = list.Min(p => p.Order) - 1, KnobIcon = "cog" }.Normalize();
-            sys.AllJoystick();
             Save(sys);
             list.Add(sys);
         }

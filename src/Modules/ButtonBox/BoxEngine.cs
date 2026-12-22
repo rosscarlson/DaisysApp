@@ -126,10 +126,8 @@ internal sealed class BoxEngine : IDisposable
         // the screen's brightness, on or off (2.4); which way the switches and knobs read is the box's own (2.5)
         var lines = new List<string> { $"bright {settings.Brightness}",
             settings.ScreenOff ? "screen off" : "screen on", "map clear" };
-        // the System profile: every input its own button, whatever its file says (nothing's set in it)
-        if (Active() is { IsSystem: true })
-            for (int i = 0; i < BoxLayout.Inputs.Count; i++) lines.Add($"map {BoxLayout.Inputs[i].Id} 1 {i + 1}");
-        else if (Active() is { } p)
+        // the System profile: nothing (it's for checking the box)
+        if (Active() is { IsSystem: false } p)
             foreach (var (id, a) in p.Inputs)
                 if (a.Kind == ActionKind.Joystick && !a.IsEmpty && !IsPageButton(id)) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");
         lines.Add("map end");

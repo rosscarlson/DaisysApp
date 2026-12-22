@@ -87,10 +87,6 @@ internal sealed class ButtonBoxView : UserControl
         status.Children.Add(StatusRow(T("Knob"), knobConnection, 2));
         activity.Margin = new Thickness(0, 6, 0, 0);
         status.Children.Add(activity);
-        var reverse = new CheckBox { Content = T("Turn the knob the other way"), IsChecked = settings.KnobReverse, Margin = new Thickness(0, 8, 0, 0),
-            ToolTip = T("Which way turning the round knob goes through its pages (firmware 1.3)") };
-        reverse.Click += (_, _) => { settings.KnobReverse = reverse.IsChecked == true; settings.Save(); knob.Resend(); };
-        status.Children.Add(reverse);
 
         // the profiles
         var list = new StackPanel();
@@ -283,6 +279,11 @@ internal sealed class ButtonBoxView : UserControl
             update.IsEnabled = true;
         });
         s.Children.Add(update);
+        // which way turning the round knob goes through its pages (firmware 1.3)
+        var reverse = new CheckBox { Content = T("Invert Knob"), IsChecked = settings.KnobReverse, Margin = new Thickness(0, 10, 0, 0),
+            ToolTip = T("Which way turning the round knob goes through its pages") };
+        reverse.Click += (_, _) => { settings.KnobReverse = reverse.IsChecked == true; settings.Save(); knob.Resend(); };
+        s.Children.Add(reverse);
         void ShowVia() => netLine.Visibility = settings.KnobOnNetwork ? Visibility.Visible : Visibility.Collapsed;
         FillKnob();
         ShowVia();
@@ -418,7 +419,7 @@ internal sealed class ButtonBoxView : UserControl
         if (p.IsSystem)
         {
             s.Children.Add(Ui.Header(p.Name));
-            s.Children.Add(Ui.Note(T("The box's own profile: every input is its joystick button (1–44, as numbered), and the touchscreen lights up what's pressed, to check the box by (Buttons 1–3: all, switches, knobs; there, knob 8's press inverts the switch or knob used last). Nothing is set here."), 4));
+            s.Children.Add(Ui.Note(T("The box's own profile: its inputs do nothing here, and the touchscreen lights up what's pressed, to check the box by (Buttons 1–3: all, switches, knobs; there, knob 8's press inverts the switch or knob used last). Nothing is set here."), 4));
         }
         else
         {
@@ -686,7 +687,7 @@ internal sealed class ButtonBoxView : UserControl
         foreach (var i in c.Inputs)
         {
             string prefix = i.Part switch { "Up" => "↑ ", "Down" => "↓ ", "Left" => "↺ ", "Right" => "↻ ", _ => c.Kind == ControlKind.Knob ? "● " : "" };
-            var what = p.IsSystem ? F("J1 B{0}", BoxLayout.Inputs.ToList().FindIndex(x => x.Id == i.Id) + 1)
+            var what = p.IsSystem ? "—"
                 : BoxEngine.IsPageButton(i.Id) ? TouchPage.PageNames(p)[c.Number - 1]
                 : p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty ? Short(a) : "—";
             var t = new TextBlock { Text = prefix + what, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -713,7 +714,7 @@ internal sealed class ButtonBoxView : UserControl
         var c = BoxLayout.Controls.First(x => x.Id == selected);
         var s = new StackPanel();
         s.Children.Add(Ui.Header(c.Name));
-        if (p.IsSystem) s.Children.Add(Ui.Note(T("In the System profile every input is its own joystick button, and nothing can be set."), 4));
+        if (p.IsSystem) s.Children.Add(Ui.Note(T("In the System profile the inputs do nothing; nothing is set here."), 4));
         bool pageButton = c.Kind == ControlKind.Button && !p.IsSystem;
         foreach (var i in p.IsSystem || pageButton ? Array.Empty<BoxInput>() : c.Inputs)
         {
@@ -996,6 +997,7 @@ internal sealed class ButtonBoxView : UserControl
                     var p = System.Text.Json.JsonSerializer.Deserialize<BoxProfile>(json, ProfileStore.Options);
                     if (p == null || string.IsNullOrWhiteSpace(p.Name)) continue;
                     p.Normalize();
+                    if (p.IsSystem) p.Inputs.Clear();
                     int at = profiles.FindIndex(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase));
                     if (at >= 0) profiles[at] = p; else profiles.Add(p);
                     BoxProfileStore.Save(p);
