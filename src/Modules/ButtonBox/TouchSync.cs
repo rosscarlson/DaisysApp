@@ -36,24 +36,55 @@ internal sealed class TouchSync
         this.link = link;
         link.Changed += Push;
         link.Line += Received;
-        // the push buttons under the screen: their pages (from the link's thread)
+        // the push buttons under the screen: their pages; on the System profile's switches' and knobs' pages, knob 8
+        // pressed inverts the switch or knob used last (from the link's thread)
         link.Input += (id, down) =>
         {
-            if (!down || id.Length != 7 || !id.StartsWith("Button", StringComparison.Ordinal) || id[6] is < '1' or > '4') return;
-            int page = id[6] - '1';
-            void Go()
-            {
-                if (inUse is not { IsSystem: false } || page >= Count) return;
-                Show(page);
-                ShownChanged?.Invoke();
-            }
+            if (!down) return;
+            void Go() => Pressed(id);
             if (ui != null) ui.Post(_ => Go(), null); else Go();
         };
     }
 
+    /// <summary>The box's switches or knobs inverted from its System pages (settings changed and saved).</summary>
+    public event Action? FlipsChanged;
+
+    // the switch (1–8) and knob used last on the System pages, to invert with knob 8's press
+    private int lastSwitch, lastKnob;
+
+    private void Pressed(string id)
+    {
+        if (inUse == null) return;
+        if (id.Length == 7 && id.StartsWith("Button", StringComparison.Ordinal) && id[6] is >= '1' and <= '4')
+        {
+            int page = id[6] - '1';
+            if (page >= Count) return;
+            Show(page);
+            ShownChanged?.Invoke();
+            return;
+        }
+        if (!inUse.IsSystem) return;
+        if (id == "Knob8Press" && Shown is 1 or 2)
+        {
+            int n = Shown == 1 ? lastSwitch : lastKnob;
+            if (n < 1) return;
+            int bit = 1 << (n - 1);
+            if (Shown == 1) settings.FlippedSwitches ^= bit; else settings.FlippedKnobs ^= bit;
+            settings.Save();
+            log.Info($"Touchscreen: {(Shown == 1 ? "switch" : "knob")} {n} inverted");
+            link.Send(new[] { Shown == 1 ? $"tflip {settings.FlippedSwitches}" : $"kflip {settings.FlippedKnobs}" });
+            Push();
+            FlipsChanged?.Invoke();
+            return;
+        }
+        // "Toggle3Up", "Knob5Left"
+        if (id.StartsWith("Toggle", StringComparison.Ordinal) && id.Length > 6 && char.IsDigit(id[6])) lastSwitch = id[6] - '0';
+        else if (id.StartsWith("Knob", StringComparison.Ordinal) && id.Length > 4 && char.IsDigit(id[4])) lastKnob = id[4] - '0';
+    }
+
     private readonly SynchronizationContext? ui = SynchronizationContext.Current;
 
-    private int Count => inUse == null ? 0 : inUse.IsSystem ? 1 : Math.Min(BoxProfile.PageCount, inUse.Screens.Count);
+    private int Count => inUse == null ? 0 : inUse.IsSystem ? TouchPage.SystemPages.Length : Math.Min(BoxProfile.PageCount, inUse.Screens.Count);
 
     /// <summary>The profiles, the one in use, or what's on a page changed.</summary>
     public void Update(IEnumerable<BoxProfile> profiles)
@@ -86,10 +117,10 @@ internal sealed class TouchSync
         var p = inUse!;
         var strip = string.Join('|', TouchPage.PageNames(p));
         string key = p.IsSystem
-            ? $"system\n{p.Name}\n{strip}"
+            ? $"system {i} {settings.FlippedSwitches} {settings.FlippedKnobs}\n{strip}"
             : $"{i}\n{strip}\n{JsonSerializer.Serialize(p.Screens[i], ProfileStore.Options)}";
         if (drawn.TryGetValue(i, out var d) && d.Key == key) return d;
-        var picture = p.IsSystem ? TouchPage.Status(p) : TouchPage.Buttons(p, i);
+        var picture = p.IsSystem ? TouchPage.Status(p, i, settings.FlippedSwitches, settings.FlippedKnobs) : TouchPage.Buttons(p, i);
         return drawn[i] = (key, picture);
     }
 

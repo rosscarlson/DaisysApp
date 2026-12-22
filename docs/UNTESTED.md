@@ -9,6 +9,8 @@ The full list of what is waiting on the user to try or report, newest first, mov
   Beat Twice as fast: its waltz rhythm shows). Sheets drawn to PNGs and looked at (alto in D minor for F minor, piano
   on two staves, triplets, swing). Not tried: the tab in DaisysDev (♪, clicks and drags, Try again, Save… into
   MuseScore), whether the notes are the ones played (by ear / by the user reading along).
+- **4.32.0k (ButtonBox page headers, System's 3 pages, knob 8 inverts):** tried in DaisysDev without the box: the
+  headers, the System's 3 pages, INV marks after Invert. Not tried: knob 8 inverting on the real box.
 - **4.32.0j (ButtonBox pages by push button, System profile, Export / Import):** tried in DaisysDev without the box:
   the System profile's page, a page named (header and strip), the push button's Page name, and Export (the .zip's
   profiles and settings). Not tried: the push buttons changing page on the real box, the System page lighting on the

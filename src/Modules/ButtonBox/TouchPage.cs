@@ -20,9 +20,9 @@ internal sealed record TouchPicture(BitmapSource Normal, BitmapSource Lit, List<
 /// <summary>
 /// The 3.5" touchscreen's pages (480 × 320), drawn here in the round knob's look (<see cref="KnobPage"/>: black, cyan
 /// #1EB2E6 and navy, red #FF3020 for what's pressed, Segoe UI Black / Bold): a profile's 4 pages of buttons (since
-/// 4.32.0j: the push button under the screen shows its page), each with its name across the top if it has one, its grid
-/// of buttons, and the strip along the bottom (the pages' names, this one marked); the System profile's one page shows
-/// every input of the box instead, lit while it's held.
+/// 4.32.0j: the push button under the screen shows its page), each with its name across the top ("Page 2" if it has
+/// none; 4.32.0k), its grid of buttons, and the strip along the bottom (the pages' names, this one marked); the System
+/// profile's 3 pages show the box's inputs instead (<see cref="Status"/>), lit while they're held.
 /// </summary>
 internal static class TouchPage
 {
@@ -43,7 +43,7 @@ internal static class TouchPage
     {
         int cols = Math.Clamp(s.Columns, 1, 8), rows = Math.Clamp(s.Rows, 1, 6);
         const double gap = 8;
-        double top = string.IsNullOrWhiteSpace(s.Name) ? gap : HeaderH + gap;
+        const double top = HeaderH + gap;
         double w = (W - gap * (cols + 1)) / cols, h = (StripY - top - gap * rows) / rows;
         return new Rect(gap + cell % cols * (w + gap), top + cell / cols * (h + gap), w, h);
     }
@@ -55,14 +55,7 @@ internal static class TouchPage
         var zones = new List<(char, string, Rect)>();
         BitmapSource Draw(bool lit) => Render(d =>
         {
-            if (!string.IsNullOrWhiteSpace(s.Name))
-            {
-                string head = s.Name.Trim().ToUpperInvariant();
-                while (head.Length > 1 && SpacedWidth(head, 12, 1.6) > W - 24) head = head[..^1];
-                Spaced(d, head, W / 2.0, HeaderH / 2 - 1, 12, White, 1.6);
-                d.DrawRectangle(Brush(Navy), null, new Rect(0, HeaderH - 1, W, 1));
-                d.DrawRoundedRectangle(Brush(Acc), null, new Rect(W / 2.0 - 22, HeaderH - 5, 44, 4), 2, 2);
-            }
+            Header(d, PageNames(p)[index]);
             int cells = Math.Clamp(s.Columns, 1, 8) * Math.Clamp(s.Rows, 1, 6);
             for (int c = 0; c < cells; c++)
             {
@@ -80,8 +73,12 @@ internal static class TouchPage
         return new TouchPicture(Draw(false), Draw(true), zones);
     }
 
-    /// <summary>The strip's names: each page's (or "Page 2").</summary>
-    public static List<string> PageNames(BoxProfile p) =>
+    /// <summary>The System profile's pages (Buttons 1–3 show them).</summary>
+    public static string[] SystemPages => new[] { T("All inputs"), T("Switches"), T("Knobs") };
+
+    /// <summary>The pages' names (each page's own, or "Page 2"; the System profile's 3, and nothing for Button 4): across
+    /// a page's top and on the strip.</summary>
+    public static List<string> PageNames(BoxProfile p) => p.IsSystem ? SystemPages.Append("").ToList() :
         Enumerable.Range(0, BoxProfile.PageCount).Select(i => i < p.Screens.Count && !string.IsNullOrWhiteSpace(p.Screens[i].Name) ? p.Screens[i].Name.Trim() : F("Page {0}", i + 1)).ToList();
 
     private static void ButtonTile(DrawingContext d, Rect r, TouchButton b, bool lit)
@@ -106,48 +103,87 @@ internal static class TouchPage
         }
     }
 
-    /// <summary>The System profile's page: the box's buttons, switches and knobs, each part lit while it's held (red),
-    /// or for a moment when a knob's turned (cyan), to check them by.</summary>
-    public static TouchPicture Status(BoxProfile p)
+    /// <summary>The System profile's pages: every input (0), the switches (1), the knobs (2), each part lit while it's
+    /// held (red), or for a moment when a knob's turned (cyan), to check them by; on the switches' and knobs' pages the
+    /// inverted ones marked (<paramref name="flippedSwitches"/>, <paramref name="flippedKnobs"/>: a bit each).</summary>
+    public static TouchPicture Status(BoxProfile p, int page, int flippedSwitches, int flippedKnobs)
     {
         var zones = new List<(char, string, Rect)>();
+        var names = PageNames(p);
         BitmapSource Draw(bool lit) => Render(d =>
         {
-            Spaced(d, p.Name.ToUpperInvariant(), 16, 24, 13, White, 2, centre: false);
-            Spaced(d, T("What's pressed lights up").ToUpperInvariant(), W - 16 - SpacedWidth(T("What's pressed lights up").ToUpperInvariant(), 9, 1.2), 24, 9, Grey, 1.2, centre: false);
-            d.DrawRectangle(Brush(Navy), null, new Rect(16, 44, W - 32, 1));
+            Header(d, names[page]);
 
-            void Part(string id, Rect r, string label, bool turn)
+            void Part(string id, Rect r, string label, bool turn, bool inverted = false)
             {
                 if (!lit) zones.Add(('l', id, r));
                 var fill = lit ? (turn ? Sec : Acc) : Tile;
-                d.DrawRoundedRectangle(Brush(fill), new Pen(Brush(lit ? fill : Navy), 1.2), Inset(r, 0.6), 6, 6);
-                double s = Math.Min(16, r.Height * 0.5);
-                Centred(d, Text(label, s, Black, lit ? (turn ? Colors.Black : White) : Grey), r.X + r.Width / 2, r.Y + r.Height / 2);
+                d.DrawRoundedRectangle(Brush(fill), new Pen(Brush(lit ? fill : inverted ? Sec : Navy), inverted && !lit ? 2 : 1.2), Inset(r, 0.6), 6, 6);
+                double s = Math.Min(page == 0 ? 16 : 22, r.Height * 0.5);
+                var c = lit ? (turn ? Colors.Black : White) : inverted ? Sec : Grey;
+                double cy = r.Y + r.Height / 2 - (inverted ? 6 : 0);
+                Centred(d, Text(label, s, Black, c), r.X + r.Width / 2, cy);
+                if (inverted) Centred(d, Text(T("INV"), 9, Bold, c), r.X + r.Width / 2, cy + s * 0.5 + 8);
             }
+            void Hint(string text) => Spaced(d, text.ToUpperInvariant(), W / 2.0, 270, 8, Grey, 1.1);
 
-            const double x0 = 100, width = W - x0 - 10;
-            // switches: up over down (the buttons are the strip at the bottom)
-            Label(d, T("Switches"), 97);
-            double sw = (width - 7 * 6) / 8;
-            for (int i = 0; i < 8; i++)
+            bool SwitchInv(int i) => page == 1 && (flippedSwitches >> i & 1) != 0;
+            bool KnobInv(int i) => page == 2 && (flippedKnobs >> i & 1) != 0;
+
+            if (page == 0)
             {
-                double x = x0 + i * (sw + 6);
-                Part($"Toggle{i + 1}Up", new Rect(x, 58, sw, 36), $"{i + 1}▲", false);
-                Part($"Toggle{i + 1}Down", new Rect(x, 97, sw, 36), $"{i + 1}▼", false);
+                const double x0 = 100, width = W - x0 - 10;
+                double sw = (width - 7 * 6) / 8;
+                Label(d, T("Switches"), 97);
+                for (int i = 0; i < 8; i++)
+                {
+                    double x = x0 + i * (sw + 6);
+                    Part($"Toggle{i + 1}Up", new Rect(x, 58, sw, 36), $"{i + 1}▲", false);
+                    Part($"Toggle{i + 1}Down", new Rect(x, 97, sw, 36), $"{i + 1}▼", false);
+                }
+                Label(d, T("Knobs"), 208);
+                for (int i = 0; i < 8; i++)
+                {
+                    double x = x0 + i * (sw + 6);
+                    Part($"Knob{i + 1}Right", new Rect(x, 152, sw, 34), "▶", true);
+                    Part($"Knob{i + 1}Press", new Rect(x, 189, sw, 38), (i + 1).ToString(CultureInfo.InvariantCulture), false);
+                    Part($"Knob{i + 1}Left", new Rect(x, 230, sw, 34), "◀", true);
+                }
             }
-            // knobs: turn right over press over turn left
-            Label(d, T("Knobs"), 208);
-            for (int i = 0; i < 8; i++)
+            else
             {
-                double x = x0 + i * (sw + 6);
-                Part($"Knob{i + 1}Right", new Rect(x, 152, sw, 34), "▶", true);
-                Part($"Knob{i + 1}Press", new Rect(x, 189, sw, 38), (i + 1).ToString(CultureInfo.InvariantCulture), false);
-                Part($"Knob{i + 1}Left", new Rect(x, 230, sw, 34), "◀", true);
+                const double x0 = 10, width = W - 20;
+                double sw = (width - 7 * 6) / 8;
+                for (int i = 0; i < 8; i++)
+                {
+                    double x = x0 + i * (sw + 6);
+                    if (page == 1)
+                    {
+                        Part($"Toggle{i + 1}Up", new Rect(x, 52, sw, 100), $"{i + 1}▲", false, SwitchInv(i));
+                        Part($"Toggle{i + 1}Down", new Rect(x, 156, sw, 100), $"{i + 1}▼", false, SwitchInv(i));
+                    }
+                    else
+                    {
+                        Part($"Knob{i + 1}Right", new Rect(x, 52, sw, 64), "▶", true, KnobInv(i));
+                        Part($"Knob{i + 1}Press", new Rect(x, 120, sw, 68), (i + 1).ToString(CultureInfo.InvariantCulture), false, KnobInv(i));
+                        Part($"Knob{i + 1}Left", new Rect(x, 192, sw, 64), "◀", true, KnobInv(i));
+                    }
+                }
+                Hint(page == 1 ? T("Move a switch, then press knob 8 to invert it") : T("Turn a knob, then press knob 8 to invert it"));
             }
-            Strip(d, Enumerable.Range(1, 4).Select(n => F("Button {0}", n)).ToList(), -1, lit, lit ? null : zones);
+            Strip(d, names, page, lit, lit ? null : zones);
         });
         return new TouchPicture(Draw(false), Draw(true), zones);
+    }
+
+    /// <summary>A page's name across its top, over a line (a red mark under the name).</summary>
+    private static void Header(DrawingContext d, string name)
+    {
+        string head = name.Trim().ToUpperInvariant();
+        while (head.Length > 1 && SpacedWidth(head, 12, 1.6) > W - 24) head = head[..^1];
+        Spaced(d, head, W / 2.0, HeaderH / 2 - 1, 12, White, 1.6);
+        d.DrawRectangle(Brush(Navy), null, new Rect(0, HeaderH - 1, W, 1));
+        d.DrawRoundedRectangle(Brush(Acc), null, new Rect(W / 2.0 - 22, HeaderH - 5, 44, 4), 2, 2);
     }
 
     /// <summary>The strip along the bottom: the 4 push buttons under the screen, each lit (red) while it's held; the

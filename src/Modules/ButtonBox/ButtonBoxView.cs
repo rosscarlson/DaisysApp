@@ -144,6 +144,7 @@ internal sealed class ButtonBoxView : UserControl
         knob.Update(profiles);
         touch.Run += engine.Fire;
         engine.PageStep += touch.Step;
+        touch.FlipsChanged += () => { if (IsVisible) Render(); };
         touch.ShownChanged += () => { touchPage = touch.Shown; touchCell = -1; if (IsVisible) Render(); };
         engine.Link.Changed += () => touch.Update(this.profiles);
         touch.Update(profiles);
@@ -408,7 +409,7 @@ internal sealed class ButtonBoxView : UserControl
         if (p.IsSystem)
         {
             s.Children.Add(Ui.Header(p.Name));
-            s.Children.Add(Ui.Note(T("The box's own profile: every input is its joystick button (1–44, as numbered), and the touchscreen lights up what's pressed, to check the box by. Nothing is set here."), 4));
+            s.Children.Add(Ui.Note(T("The box's own profile: every input is its joystick button (1–44, as numbered), and the touchscreen lights up what's pressed, to check the box by (Buttons 1–3: all, switches, knobs; there, knob 8's press inverts the switch or knob used last). Nothing is set here."), 4));
         }
         else
         {
@@ -474,9 +475,9 @@ internal sealed class ButtonBoxView : UserControl
     {
         const double w = 368, h = w * TouchPage.H / TouchPage.W;
         var p = Showing;
-        if (touchPage >= Math.Min(BoxProfile.PageCount, p.Screens.Count)) touchPage = 0;
+        if (touchPage >= (p.IsSystem ? TouchPage.SystemPages.Length : Math.Min(BoxProfile.PageCount, p.Screens.Count))) touchPage = 0;
         var box = new Grid { Width = w + 8, Height = h + 8, Margin = new Thickness(0, 4, 0, 14), HorizontalAlignment = HorizontalAlignment.Center,
-            Cursor = Cursors.Hand, ToolTip = p.IsSystem ? T("The touchscreen: what's pressed lights up") : T("The touchscreen: click a button to change it, a page's name along the bottom for that page") };
+            Cursor = Cursors.Hand, ToolTip = p.IsSystem ? T("The touchscreen: what's pressed lights up; click a page's name along the bottom for that page") : T("The touchscreen: click a button to change it, a page's name along the bottom for that page") };
         var frame = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(selected == TouchId ? 3 : 1), Background = Brushes.Black };
         frame.SetResourceReference(Border.BorderBrushProperty, selected == TouchId ? "AccentBrush" : "CardBorderBrush");
         box.Children.Add(frame);
@@ -503,9 +504,9 @@ internal sealed class ButtonBoxView : UserControl
             var at = e.GetPosition(canvas);
             double x = at.X / k, y = at.Y / k;
             selected = TouchId;
-            if (!p.IsSystem && y >= TouchPage.StripY)
+            if (y >= TouchPage.StripY)
             {
-                touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)BoxProfile.PageCount)), 0, BoxProfile.PageCount - 1);
+                touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)BoxProfile.PageCount)), 0, p.IsSystem ? TouchPage.SystemPages.Length - 1 : BoxProfile.PageCount - 1);
                 touchCell = -1;
                 touch.Show(touchPage);
             }
@@ -530,7 +531,11 @@ internal sealed class ButtonBoxView : UserControl
         s.Children.Add(Ui.Header(T("Touchscreen")));
         if (p.IsSystem)
         {
-            s.Children.Add(Ui.Note(T("In the System profile the touchscreen shows every button, switch and knob, lit while it's used."), 4));
+            var sys = Ui.Choice(TouchPage.SystemPages.Select((x, i) => (F("Button {0}: {1}", i + 1, x), i)), Math.Min(touchPage, TouchPage.SystemPages.Length - 1),
+                v => { touchPage = v; touch.Show(v); Render(); }, 240);
+            AutomationProperties.SetName(sys, T("Page"));
+            s.Children.Add(sys);
+            s.Children.Add(Ui.Note(T("In the System profile the touchscreen shows the box's inputs, lit while they're used: all of them (Button 1), the switches (Button 2), the knobs (Button 3). On the switches' or knobs' page, move a switch or turn a knob, then press knob 8: it's inverted in the box itself, so it stays right without the app too."), 10));
             details.Child = s;
             return;
         }
@@ -541,7 +546,7 @@ internal sealed class ButtonBoxView : UserControl
         AutomationProperties.SetName(page, T("Page"));
         s.Children.Add(page);
         var screen = p.Screens[touchPage];
-        s.Children.Add(Field(T("Name"), screen.Name, T("Optional: shown across the top of the page and on the strip"), v => screen.Name = v.Trim(), p));
+        s.Children.Add(Field(T("Name"), screen.Name, T("Optional: shown across the top of the page and on the strip (empty: \"Page 2\")"), v => screen.Name = v.Trim(), p));
         var size = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         size.Children.Add(new TextBlock { Text = T("Columns"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
         var cols = Ui.Choice(Enumerable.Range(1, 8).Select(n => (n.ToString(), n)), Math.Clamp(screen.Columns, 1, 8), v => { screen.Columns = v; touchCell = -1; Save(p); Render(); }, 60);
@@ -737,6 +742,8 @@ internal sealed class ButtonBoxView : UserControl
                 else settings.FlippedKnobs = on ? settings.FlippedKnobs | bit : settings.FlippedKnobs & ~bit;
                 settings.Save();
                 engine.Refresh();
+                touch.Update(profiles);
+                DrawFace();
             };
             s.Children.Add(flip);
         }
@@ -749,7 +756,7 @@ internal sealed class ButtonBoxView : UserControl
             var label = new TextBlock { Text = T("Page name:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             DockPanel.SetDock(label, Dock.Left);
             labelRow.Children.Add(label);
-            var name = new TextBox { Text = screen.Name, ToolTip = T("Optional: shown across the top of the page and on the strip along the bottom (empty: no header, \"Page 2\" on the strip)") };
+            var name = new TextBox { Text = screen.Name, ToolTip = T("Optional: shown across the top of the page and on the strip along the bottom (empty: \"Page 2\")") };
             AutomationProperties.SetName(name, T("Page name"));
             var typing = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             typing.Tick += (_, _) =>

@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0k** (local)
+- **Gaming → ButtonBox: every touchscreen page has its name across the top** ("Page 2" when it has none).
+- **The System profile has 3 pages** (Buttons 1–3): all inputs, the switches, the knobs. On the switches' or knobs'
+  page, move a switch or turn a knob, then press knob 8: that one is inverted in the box itself (as Invert), so it reads
+  right in games, here and without the app; inverted ones are marked INV.
+
 **4.32.0j** (local)
 - **Gaming → ButtonBox: no tabs on the touchscreen.** Each profile has 4 pages of buttons, one for each push button
   under the screen: Button 2 shows page 2 (outside the System profile they do nothing else). A page's optional name

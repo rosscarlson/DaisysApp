@@ -35,8 +35,10 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
    profiles too. **Export…** saves every profile and the box's settings (Invert, the knob's direction, brightness) to
    one .zip; **Import…** on another PC loads them (a profile of the same name replaced; that PC's ports kept).
 4. **System** (always there, first unless moved; can't be renamed or deleted) is the box's own profile: nothing is set
-   in it, every input is its own joystick button (1–44, as numbered), and the touchscreen shows every button, switch
-   and knob, lit while it's used, to check the box by.
+   in it, every input is its own joystick button (1–44, as numbered), and the touchscreen shows the box's inputs, lit
+   while they're used, to check the box by: all of them (Button 1), the switches (Button 2), the knobs (Button 3). On
+   the switches' or knobs' page, move a switch or turn a knob, then press **knob 8**: it's inverted in the box itself
+   (as **Invert**), so it reads right without the app too; inverted ones are marked INV.
 
 **ButtonBox** at the top of the tab: **On** / **Off**, ↻ (look for the box again) and the gear (**ButtonBox
 connections**: the box's port, **Automatic** or a COM port; the knob's, below). Under them, **Box** and **Knob**:
@@ -53,8 +55,8 @@ Switch 1 up / down = 5 / 6 … Knob 8 = 42–44).
 ### The touchscreen
 
 The 3.5" screen at the top shows one of the profile in use's **4 pages of buttons**: the push button under the screen
-shows its page (Button 2: page 2), as do the ButtonBox actions **Next page** / **Previous page**. A page with a
-**Name** shows it across its top (over a line); without one, its buttons use the whole screen. Click the screen on the
+shows its page (Button 2: page 2), as do the ButtonBox actions **Next page** / **Previous page**. Every page shows
+its **Name** across its top (over a line; "Page 2" when it has none). Click the screen on the
 box's face to set it up (or a push button on the face: **Page name:**, **Edit this page**): the page (also shown on the
 box while it's changed; or click its name on the strip), its **Name**, **Columns** and **Rows** (up to 8 × 6). Click a
 button there (double-click: Change…) for its **Name**, **Icon…** and what it does when **Touched** (Button2Key's
@@ -71,8 +73,8 @@ Along the bottom of every page is a strip for the **4 push buttons** under the s
 when it has none), the page showing marked, each lit red while its button is held. Names reach the box and the knob a
 moment after the last key.
 
-In the **System** profile the screen is one page: the profile's name, and every switch (up / down) and knob (turn
-right, press, turn left), lit red while it's held (cyan for a moment when a knob turns), over the strip.
+In the **System** profile the screen has 3 pages: every switch (up / down) and knob (turn right, press, turn left),
+then the switches alone, then the knobs alone, lit red while held (cyan for a moment when a knob turns).
 
 Drawn here in the knob's look (black, cyan and navy, red for what's pressed) and sent to the box as pictures: each page,
 the same "lit", and where its buttons and lights are; the box lights them itself. It keeps them until it's
@@ -122,7 +124,7 @@ each one, or on the port set in the tab. The same USB is the box's joystick (128
 | Box | `bbbox <firmware> joy <n>` | it's the box, with n joysticks |
 | Box | `d <input>` / `u <input>` | an input pressed / let go (`Button1`, `Toggle3Up`, `Knob2Left`, `Knob2Press`…; a knob's click is `d` then `u`) |
 | PC | `map clear`, `map <input> <joystick> <button>` …, `map end` | the profile's joystick buttons, sent on connecting and whenever the profile changes: the box presses those itself and keeps the map (so it works without the app) |
-| PC | `tpages <n>` | the touchscreen's pages (the profile's 4, or the System profile's 1) |
+| PC | `tpages <n>` | the touchscreen's pages (the profile's 4, or the System profile's 3) |
 | PC | `timg <i> <bytes>`, `tlit <i> <bytes>` then the bytes | page i, and page i lit: 480 × 320, runs as the knob's |
 | PC | `tzones <i> <kind>,<arg>,<x>,<y>,<w>,<h> …` | page i's buttons (`c`, a cell) and lights (`l`, an input); `p` (a tab, before 4.32.0j) still works |
 | PC | `tshow <i>` | the page to show |
