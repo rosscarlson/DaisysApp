@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0c** (local)
+- **Music → Tracker** plays the song as it is: every instrument buzzed (each sound-card buffer was mixed over 3/4 of
+  the last one's). Splits from 4.32.0a are fine and play as they are.
+
 **4.32.0b** (local)
 - **Audio → Noise** (new sub-tab): the game's sound taken out of your mic, so Discord hears you (and anyone in the
   room) but not the game's dialogue from the speakers. What the PC plays is the reference: WebRTC's echo canceller
