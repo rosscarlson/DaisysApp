@@ -3,6 +3,19 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0c** (local)
+- **Gaming → ButtonBox: the touchscreen.** Each profile has pages of buttons on the box's 3.5" touchscreen (one to
+  start with): click the screen on the box's face, pick a page (it shows on the box too), its **Name**, **Columns** and
+  **Rows**, **Add a page** / **Remove this page**; click a button for its **Name**, **Icon…** and what it does when
+  **Touched** (Button2Key's actions). After them, **STATUS**: the profile in use and every button, switch and knob, lit
+  while it's used. Tabs along the top change page. Drawn in the round knob's look and sent to the box as pictures; the
+  box lights what's pressed itself.
+- **Connecting:** the box's port (**Automatic**, or a COM port) beside ⟳, and why it isn't connected; the knob's
+  **Search** finds it on this PC's networks (its name, then every address on port 8271); **Turn the knob the other
+  way** (on by default: it browsed backwards). Changes reach the box and the knob as they're made.
+- The knob's firmware 1.3 (which way it turns), with the module: **Update the knob to 1.3**. The box's firmware 2.0
+  (the ButtonBox repo): a USB joystick of 128 buttons, the knobs' turns, the touchscreen's pages.
+
 **4.32.0b** (local)
 - **Audio → Noise** (new sub-tab): the game's sound taken out of your mic, so Discord hears you (and anyone in the
   room) but not the game's dialogue from the speakers. What the PC plays is the reference: WebRTC's echo canceller

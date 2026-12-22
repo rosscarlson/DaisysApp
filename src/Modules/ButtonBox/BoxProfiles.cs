@@ -21,6 +21,12 @@ public sealed class ButtonBoxSettings
     /// <summary>The round knob's address on the network (its firmware: <c>firmware/knob</c> in the ButtonBox repo).</summary>
     public string KnobHost { get; set; } = "bbknob.local";
 
+    /// <summary>Turning the round knob goes the other way (it browsed backwards as built: on by default).</summary>
+    public bool KnobReverse { get; set; } = true;
+
+    /// <summary>The box's COM port ("COM10"), or empty: looked for on every port of Espressif's.</summary>
+    public string BoxPort { get; set; } = "";
+
     public static ButtonBoxSettings Load() => JsonStore.Load<ButtonBoxSettings>(FileName);
     public void Save() => JsonStore.Save(FileName, this);
 }
@@ -50,6 +56,10 @@ public sealed class BoxProfile
     /// <summary>What the knob does once this profile is in use: a page each, turned through; HOME goes back to the profiles.</summary>
     public List<KnobFunction> KnobFunctions { get; set; } = new();
 
+    /// <summary>The touchscreen's pages of buttons in this profile (the status page comes after them, the same in every
+    /// profile). A profile from before 4.32.0c: one page, <see cref="TouchScreen"/>'s defaults.</summary>
+    public List<TouchScreen> Screens { get; set; } = new() { new TouchScreen() };
+
     public BoxProfile Clone() => JsonSerializer.Deserialize<BoxProfile>(JsonSerializer.Serialize(this, ProfileStore.Options), ProfileStore.Options)!;
 
     /// <summary>Every input as joystick 1's buttons, in the face's order (1–44): what a new box does.</summary>
@@ -73,6 +83,25 @@ public sealed class KnobFunction
     public J2KAction? Press { get; set; }
     public J2KAction? Left { get; set; }
     public J2KAction? Right { get; set; }
+}
+
+/// <summary>One of a profile's touchscreen pages: a grid of buttons, each a Button2Key action (pressed for a moment
+/// when it's touched).</summary>
+public sealed class TouchScreen
+{
+    public string Name { get; set; } = "Buttons";
+    public int Columns { get; set; } = 4;
+    public int Rows { get; set; } = 3;
+
+    /// <summary>By cell, left to right then down (0 = top left).</summary>
+    public Dictionary<int, TouchButton> Buttons { get; set; } = new();
+}
+
+public sealed class TouchButton
+{
+    public string Name { get; set; } = "";
+    public string? Icon { get; set; }
+    public J2KAction? Action { get; set; }
 }
 
 /// <summary>Profiles on disk: one JSON file each in %APPDATA%\DaisysApp\ButtonBox\Profiles (Button2Key's format for

@@ -15,6 +15,7 @@ public sealed class ButtonBoxApplet : IApplet
     private readonly ButtonBoxSettings settings = ButtonBoxSettings.Load();
     private readonly BoxEngine engine;
     private readonly KnobSync knob;
+    private readonly TouchSync touch;
     private readonly ButtonBoxView view;
 
     public ButtonBoxApplet()
@@ -24,7 +25,9 @@ public sealed class ButtonBoxApplet : IApplet
         engine = new BoxEngine(settings);
         engine.SetProfiles(profiles);
         knob = new KnobSync(settings);
-        view = new ButtonBoxView(settings, engine, knob, profiles);
+        touch = new TouchSync(settings, engine.Link);
+        engine.Link.Preferred = settings.BoxPort;
+        view = new ButtonBoxView(settings, engine, knob, touch, profiles);
     }
 
     public FrameworkElement View => view;

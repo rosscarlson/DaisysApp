@@ -22,13 +22,19 @@ internal sealed class ButtonBoxView : UserControl
     private readonly ButtonBoxSettings settings;
     private readonly BoxEngine engine;
     private readonly KnobSync knob;
+    private readonly TouchSync touch;
     private List<BoxProfile> profiles;
 
     private readonly ToggleButton onOff = new() { MinWidth = 70, Padding = new Thickness(12, 4, 12, 4) };
     private readonly TextBlock connection = Ui.Secondary(wrap: true), activity = Ui.Secondary(wrap: true), knobState = Ui.Secondary(wrap: true);
     private readonly Button update = new() { Padding = new Thickness(8, 3, 8, 3) };
+    private readonly ComboBox boxPort = new();
+    private bool fillingPorts;
     /// <summary>The round knob's id in <see cref="selected"/> (the knob's functions on the right).</summary>
     private const string KnobId = "Knob";
+    /// <summary>The touchscreen's id in <see cref="selected"/>; the page and button being changed.</summary>
+    private const string TouchId = "Touch";
+    private int touchPage, touchCell = -1;
     private readonly ListBox profileList = new() { MinHeight = 90, MaxHeight = 300, BorderThickness = new Thickness(0) };
     private readonly Border profileCard = Ui.Card(new StackPanel());
     private readonly StackPanel face = new() { Width = Cell * BoxLayout.Columns + 32 };
@@ -38,11 +44,12 @@ internal sealed class ButtonBoxView : UserControl
     private bool pausedForTab, filling;
     private long seenSince = Environment.TickCount64;
 
-    public ButtonBoxView(ButtonBoxSettings settings, BoxEngine engine, KnobSync knob, List<BoxProfile> profiles)
+    public ButtonBoxView(ButtonBoxSettings settings, BoxEngine engine, KnobSync knob, TouchSync touch, List<BoxProfile> profiles)
     {
         this.settings = settings;
         this.engine = engine;
         this.knob = knob;
+        this.touch = touch;
         this.profiles = profiles;
 
         // on / off, and the box
@@ -55,6 +62,20 @@ internal sealed class ButtonBoxView : UserControl
         var onLine = new StackPanel { Orientation = Orientation.Horizontal };
         onLine.Children.Add(onOff);
         onLine.Children.Add(look);
+        boxPort.MinWidth = 130;
+        boxPort.Margin = new Thickness(8, 0, 0, 0);
+        boxPort.ToolTip = T("The box's USB port (Automatic: every Espressif one is asked)");
+        AutomationProperties.SetName(boxPort, T("Box port"));
+        FillPorts();
+        boxPort.DropDownOpened += (_, _) => FillPorts();
+        boxPort.SelectionChanged += (_, _) =>
+        {
+            if (fillingPorts || boxPort.SelectedItem is not ComboBoxItem { Tag: string port }) return;
+            settings.BoxPort = port;
+            settings.Save();
+            engine.Link.Preferred = port;
+        };
+        onLine.Children.Add(boxPort);
         var status = new StackPanel();
         status.Children.Add(Ui.Header(T("ButtonBox on or off")));
         status.Children.Add(onLine);
@@ -81,6 +102,28 @@ internal sealed class ButtonBoxView : UserControl
             knob.Link.Host = settings.KnobHost;
             ShowStatus();
         };
+        var search = Small(T("Search"), () => { }, T("Looks for the knob on this PC's networks"));
+        search.Margin = new Thickness(6, 0, 0, 0);
+        search.Click += async (_, _) =>
+        {
+            search.IsEnabled = false;
+            knobState.Text = T("Looking for the knob…");
+            var found = await KnobLink.Search();
+            search.IsEnabled = true;
+            if (found.Count == 0) { knobState.Text = T("No knob found: is it on the same WiFi as this PC?"); return; }
+            if (found.Count == 1) { UseKnob(found[0]); host.Text = found[0]; return; }
+            var menu = new ContextMenu { PlacementTarget = search };
+            foreach (var ip in found)
+            {
+                var item = new MenuItem { Header = ip };
+                item.Click += (_, _) => { UseKnob(ip); host.Text = ip; };
+                menu.Items.Add(item);
+            }
+            menu.IsOpen = true;
+            knobState.Text = F("{0} knobs found: pick one", found.Count);
+        };
+        DockPanel.SetDock(search, Dock.Right);
+        knobLine.Children.Insert(1, search);
         knobLine.Children.Add(host);
         status.Children.Add(knobLine);
         knobState.Margin = new Thickness(0, 4, 0, 0);
@@ -96,6 +139,10 @@ internal sealed class ButtonBoxView : UserControl
             update.IsEnabled = true;
         });
         status.Children.Add(update);
+        var reverse = new CheckBox { Content = T("Turn the knob the other way"), IsChecked = settings.KnobReverse, Margin = new Thickness(0, 8, 0, 0),
+            ToolTip = T("Which way turning the round knob goes through its pages (firmware 1.3)") };
+        reverse.Click += (_, _) => { settings.KnobReverse = reverse.IsChecked == true; settings.Save(); knob.Resend(); };
+        status.Children.Add(reverse);
 
         // the profiles
         var list = new StackPanel();
@@ -144,12 +191,16 @@ internal sealed class ButtonBoxView : UserControl
         Content = grid;
 
         Ui.Every(this, 40, Tick, shown: on => { if (on) Render(); else SetTabPause(false); });
-        engine.ActiveChanged += () => { knob.Update(this.profiles); if (IsVisible) Render(); };
+        engine.ActiveChanged += () => { knob.Update(this.profiles); touch.Update(this.profiles); touchPage = 0; if (IsVisible) Render(); };
         engine.Link.Changed += ShowStatus;
         knob.Link.Changed += ShowStatus;
         knob.Picked += Choose;
         knob.Run += engine.Fire;
         knob.Update(profiles);
+        touch.Run += engine.Fire;
+        touch.ShownChanged += () => { touchPage = touch.Shown; touchCell = -1; if (IsVisible) Render(); };
+        engine.Link.Changed += () => touch.Update(this.profiles);
+        touch.Update(profiles);
         ShowStatus();
     }
 
@@ -164,7 +215,31 @@ internal sealed class ButtonBoxView : UserControl
         settings.Save();
         engine.Refresh();
         knob.Update(profiles);
+        touch.Update(profiles);
+        touchPage = 0;
+        touchCell = -1;
         if (IsVisible) Render();
+    }
+
+    private void UseKnob(string address)
+    {
+        settings.KnobHost = address;
+        settings.Save();
+        knob.Link.Host = address;
+        knobState.Text = F("Knob found at {0}", address);
+    }
+
+    /// <summary>The box's port list: Automatic, then every COM port there is.</summary>
+    private void FillPorts()
+    {
+        fillingPorts = true;
+        boxPort.Items.Clear();
+        boxPort.Items.Add(new ComboBoxItem { Content = T("Automatic"), Tag = "" });
+        var ports = SerialPorts.List();
+        if (settings.BoxPort.Length > 0 && !ports.Any(p => p.Port == settings.BoxPort)) ports.Add(new SerialPorts.Info(settings.BoxPort, ""));
+        foreach (var p in ports) boxPort.Items.Add(new ComboBoxItem { Content = p.Display, Tag = p.Port });
+        boxPort.SelectedItem = boxPort.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == settings.BoxPort) ?? boxPort.Items[0];
+        fillingPorts = false;
     }
 
     private void ShowStatus()
@@ -173,8 +248,8 @@ internal sealed class ButtonBoxView : UserControl
         onOff.Content = settings.Enabled ? T("On") : T("Off");
         connection.Text = engine.Link.Port is { } port
             ? F("Box connected on {0} (firmware {1})", port, engine.Link.Firmware ?? "?")
-            : T("Box not connected: plug its USB-C into this PC");
-        knobState.Text = knob.Link.Firmware is { } fw ? F("Knob connected (firmware {0})", fw) : T("Knob not connected");
+            : engine.Link.Problem is { } why ? F("Box not connected: {0}", why) : T("Box not connected: plug its USB-C into this PC");
+        knobState.Text = knob.Link.Firmware is { } fw ? F("Knob connected at {0} (firmware {1})", settings.KnobHost, fw) : F("Knob not connected at {0}: Search finds it", settings.KnobHost);
         update.Content = F("Update the knob to {0}", KnobSync.BundledFirmware);
         update.Visibility = knob.Link.Firmware == KnobSync.BundledFirmware ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -273,12 +348,7 @@ internal sealed class ButtonBoxView : UserControl
         holes.Clear();
         var p = Showing;
 
-        // the touchscreen (the module will draw it later)
-        var screen = new Border { Height = 210, Margin = new Thickness(24, 4, 24, 14), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1) };
-        screen.SetResourceReference(Border.BackgroundProperty, "WindowBrush");
-        screen.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
-        screen.Child = Centred(T("Touchscreen"));
-        face.Children.Add(screen);
+        face.Children.Add(TouchFace());
 
         foreach (var row in BoxLayout.Controls.Chunk(BoxLayout.Columns))
         {
@@ -298,6 +368,164 @@ internal sealed class ButtonBoxView : UserControl
         if (knob.Picture(p) is { } picture) round.Children.Add(Round(picture, 158, new Thickness(0)));
         else round.Children.Add(Centred(T("Not on the knob")));
         face.Children.Add(round);
+    }
+
+    /// <summary>The touchscreen as it is on the box: the page being changed (the one showing there); click a tab for
+    /// another page, a button to change it.</summary>
+    private FrameworkElement TouchFace()
+    {
+        const double w = 368, h = w * TouchPage.H / TouchPage.W;
+        var p = Showing;
+        if (touchPage > p.Screens.Count) touchPage = 0;
+        var box = new Grid { Width = w + 8, Height = h + 8, Margin = new Thickness(0, 4, 0, 14), HorizontalAlignment = HorizontalAlignment.Center,
+            Cursor = Cursors.Hand, ToolTip = T("The touchscreen: click a tab for its page, a button to change it") };
+        var frame = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(selected == TouchId ? 3 : 1), Background = Brushes.Black };
+        frame.SetResourceReference(Border.BorderBrushProperty, selected == TouchId ? "AccentBrush" : "CardBorderBrush");
+        box.Children.Add(frame);
+        var pic = touch.Picture(touchPage);
+        var canvas = new Canvas { Width = w, Height = h, ClipToBounds = true };
+        if (pic != null) canvas.Children.Add(new Image { Source = pic.Normal, Width = w, Height = h });
+        double k = w / TouchPage.W;
+        if (selected == TouchId && touchCell >= 0 && touchPage < p.Screens.Count)
+        {
+            var r = TouchPage.CellArea(p.Screens[touchPage], touchCell);
+            var mark = new Rectangle { Width = r.Width * k + 4, Height = r.Height * k + 4, StrokeThickness = 2, RadiusX = 6, RadiusY = 6 };
+            mark.SetResourceReference(Shape.StrokeProperty, "AccentBrush");
+            Canvas.SetLeft(mark, r.X * k - 2);
+            Canvas.SetTop(mark, r.Y * k - 2);
+            canvas.Children.Add(mark);
+        }
+        canvas.HorizontalAlignment = HorizontalAlignment.Center;
+        canvas.VerticalAlignment = VerticalAlignment.Center;
+        box.Children.Add(canvas);
+        AutomationProperties.SetName(box, T("Touchscreen"));
+        canvas.Background = Brushes.Transparent;
+        canvas.MouseLeftButtonDown += (_, e) =>
+        {
+            var at = e.GetPosition(canvas);
+            double x = at.X / k, y = at.Y / k;
+            selected = TouchId;
+            if (y < TouchPage.TabH)
+            {
+                int n = TouchPage.Tabs(p).Count;
+                touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)n)), 0, n - 1);
+                touchCell = -1;
+                touch.Show(touchPage);
+            }
+            else if (touchPage < p.Screens.Count)
+            {
+                var s = p.Screens[touchPage];
+                int cells = Math.Clamp(s.Columns, 1, 8) * Math.Clamp(s.Rows, 1, 6);
+                touchCell = Enumerable.Range(0, cells).FirstOrDefault(c => TouchPage.CellArea(s, c).Contains(x, y), -1);
+                touch.Show(touchPage);
+                if (e.ClickCount == 2 && touchCell >= 0) { EditTouchAction(p, s, touchCell); return; }
+            }
+            DrawFace();
+            ShowDetails();
+        };
+        return box;
+    }
+
+    /// <summary>The touchscreen's pages in this profile, and the button picked on one.</summary>
+    private void ShowTouch(BoxProfile p)
+    {
+        var s = new StackPanel();
+        s.Children.Add(Ui.Header(T("Touchscreen")));
+        var tabs = TouchPage.Tabs(p);
+        var page = Ui.Choice(tabs.Select((t, i) => (t, i)), Math.Min(touchPage, tabs.Count - 1), v => { touchPage = v; touchCell = -1; touch.Show(v); Render(); }, 200);
+        page.ToolTip = T("The page to change (shown on the box too)");
+        AutomationProperties.SetName(page, T("Page"));
+        s.Children.Add(page);
+        if (touchPage >= p.Screens.Count)
+        {
+            s.Children.Add(Ui.Note(T("The status page: the profile in use, and every button, switch and knob, lit while it's used. The same in every profile."), 12));
+            s.Children.Add(AddPage(p));
+            details.Child = s;
+            return;
+        }
+        var screen = p.Screens[touchPage];
+        s.Children.Add(Field(T("Name"), screen.Name, T("Its tab on the touchscreen"), v => { if (v.Length > 0) screen.Name = v; }, p));
+        var size = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        size.Children.Add(new TextBlock { Text = T("Columns"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+        var cols = Ui.Choice(Enumerable.Range(1, 8).Select(n => (n.ToString(), n)), Math.Clamp(screen.Columns, 1, 8), v => { screen.Columns = v; touchCell = -1; Save(p); Render(); }, 60);
+        AutomationProperties.SetName(cols, T("Columns"));
+        size.Children.Add(cols);
+        size.Children.Add(new TextBlock { Text = T("Rows"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 6, 0) });
+        var rows = Ui.Choice(Enumerable.Range(1, 6).Select(n => (n.ToString(), n)), Math.Clamp(screen.Rows, 1, 6), v => { screen.Rows = v; touchCell = -1; Save(p); Render(); }, 60);
+        AutomationProperties.SetName(rows, T("Rows"));
+        size.Children.Add(rows);
+        s.Children.Add(size);
+        var tools = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        tools.Children.Add(AddPage(p));
+        var remove = Small(T("Remove this page"), () => { }, enabled: p.Screens.Count > 1);
+        ConfirmButton.Arm(remove, () => { p.Screens.Remove(screen); touchPage = 0; touchCell = -1; Save(p); Render(); });
+        tools.Children.Add(remove);
+        s.Children.Add(tools);
+
+        if (touchCell < 0)
+        {
+            s.Children.Add(Ui.Note(T("Click a button on the screen to set what it does."), 14));
+            details.Child = s;
+            return;
+        }
+        screen.Buttons.TryGetValue(touchCell, out var b);
+        var box = new StackPanel { Margin = new Thickness(0, 16, 0, 0) };
+        box.Children.Add(Ui.Header(F("Button {0}", touchCell + 1)));
+        int cell = touchCell;
+        TouchButton Get() => screen.Buttons.TryGetValue(cell, out var x) ? x : screen.Buttons[cell] = new TouchButton();
+        box.Children.Add(Field(T("Name"), b?.Name ?? "", T("Its name on the touchscreen"), v => Get().Name = v, p, top: 4));
+        var icon = Small(b?.Icon is { } ic ? F("Icon: {0}", ic) : T("Icon…"), () =>
+        {
+            var w = new IconPickerWindow(b?.Icon, Ui.Brush("#1EB2E6"), Brushes.Black) { Owner = Window.GetWindow(this) };
+            if (w.ShowDialog() != true) return;
+            Get().Icon = w.Result;
+            Save(p);
+            Render();
+        });
+        icon.HorizontalAlignment = HorizontalAlignment.Left;
+        icon.Margin = new Thickness(0, 8, 0, 0);
+        box.Children.Add(icon);
+        var row = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var change = Small(T("Change…"), () => EditTouchAction(p, screen, cell));
+        DockPanel.SetDock(change, Dock.Right);
+        row.Children.Add(change);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock { Text = T("Touched"), FontWeight = FontWeights.SemiBold });
+        text.Children.Add(new TextBlock { Text = b?.Action is { IsEmpty: false } a ? a.Summary() : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
+        row.Children.Add(text);
+        box.Children.Add(row);
+        if (b != null)
+        {
+            var clear = Small(T("Clear this button"), () => { screen.Buttons.Remove(cell); Save(p); Render(); });
+            clear.HorizontalAlignment = HorizontalAlignment.Left;
+            clear.Margin = new Thickness(0, 10, 0, 0);
+            box.Children.Add(clear);
+        }
+        s.Children.Add(box);
+        details.Child = s;
+    }
+
+    private Button AddPage(BoxProfile p) => Small(T("Add a page"), () =>
+    {
+        p.Screens.Add(new TouchScreen { Name = F("Page {0}", p.Screens.Count + 1) });
+        touchPage = p.Screens.Count - 1;
+        touchCell = -1;
+        Save(p);
+        touch.Show(touchPage);
+        Render();
+    });
+
+    /// <summary>What a touchscreen button does (Button2Key's window; a touch is a short press).</summary>
+    private void EditTouchAction(BoxProfile p, TouchScreen screen, int cell)
+    {
+        screen.Buttons.TryGetValue(cell, out var b);
+        var w = new BindingWindow(F("{0} — {1}", screen.Name, b is { Name.Length: > 0 } ? b.Name : F("Button {0}", cell + 1)), b?.Action?.Clone(), profiles.Select(x => x.Name))
+            { Owner = Window.GetWindow(this) };
+        if (w.ShowDialog() != true) return;
+        if (!screen.Buttons.TryGetValue(cell, out b)) screen.Buttons[cell] = b = new TouchButton();
+        b.Action = w.Result;
+        Save(p);
+        Render();
     }
 
     /// <summary>A knob page, round as on the knob.</summary>
@@ -372,6 +600,7 @@ internal sealed class ButtonBoxView : UserControl
     {
         var p = Showing;
         if (selected == KnobId) { ShowKnob(p); return; }
+        if (selected == TouchId) { ShowTouch(p); return; }
         var c = BoxLayout.Controls.First(x => x.Id == selected);
         var s = new StackPanel();
         s.Children.Add(Ui.Header(c.Name));
@@ -525,6 +754,7 @@ internal sealed class ButtonBoxView : UserControl
         BoxProfileStore.Save(p);
         engine.SetProfiles(profiles);
         knob.Update(profiles);
+        touch.Update(profiles);
     }
 
     /// <summary>The profile showing, earlier (-1) or later (1) in the list and on the knob.</summary>
@@ -539,6 +769,7 @@ internal sealed class ButtonBoxView : UserControl
             if (profiles[k].Order != k) { profiles[k].Order = k; BoxProfileStore.Save(profiles[k]); }
         engine.SetProfiles(profiles);
         knob.Update(profiles);
+        touch.Update(profiles);
         Render();
     }
 

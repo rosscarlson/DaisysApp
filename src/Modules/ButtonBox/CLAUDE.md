@@ -30,4 +30,13 @@ Read only when working in this folder. Keep it short.
 - Tested: the whole flow with the stand-in knob (pick → fpages/fimg → mode fn; fn and turn reach the app, logged
   "Knob: <function>"); Update the knob from DaisysDev on the real knob ("Updated to 1.2"). **Not tried:** turning and
   touching the real knob in fn mode (needs the user's DA on 4.29.1c), the HOME touch area (y > 190, x 75–165).
-- Next the user wants the touchscreen managed here (later).
+- **4.32.0c (2026-12-21):** the user asked for a connect tool (knob IP + Search, the box's COM port) so changes apply
+  live, touchscreen pages per profile (a grid of buttons, size set; 1 to start) plus a STATUS page, in the knob's look,
+  and the knob's backwards turning fixed. Done: `TouchPage` (DA draws each page twice, normal and lit, + zones),
+  `TouchSync` (sent over the box's serial link, only what changed), `BoxProfile.Screens`, settings `BoxPort`,
+  `KnobReverse` (default on; knob 1.3 `dir`), `KnobLink.Search` (mDNS name, then each /24 on 8271). Why pictures + zones:
+  the look lives here as for the knob; the box (firmware 2.0, ButtonBox repo `firmware/buttonbox`) lights tabs, taps
+  and status itself, so it's instant. Box firmware 2.0 is TinyUSB, PID 0x8271 (the variant's 1001 is skipped here).
+- Tested: DaisysDev (tab, port list, page on the face); pages rendered to PNG by reflection
+  (`%LOCALAPPDATA%\Temp\bbtest\render`). Not tried: firmware 2.0 on the box (its USB hung after the 1200-baud touch;
+  needs a replug), touch calibration, Search on the LAN (the knob had no WiFi: needs the password again).

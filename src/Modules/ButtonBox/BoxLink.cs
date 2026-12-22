@@ -14,7 +14,9 @@ namespace DaisysApp.Applets.ButtonBox;
 /// <item>Box: <c>d &lt;input&gt;</c> pressed, <c>u &lt;input&gt;</c> let go (every input; a knob's detent is a d then a u).</item>
 /// <item>PC: <c>map clear</c>, <c>map &lt;input&gt; &lt;joystick&gt; &lt;button&gt;</c> for each joystick button, <c>map end</c>:
 /// the box presses those itself (and keeps the map, so it works without the app); the rest are the app's.</item>
+/// <item>PC: the touchscreen's pages (<see cref="TouchSync"/>); box: <c>tap &lt;page&gt; &lt;cell&gt;</c>, <c>tpage &lt;page&gt;</c>.</item>
 /// </list>
+/// The port can be set (<see cref="Preferred"/>); otherwise each of Espressif's is asked.
 /// </summary>
 internal sealed class BoxLink : IDisposable
 {
@@ -23,7 +25,7 @@ internal sealed class BoxLink : IDisposable
 
     private static readonly Logging.Logger log = Logging.Log.Here;
 
-    private readonly ConcurrentQueue<string> outbox = new();
+    private readonly ConcurrentQueue<byte[]> outbox = new();
     private readonly AutoResetEvent wake = new(false);
     private readonly SynchronizationContext? ui = SynchronizationContext.Current;
     private readonly IDisposable deviceWatch;
@@ -35,6 +37,24 @@ internal sealed class BoxLink : IDisposable
     public volatile string? Port;
     public volatile string? Firmware;
     public int Joysticks { get; private set; } = 1;
+
+    /// <summary>Which connection this is (one more each time it connects): what was sent before is gone.</summary>
+    public volatile int Connection;
+
+    /// <summary>The port set in the tab ("COM10"), or null: every one of Espressif's is asked.</summary>
+    public string? Preferred
+    {
+        get => preferred;
+        set { preferred = string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToUpperInvariant(); drop = true; LookAgain(); }
+    }
+    private volatile string? preferred;
+    private volatile bool drop;
+
+    /// <summary>Why the last look didn't find it (or null).</summary>
+    public volatile string? Problem;
+
+    /// <summary>A line from the box that isn't an input (the touchscreen's <c>tap</c>, <c>tpage</c>), on the UI thread.</summary>
+    public event Action<string>? Line;
 
     /// <summary>An input pressed (true) or let go, on the link's thread.</summary>
     public event Action<string, bool>? Input;
@@ -62,7 +82,16 @@ internal sealed class BoxLink : IDisposable
     public void Send(IEnumerable<string> lines)
     {
         if (Port == null) return;
-        foreach (var l in lines) outbox.Enqueue(l);
+        foreach (var l in lines) outbox.Enqueue(Encoding.ASCII.GetBytes(l + "\n"));
+        wake.Set();
+    }
+
+    /// <summary>Sends bytes as they are (a line and a picture after it).</summary>
+    public void Send(byte[] data)
+    {
+        if (Port == null) return;
+        outbox.Enqueue(data);
+        wake.Set();
     }
 
     private void Run()
@@ -71,6 +100,7 @@ internal sealed class BoxLink : IDisposable
         var line = new StringBuilder();
         while (!stopping)
         {
+            if (drop) { drop = false; Close(); }
             if (link == null)
             {
                 if (look) { look = false; Find(); }
@@ -78,7 +108,9 @@ internal sealed class BoxLink : IDisposable
             }
             try
             {
-                while (outbox.TryDequeue(out var l)) link.Write(Encoding.ASCII.GetBytes(l + "\n"));
+                // in pieces: each write may take up to a second
+                while (outbox.TryDequeue(out var data))
+                    for (int at = 0; at < data.Length; at += 4096) link.Write(data[at..Math.Min(data.Length, at + 4096)]);
                 int n = link.Read(buffer);
                 for (int i = 0; i < n; i++)
                 {
@@ -99,13 +131,18 @@ internal sealed class BoxLink : IDisposable
     private void Handle(string l)
     {
         if (l.Length > 2 && l[1] == ' ' && l[0] is 'd' or 'u') Input?.Invoke(l[2..].Trim(), l[0] == 'd');
+        else if (l.StartsWith("tap ") || l.StartsWith("tpage ")) Post(() => Line?.Invoke(l));
     }
 
     /// <summary>Asks each of the vendor's ports (not one in its ROM's USB-Serial/JTAG mode, PID 1001: the knob, or a
     /// board waiting to be flashed) whether it's the box.</summary>
     private void Find()
     {
-        foreach (var p in SerialPorts.OfVendor(Vendor).Where(p => !p.HardwareId.Contains("PID_1001", StringComparison.OrdinalIgnoreCase)))
+        var ports = preferred is { } only
+            ? new List<SerialPorts.Info> { new(only, only) }
+            : SerialPorts.OfVendor(Vendor).Where(p => !p.HardwareId.Contains("PID_1001", StringComparison.OrdinalIgnoreCase)).ToList();
+        Problem = ports.Count == 0 ? T("No box's USB port found") : null;
+        foreach (var p in ports)
         {
             SerialLink? s = null;
             try
@@ -122,24 +159,28 @@ internal sealed class BoxLink : IDisposable
                     text.Append(Encoding.ASCII.GetString(buffer, 0, n));
                     hello = text.ToString().Split('\n').Select(x => x.Trim()).FirstOrDefault(x => x.StartsWith("bbbox "));
                 }
-                if (hello == null) { s.Dispose(); continue; }
+                if (hello == null) { s.Dispose(); Problem = F("{0} isn't answering as the box", p.Port); continue; }
                 var f = hello.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 Firmware = f.Length > 1 ? f[1] : "";
                 int joy = f.Length > 3 && f[2] == "joy" && int.TryParse(f[3], out int j) ? j : 1;
                 Joysticks = Math.Clamp(joy, 1, 16);
                 link = s;
                 Port = p.Port;
+                Problem = null;
+                Connection++;
                 log.Info($"Box on {p.Port}: firmware {Firmware}, {Joysticks} joysticks");
-                if (Map?.Invoke() is { } map) foreach (var m in map) outbox.Enqueue(m);
+                if (Map?.Invoke() is { } map) foreach (var m in map) outbox.Enqueue(Encoding.ASCII.GetBytes(m + "\n"));
                 Raise();
                 return;
             }
             catch (Exception ex)
             {
+                Problem = ex.Message;
                 log.Debug(() => $"{p.Port}: {ex.Message}");
                 s?.Dispose();
             }
         }
+        Raise();
     }
 
     private void Close()
@@ -152,10 +193,11 @@ internal sealed class BoxLink : IDisposable
         Raise();
     }
 
-    private void Raise()
+    private void Raise() => Post(() => Changed?.Invoke());
+
+    private void Post(Action a)
     {
-        if (ui != null) ui.Post(_ => Changed?.Invoke(), null);
-        else Changed?.Invoke();
+        if (ui != null) ui.Post(_ => a(), null); else a();
     }
 
     public void Dispose()

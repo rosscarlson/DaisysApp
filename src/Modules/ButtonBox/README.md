@@ -1,7 +1,7 @@
 # ButtonBox
 
 *A module of [Daisy's App](../../../README.md): in Daisy's App it's the **ButtonBox** sub-tab of the
-[Gaming](../Gaming/README.md) tab, between Button2Key and ForzaWheel (since 4.29.1a; the round knob since 4.29.1b, its functions since 4.29.1c). Switch Gaming on or off in Settings →
+[Gaming](../Gaming/README.md) tab, between Button2Key and ForzaWheel (since 4.29.1a; the round knob since 4.29.1b, its functions since 4.29.1c; the touchscreen since 4.32.0c). Switch Gaming on or off in Settings →
 General → Modules. Its code is in this folder; it's installed to `modules\ButtonBox\`.*
 
 Sets up the button box (an ESP32-S3 in a 3D-printed case, on one USB-C cable) as a Stream Deck is set up: a picture
@@ -15,7 +15,7 @@ The box's face is drawn as it's built, top to bottom:
 
 | Row | Controls | Inputs |
 |---|---|---|
-| Touchscreen | (set up here later) | |
+| Touchscreen | Pages of buttons (per profile) and the status page | **Touched** |
 | 4 big holes | Buttons 1–4, push buttons | **Press** (held while it's held: keys set to **Repeat** press again and again) |
 | 2 rows of 4 | Switches 1–8, momentary toggles that spring back to the middle | **Up**, **Down** |
 | 2 rows of 4 | Knobs 1–8, encoders that also press in | **Turn left**, **Turn right** (each click a short press), **Press** |
@@ -35,6 +35,21 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
 
 A new box gets the profile **Default**: every input a button of joystick 1, in the face's order (Button 1–4 = 1–4,
 Switch 1 up / down = 5 / 6 … Knob 8 = 42–44). **All joystick buttons** puts a profile back to that.
+
+### The touchscreen
+
+The 3.5" screen at the top shows the profile in use's **pages of buttons**, then **STATUS**, as tabs along its top
+(touch one to change page). Click the screen on the box's face to set it up: the page (also shown on the box while
+it's changed), its **Name** (its tab), **Columns** and **Rows** (up to 8 × 6), **Add a page**, **Remove this page**.
+Click a button there (double-click: Change…) for its **Name**, **Icon…** and what it does when **Touched** (Button2Key's
+window; a touch is a short press). Each profile has its own pages; a profile coming into use shows its first.
+
+**STATUS** is the same in every profile: the profile in use, and every button, switch (up / down) and knob (turn right,
+press, turn left), lit red while it's held (cyan for a moment when a knob turns).
+
+Drawn here in the knob's look (black, cyan and navy, red for what's pressed) and sent to the box as pictures: each page,
+the same "lit", and where its tabs, buttons and lights are; the box lights them itself. It keeps them until it's
+switched off, and gets them again when the app finds it.
 
 ### The round knob
 
@@ -56,16 +71,20 @@ A page is drawn here in the look designed for the knob (black, the cyan-to-navy 
 among the others, its icon, its name, the line under it, a dot per page, PRESS TO LOAD or IN USE) and sent to the knob
 as a picture; the profile card shows it (its name, **Subtext**, **Pick an icon…**: the icon library Button2Key
 Remote uses), and the box's face shows the page in use. **Knob** under the on / off switch is its address
-(`bbknob.local`), with whether it's connected; **Update the knob to …** (when it isn't on the firmware that came with
+(`bbknob.local`, or an IP address), with whether it's connected; **Search** looks for it on this PC's networks (its
+name, then every address on port 8271) and uses the one it finds (a menu when there are more). **Turn the knob the
+other way** (on: it browsed backwards as built) is sent to it (firmware 1.3); **Update the knob to …** (when it isn't on the firmware that came with
 the app, or not connected) sends that firmware over WiFi, and the knob restarts with it.
 
 **On / off** switches off what the app sends (keys, macros…); joystick buttons are the box's own and keep working.
-**⟳** looks for the box again (it's also looked for when any COM port comes or goes).
+**⟳** looks for the box again (it's also looked for when any COM port comes or goes). Beside it, the box's port:
+**Automatic** (every Espressif port is asked) or one COM port; the line under it says why it isn't connected.
 
 ## The box
 
-It's found on its USB serial port (Espressif's vendor id 0x303A; not one in the ROM's USB-Serial/JTAG mode, PID 1001:
-that's the knob, or a board waiting to be flashed), by asking each one. Lines at 115200 baud:
+It's found on its USB serial port (Espressif's vendor id 0x303A; the box's firmware 2.0 is PID 0x8271, "ButtonBox";
+not one in the ROM's USB-Serial/JTAG mode, PID 1001: that's the knob, or a board waiting to be flashed), by asking
+each one, or on the port set in the tab. The same USB is the box's joystick (128 buttons). Lines at 115200 baud:
 
 | From | Line | |
 |---|---|---|
@@ -73,6 +92,11 @@ that's the knob, or a board waiting to be flashed), by asking each one. Lines at
 | Box | `bbbox <firmware> joy <n>` | it's the box, with n joysticks |
 | Box | `d <input>` / `u <input>` | an input pressed / let go (`Button1`, `Toggle3Up`, `Knob2Left`, `Knob2Press`…; a knob's click is `d` then `u`) |
 | PC | `map clear`, `map <input> <joystick> <button>` …, `map end` | the profile's joystick buttons, sent on connecting and whenever the profile changes: the box presses those itself and keeps the map (so it works without the app) |
+| PC | `tpages <n>` | the touchscreen's pages (the profile's, then STATUS) |
+| PC | `timg <i> <bytes>`, `tlit <i> <bytes>` then the bytes | page i, and page i lit: 480 × 320, runs as the knob's |
+| PC | `tzones <i> <kind>,<arg>,<x>,<y>,<w>,<h> …` | page i's tabs (`p`, a page), buttons (`c`, a cell) and lights (`l`, an input) |
+| PC | `tshow <i>` | the page to show |
+| Box | `tap <page> <cell>`, `tpage <page>` | a button touched (its action is done here), a tab touched |
 
 The firmware is in the ButtonBox repo (`firmware/buttonbox`).
 
@@ -86,6 +110,7 @@ to a minute, through Core's `RetryGuard`). Lines; its firmware is the ButtonBox 
 | PC | `img <i> <bytes>` then the bytes | page i's picture, 240 × 240, as runs: a count (2 bytes, little-endian) and an RGB565 colour (2 bytes, big-endian); only pages that changed are sent (all of them on connecting) |
 | PC | `fpages <n>`, `fimg <i> <kind> <bytes>` then the bytes | the profile in use's function pages (kind 0 a press, 1 a dial) |
 | PC | `show <i>` | the page in use (-1: none) |
+| PC | `dir <1/-1>` | which way turning goes (1.3) |
 | PC | `mode fn` / `mode home` | its functions (sent when a profile comes into use; home when it has none) or the profiles |
 | Knob | `pick <i>` | page i was pressed |
 | Knob | `fn <i>`, `turn <i> <-1/1>`, `home` | a function pressed, a dial's click left / right, HOME touched |
@@ -99,7 +124,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 
 | File | |
 |---|---|
-| `%APPDATA%\DaisysApp\ButtonBox.json` | On / off, the profile in use, auto-switching, the knob's address (`KnobHost`) |
+| `%APPDATA%\DaisysApp\ButtonBox.json` | On / off, the profile in use, auto-switching, the knob's address (`KnobHost`), `KnobReverse`, the box's port (`BoxPort`, empty: Automatic) |
 | `%APPDATA%\DaisysApp\ButtonBox\Profiles\<name>.json` | One file per profile: its games and what each input does (Button2Key's action format) |
 
 ```json
@@ -108,6 +133,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
   "Programs": [ "EliteDangerous64.exe" ],
   "Order": 2, "OnKnob": true, "KnobCaption": "Space flight", "KnobIcon": "rocket-launch",
   "KnobFunctions": [ { "Name": "Power", "Dial": true, "Left": { "Kind": "Keys", "Keys": [ "Left" ], "Mode": "Tap" }, "Right": { "Kind": "Keys", "Keys": [ "Right" ], "Mode": "Tap" } } ],
+  "Screens": [ { "Name": "Ship", "Columns": 4, "Rows": 3, "Buttons": { "0": { "Name": "Gear", "Icon": "rocket-launch", "Action": { "Kind": "Keys", "Keys": [ "L" ], "Mode": "Tap" } } } } ],
   "Inputs": {
     "Button1": { "Kind": "Joystick", "Joystick": 1, "JoyButton": 1 },
     "Toggle1Up": { "Kind": "Keys", "Keys": [ "LCtrl", "X" ], "Mode": "Tap", "PressMs": 50 },
@@ -128,7 +154,9 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | `KnobPage.cs` | A knob page drawn (the v3 look), and as runs for the knob |
 | `KnobSync.cs` | The knob's pages (profiles, and the profile in use's functions) kept as the profiles are: drawn and sent only when they change; a page picked → the profile in use, a function → its action (`BoxEngine.Fire`); the firmware update |
 | `Firmware\knob.bin` | The knob's firmware (the ButtonBox repo's `firmware/knob`, built) |
-| `KnobLink.cs` | The knob's TCP connection (Core's `RetryGuard`) |
+| `KnobLink.cs` | The knob's TCP connection (Core's `RetryGuard`); Search |
+| `TouchPage.cs` | A touchscreen page drawn (a page of buttons, STATUS; normal and lit, with its zones), and as runs |
+| `TouchSync.cs` | The touchscreen's pages kept as the profile in use is: drawn and sent only when they change; a touch → its action |
 | `IconLibrary.cs`, `IconPickerWindow.cs` (`DaisysApp.Controllers/Icons/`) | The icon library (Button2Key Remote's until 4.29.1b) |
 | `BoxLink.cs` | Finding the box and talking to it (Core's `SerialPorts`, moved from SimEffects → Arduino in 4.29.1a) |
 | `BindingWindow.cs`, `ActionRunner.cs`, `KeyCatalog.cs`, `KeyPicker.cs` (`DaisysApp.Controllers/Actions/`) | Button2Key's, shared: what an input does, and doing it. The window's `joysticks` adds Press a joystick button (`ActionKind.Joystick`, which `ActionRunner` leaves to the device) |

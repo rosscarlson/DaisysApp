@@ -133,6 +133,58 @@ internal sealed class KnobLink : IDisposable
 
     private static void Write(NetworkStream s, byte[] data) => s.Write(data, 0, data.Length);
 
+    /// <summary>Looks for knobs: its name (<c>bbknob.local</c>), then every address of this PC's networks (a /24 each)
+    /// asked on port <see cref="Port"/>. The addresses that answer as a knob (one in use by another copy of the app
+    /// answers <c>busy</c>: it counts).</summary>
+    public static async Task<List<string>> Search(string? name = "bbknob.local")
+    {
+        var found = new List<string>();
+        if (!string.IsNullOrWhiteSpace(name))
+            try
+            {
+                var a = (await System.Net.Dns.GetHostAddressesAsync(name).WaitAsync(TimeSpan.FromSeconds(3)))
+                    .FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork);
+                if (a != null && await IsKnob(a.ToString())) found.Add(a.ToString());
+            }
+            catch { }
+        var subnets = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up
+                && n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+            .Where(u => u.Address.AddressFamily == AddressFamily.InterNetwork && !u.Address.ToString().StartsWith("169.254."))
+            .Select(u => string.Join('.', u.Address.ToString().Split('.').Take(3)))
+            .Distinct().Take(4).ToList();
+        using var gate = new SemaphoreSlim(64);
+        var tasks = subnets.SelectMany(net => Enumerable.Range(1, 254).Select(async i =>
+        {
+            string ip = $"{net}.{i}";
+            await gate.WaitAsync();
+            try { return await IsKnob(ip) ? ip : null; }
+            finally { gate.Release(); }
+        })).ToList();
+        foreach (var ip in await Task.WhenAll(tasks))
+            if (ip != null && !found.Contains(ip)) found.Add(ip);
+        return found;
+    }
+
+    private static async Task<bool> IsKnob(string host)
+    {
+        try
+        {
+            using var client = new TcpClient();
+            using var cts = new CancellationTokenSource(700);
+            await client.ConnectAsync(host, Port, cts.Token);
+            var stream = client.GetStream();
+            await stream.WriteAsync(Encoding.ASCII.GetBytes("hello\n"), cts.Token);
+            var buffer = new byte[64];
+            using var read = new CancellationTokenSource(1200);
+            int n = await stream.ReadAsync(buffer, read.Token);
+            string answer = Encoding.ASCII.GetString(buffer, 0, n);
+            return answer.StartsWith("bbknob") || answer.StartsWith("busy");
+        }
+        catch { return false; }
+    }
+
     /// <summary>Lines as they come, waiting up to 20 ms for bytes.</summary>
     private sealed class LineReader(Socket s)
     {

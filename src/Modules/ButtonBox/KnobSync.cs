@@ -16,7 +16,7 @@ namespace DaisysApp.Applets.ButtonBox;
 internal sealed class KnobSync : IDisposable
 {
     /// <summary>The firmware in the module's folder (<c>Firmware\knob.bin</c>, the ButtonBox repo's <c>firmware/knob</c>).</summary>
-    public const string BundledFirmware = "1.2";
+    public const string BundledFirmware = "1.3";
 
     private static readonly Logging.Logger log = Logging.Log.Here;
 
@@ -25,7 +25,7 @@ internal sealed class KnobSync : IDisposable
     private readonly Dictionary<string, string> sent = new();
     private List<BoxProfile> pages = new();
     private BoxProfile? inUse;
-    private int sentCount = -1, sentFns = -1, sentShow = -2, sentFor;
+    private int sentCount = -1, sentFns = -1, sentShow = -2, sentFor, sentDir;
     private string? modeFor;
 
     public readonly KnobLink Link;
@@ -45,6 +45,9 @@ internal sealed class KnobSync : IDisposable
     }
 
     private List<KnobFunction> Functions => inUse?.KnobFunctions ?? new();
+
+    /// <summary>Settings changed (which way it turns): sent again.</summary>
+    public void Resend() => Push();
 
     /// <summary>The profiles (in order), the one in use, or what's on a page changed.</summary>
     public void Update(IEnumerable<BoxProfile> profiles)
@@ -100,10 +103,14 @@ internal sealed class KnobSync : IDisposable
             // a new connection: every page again
             sent.Clear();
             sentCount = sentFns = -1;
+            sentDir = 0;
             sentShow = -2;
             modeFor = null;
             sentFor = Link.Connection;
         }
+        // which way turning goes (firmware 1.3 on; older ones ignore it)
+        int dir = settings.KnobReverse ? -1 : 1;
+        if (sentDir != dir) { Link.Send($"dir {dir}"); sentDir = dir; }
         if (sentCount != pages.Count) { Link.Send($"pages {pages.Count}"); sentCount = pages.Count; }
         for (int i = 0; i < pages.Count; i++) Send("p" + i, $"img {i}");
         if (sentFns != Functions.Count) { Link.Send($"fpages {Functions.Count}"); sentFns = Functions.Count; }

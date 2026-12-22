@@ -1,0 +1,114 @@
+using System.Text.Json;
+
+namespace DaisysApp.Applets.ButtonBox;
+
+/// <summary>
+/// Keeps the box's touchscreen as the profile in use is: its pages of buttons, then the status page
+/// (<see cref="TouchPage"/>), each drawn and sent only when what's on it changed (all of them on connecting; the box
+/// keeps them until it's switched off). A button touched comes back as <c>tap</c> → its action; a tab touched as
+/// <c>tpage</c>. A profile coming into use shows its first page. On the UI thread.
+/// </summary>
+internal sealed class TouchSync
+{
+    private static readonly Logging.Logger log = Logging.Log.Here;
+
+    private readonly ButtonBoxSettings settings;
+    private readonly BoxLink link;
+    private readonly Dictionary<int, (string Key, TouchPicture Picture)> drawn = new();
+    private readonly Dictionary<int, string> sent = new();
+    private BoxProfile? inUse;
+    private int sentCount = -1, sentFor = -1, sentShown = -1;
+    private string? shownFor;
+
+    /// <summary>The page showing on the box (as far as it's known).</summary>
+    public int Shown { get; private set; }
+
+    /// <summary>A button's action to do.</summary>
+    public event Action<J2KAction>? Run;
+
+    /// <summary>The page showing changed (touched on the box).</summary>
+    public event Action? ShownChanged;
+
+    public TouchSync(ButtonBoxSettings settings, BoxLink link)
+    {
+        this.settings = settings;
+        this.link = link;
+        link.Changed += Push;
+        link.Line += Received;
+    }
+
+    private int Count => inUse == null ? 0 : inUse.Screens.Count + 1;
+
+    /// <summary>The profiles, the one in use, or what's on a page changed.</summary>
+    public void Update(IEnumerable<BoxProfile> profiles)
+    {
+        inUse = profiles.FirstOrDefault(p => p.Name.Equals(settings.Active, StringComparison.OrdinalIgnoreCase)) ?? profiles.FirstOrDefault();
+        Push();
+    }
+
+    /// <summary>Page i as it is now (for the tab), or null.</summary>
+    public TouchPicture? Picture(int i) => inUse != null && i >= 0 && i < Count ? Draw(i).Picture : null;
+
+    /// <summary>Shows page i on the box (the one being changed in the tab).</summary>
+    public void Show(int i)
+    {
+        if (i < 0 || i >= Count) return;
+        Shown = i;
+        if (link.Port != null && sentShown != i) { link.Send(new[] { $"tshow {i}" }); sentShown = i; }
+    }
+
+    private (string Key, TouchPicture Picture) Draw(int i)
+    {
+        var p = inUse!;
+        var tabs = string.Join('|', TouchPage.Tabs(p));
+        bool status = i == p.Screens.Count;
+        string key = status
+            ? $"status\n{p.Name}\n{tabs}"
+            : $"{i}\n{tabs}\n{JsonSerializer.Serialize(p.Screens[i], ProfileStore.Options)}";
+        if (drawn.TryGetValue(i, out var d) && d.Key == key) return d;
+        var picture = status ? TouchPage.Status(p, i) : TouchPage.Buttons(p, i);
+        return drawn[i] = (key, picture);
+    }
+
+    private void Push()
+    {
+        if (link.Port == null || inUse == null) return;
+        if (sentFor != link.Connection)
+        {
+            sent.Clear();
+            sentCount = sentShown = -1;
+            shownFor = null;
+            sentFor = link.Connection;
+        }
+        if (sentCount != Count) { link.Send(new[] { $"tpages {Count}" }); sentCount = Count; }
+        for (int i = 0; i < Count; i++)
+        {
+            var (key, pic) = Draw(i);
+            if (sent.TryGetValue(i, out var k) && k == key) continue;
+            link.Send(TouchPage.Message($"timg {i}", pic.Normal));
+            link.Send(TouchPage.Message($"tlit {i}", pic.Lit));
+            link.Send(new[] { pic.ZoneLine(i) });
+            sent[i] = key;
+        }
+        // a profile coming into use (or a new connection): its first page
+        if (shownFor != inUse.Name) { shownFor = inUse.Name; Shown = 0; }
+        if (Shown >= Count) Shown = 0;
+        if (sentShown != Shown) { link.Send(new[] { $"tshow {Shown}" }); sentShown = Shown; }
+    }
+
+    private void Received(string line)
+    {
+        var f = line.Split(' ');
+        if (f[0] == "tpage" && f.Length > 1 && int.TryParse(f[1], out int page))
+        {
+            Shown = sentShown = page;
+            ShownChanged?.Invoke();
+        }
+        else if (f[0] == "tap" && f.Length > 2 && int.TryParse(f[1], out int pg) && int.TryParse(f[2], out int cell)
+            && inUse != null && pg >= 0 && pg < inUse.Screens.Count && inUse.Screens[pg].Buttons.TryGetValue(cell, out var b))
+        {
+            log.Info($"Touchscreen: {b.Name}");
+            if (b.Action is { IsEmpty: false } a) Run?.Invoke(a);
+        }
+    }
+}
