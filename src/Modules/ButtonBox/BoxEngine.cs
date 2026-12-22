@@ -50,8 +50,16 @@ internal sealed class BoxEngine : IDisposable
     /// Profile (a profile's name can't start with ':').</summary>
     public static (string Value, string Label)[] Commands => new[]
     {
+        (":nextpage", T("Next page")), (":prevpage", T("Previous page")),
         (":brighter", T("Screen brighter")), (":dimmer", T("Screen dimmer")), (":screen", T("Screen off / on")),
     };
+
+    /// <summary>The push buttons under the screen: each shows its page of the touchscreen, outside the System profile
+    /// (since 4.32.0j), and does nothing else there.</summary>
+    public static bool IsPageButton(string id) => id.StartsWith("Button", StringComparison.Ordinal);
+
+    /// <summary>Next page (1) or Previous page (-1) on the touchscreen (on the UI thread).</summary>
+    public event Action<int>? PageStep;
 
     /// <summary>What an action does, in words: the box's commands by their names, the rest as Button2Key says.</summary>
     public static string Describe(J2KAction a) =>
@@ -119,18 +127,24 @@ internal sealed class BoxEngine : IDisposable
         // and the knobs turning the wrong way, the screen's brightness, on or off (2.4)
         var lines = new List<string> { $"tflip {settings.FlippedSwitches}", $"kflip {settings.FlippedKnobs}", $"bright {settings.Brightness}",
             settings.ScreenOff ? "screen off" : "screen on", "map clear" };
-        if (Active() is { } p)
+        // the System profile: every input its own button, whatever its file says (nothing's set in it)
+        if (Active() is { IsSystem: true })
+            for (int i = 0; i < BoxLayout.Inputs.Count; i++) lines.Add($"map {BoxLayout.Inputs[i].Id} 1 {i + 1}");
+        else if (Active() is { } p)
             foreach (var (id, a) in p.Inputs)
-                if (a.Kind == ActionKind.Joystick && !a.IsEmpty) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");
+                if (a.Kind == ActionKind.Joystick && !a.IsEmpty && !IsPageButton(id)) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");
         lines.Add("map end");
         return lines;
     }
 
-    /// <summary>One of the box's commands (<see cref="Commands"/>): the screen brighter, dimmer, off or on.</summary>
+    /// <summary>One of the box's commands (<see cref="Commands"/>): the touchscreen's next or previous page, the screen
+    /// brighter, dimmer, off or on.</summary>
     private void Command(string name)
     {
         switch (name)
         {
+            case ":nextpage": Post(() => PageStep?.Invoke(1)); return;
+            case ":prevpage": Post(() => PageStep?.Invoke(-1)); return;
             case ":brighter": settings.Brightness = Math.Min(100, settings.Brightness + 15); settings.ScreenOff = false; break;
             case ":dimmer": settings.Brightness = Math.Max(5, settings.Brightness - 15); settings.ScreenOff = false; break;
             case ":screen": settings.ScreenOff = !settings.ScreenOff; break;
@@ -194,8 +208,8 @@ internal sealed class BoxEngine : IDisposable
             pulses.Clear();
             var p = Active();
             bool on = settings.Enabled && Volatile.Read(ref paused) == 0;
-            runs = on && p != null
-                ? p.Inputs.Where(i => i.Value.Kind != ActionKind.Joystick && !i.Value.IsEmpty).ToDictionary(i => i.Key, i => new ActionRunner.Input { Action = i.Value })
+            runs = on && p is { IsSystem: false }
+                ? p.Inputs.Where(i => i.Value.Kind != ActionKind.Joystick && !i.Value.IsEmpty && !IsPageButton(i.Key)).ToDictionary(i => i.Key, i => new ActionRunner.Input { Action = i.Value })
                 : new();
             Link.Send(MapLines());
         }

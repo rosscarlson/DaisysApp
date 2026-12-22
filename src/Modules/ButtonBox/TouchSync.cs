@@ -3,10 +3,11 @@ using System.Text.Json;
 namespace DaisysApp.Applets.ButtonBox;
 
 /// <summary>
-/// Keeps the box's touchscreen as the profile in use is: its pages of buttons, then the status page
-/// (<see cref="TouchPage"/>), each drawn and sent only when what's on it changed (all of them on connecting; the box
-/// keeps them until it's switched off). A button touched comes back as <c>tap</c> → its action; a tab touched as
-/// <c>tpage</c>. A profile coming into use shows its first page. On the UI thread.
+/// Keeps the box's touchscreen as the profile in use is: its pages of buttons, or the System profile's page of every
+/// input (<see cref="TouchPage"/>), each drawn and sent only when what's on it changed (all of them on connecting; the
+/// box keeps them until it's switched off). A button touched comes back as <c>tap</c> → its action. A profile coming
+/// into use shows its first page; a push button under the screen its page (Button 2: page 2), as do
+/// <see cref="Step"/> (Next / Previous page). On the UI thread.
 /// </summary>
 internal sealed class TouchSync
 {
@@ -35,9 +36,24 @@ internal sealed class TouchSync
         this.link = link;
         link.Changed += Push;
         link.Line += Received;
+        // the push buttons under the screen: their pages (from the link's thread)
+        link.Input += (id, down) =>
+        {
+            if (!down || id.Length != 7 || !id.StartsWith("Button", StringComparison.Ordinal) || id[6] is < '1' or > '4') return;
+            int page = id[6] - '1';
+            void Go()
+            {
+                if (inUse is not { IsSystem: false } || page >= Count) return;
+                Show(page);
+                ShownChanged?.Invoke();
+            }
+            if (ui != null) ui.Post(_ => Go(), null); else Go();
+        };
     }
 
-    private int Count => inUse == null ? 0 : inUse.Screens.Count + 1;
+    private readonly SynchronizationContext? ui = SynchronizationContext.Current;
+
+    private int Count => inUse == null ? 0 : inUse.IsSystem ? 1 : Math.Min(BoxProfile.PageCount, inUse.Screens.Count);
 
     /// <summary>The profiles, the one in use, or what's on a page changed.</summary>
     public void Update(IEnumerable<BoxProfile> profiles)
@@ -57,16 +73,23 @@ internal sealed class TouchSync
         if (link.Port != null && sentShown != i) { link.Send(new[] { $"tshow {i}" }); sentShown = i; }
     }
 
+    /// <summary>The next (1) or previous (-1) page, round from the last to the first.</summary>
+    public void Step(int by)
+    {
+        if (Count < 2) return;
+        Show(((Shown + by) % Count + Count) % Count);
+        ShownChanged?.Invoke();
+    }
+
     private (string Key, TouchPicture Picture) Draw(int i)
     {
         var p = inUse!;
-        var tabs = string.Join('|', TouchPage.Tabs(p)) + "\n" + string.Join('|', Enumerable.Range(1, 4).Select(n => TouchPage.ButtonName(p, n)));
-        bool status = i == p.Screens.Count;
-        string key = status
-            ? $"status\n{p.Name}\n{tabs}"
-            : $"{i}\n{tabs}\n{JsonSerializer.Serialize(p.Screens[i], ProfileStore.Options)}";
+        var strip = string.Join('|', TouchPage.PageNames(p));
+        string key = p.IsSystem
+            ? $"system\n{p.Name}\n{strip}"
+            : $"{i}\n{strip}\n{JsonSerializer.Serialize(p.Screens[i], ProfileStore.Options)}";
         if (drawn.TryGetValue(i, out var d) && d.Key == key) return d;
-        var picture = status ? TouchPage.Status(p, i) : TouchPage.Buttons(p, i);
+        var picture = p.IsSystem ? TouchPage.Status(p) : TouchPage.Buttons(p, i);
         return drawn[i] = (key, picture);
     }
 
@@ -105,7 +128,7 @@ internal sealed class TouchSync
             ShownChanged?.Invoke();
         }
         else if (f[0] == "tap" && f.Length > 2 && int.TryParse(f[1], out int pg) && int.TryParse(f[2], out int cell)
-            && inUse != null && pg >= 0 && pg < inUse.Screens.Count && inUse.Screens[pg].Buttons.TryGetValue(cell, out var b))
+            && inUse is { IsSystem: false } && pg >= 0 && pg < inUse.Screens.Count && inUse.Screens[pg].Buttons.TryGetValue(cell, out var b))
         {
             log.Info($"Touchscreen: {b.Name}");
             if (b.Action is { IsEmpty: false } a) Run?.Invoke(a);

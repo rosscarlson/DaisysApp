@@ -31,6 +31,7 @@ internal sealed class ButtonBoxView : UserControl
     private TextBlock knobState = Ui.Secondary(wrap: true);
     private Button update = new();
     private ComboBox boxPort = new(), knobVia = new();
+    private Button deleteButton = new();
     private bool fillingKnob;
     private bool fillingPorts;
     /// <summary>The round knob's id in <see cref="selected"/> (the knob's functions on the right).</summary>
@@ -97,13 +98,18 @@ internal sealed class ButtonBoxView : UserControl
         var tools = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         tools.Children.Add(Small(T("New"), () => Add(new BoxProfile { Name = BoxProfileStore.FreeName(T("New profile"), this.profiles) })));
         tools.Children.Add(Small(T("Copy"), () => { var c = Showing.Clone(); c.Name = BoxProfileStore.FreeName(Showing.Name, this.profiles); Add(c); }));
-        var delete = Small(T("Delete"), () => { });
+        var delete = deleteButton = Small(T("Delete"), () => { });
         ConfirmButton.Arm(delete, Delete);
         tools.Children.Add(delete);
         // the order: the list's and the knob's
         tools.Children.Add(Small("\uE74A", () => Move(-1), T("Earlier in the list and on the knob"), icon: true));
         tools.Children.Add(Small("\uE74B", () => Move(1), T("Later in the list and on the knob"), icon: true));
         list.Children.Add(tools);
+        // every profile and the box's settings in one file, to take to another PC
+        var files = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        files.Children.Add(Small(T("Export…"), Export, T("Save every profile and the box's settings to one file, for another PC")));
+        files.Children.Add(Small(T("Import…"), Import, T("Load profiles and the box's settings from an exported file (profiles of the same name are replaced)")));
+        list.Children.Add(files);
 
         var left = new StackPanel();
         left.Children.Add(Ui.Card(status));
@@ -137,6 +143,7 @@ internal sealed class ButtonBoxView : UserControl
         knob.Run += engine.Fire;
         knob.Update(profiles);
         touch.Run += engine.Fire;
+        engine.PageStep += touch.Step;
         touch.ShownChanged += () => { touchPage = touch.Shown; touchCell = -1; if (IsVisible) Render(); };
         engine.Link.Changed += () => touch.Update(this.profiles);
         touch.Update(profiles);
@@ -397,6 +404,14 @@ internal sealed class ButtonBoxView : UserControl
     {
         var p = Showing;
         var s = new StackPanel();
+        deleteButton.IsEnabled = !p.IsSystem && profiles.Count > 1;
+        if (p.IsSystem)
+        {
+            s.Children.Add(Ui.Header(p.Name));
+            s.Children.Add(Ui.Note(T("The box's own profile: every input is its joystick button (1–44, as numbered), and the touchscreen lights up what's pressed, to check the box by. Nothing is set here."), 4));
+        }
+        else
+        {
         // its name, which is also its name on the knob (renamed as the box is left)
         s.Children.Add(Field(T("Profile"), p.Name, T("Its name, here and on the knob"), v => { if (v.Length > 0) Rename(p, v); }, p, top: 0));
         s.Children.Add(Field(T("Subtext"), p.KnobCaption ?? "", T("The line under the name on the knob, e.g. Sim racing"), v => p.KnobCaption = v.Length > 0 ? v : null, p));
@@ -404,6 +419,7 @@ internal sealed class ButtonBoxView : UserControl
         var games = Ui.ProgramList(p.Programs, () => Save(p), T("Take {0} off this profile"));
         RenamePick(games);
         s.Children.Add(games);
+        }
 
         // its page on the round knob (every profile has one): click it for its icon
         if (knob.Picture(p) is { } picture)
@@ -458,9 +474,9 @@ internal sealed class ButtonBoxView : UserControl
     {
         const double w = 368, h = w * TouchPage.H / TouchPage.W;
         var p = Showing;
-        if (touchPage > p.Screens.Count) touchPage = 0;
+        if (touchPage >= Math.Min(BoxProfile.PageCount, p.Screens.Count)) touchPage = 0;
         var box = new Grid { Width = w + 8, Height = h + 8, Margin = new Thickness(0, 4, 0, 14), HorizontalAlignment = HorizontalAlignment.Center,
-            Cursor = Cursors.Hand, ToolTip = T("The touchscreen: click a tab for its page, a button to change it") };
+            Cursor = Cursors.Hand, ToolTip = p.IsSystem ? T("The touchscreen: what's pressed lights up") : T("The touchscreen: click a button to change it, a page's name along the bottom for that page") };
         var frame = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(selected == TouchId ? 3 : 1), Background = Brushes.Black };
         frame.SetResourceReference(Border.BorderBrushProperty, selected == TouchId ? "AccentBrush" : "CardBorderBrush");
         box.Children.Add(frame);
@@ -468,7 +484,7 @@ internal sealed class ButtonBoxView : UserControl
         var canvas = new Canvas { Width = w, Height = h, ClipToBounds = true };
         if (pic != null) canvas.Children.Add(new Image { Source = pic.Normal, Width = w, Height = h });
         double k = w / TouchPage.W;
-        if (selected == TouchId && touchCell >= 0 && touchPage < p.Screens.Count)
+        if (selected == TouchId && touchCell >= 0 && !p.IsSystem && touchPage < p.Screens.Count)
         {
             var r = TouchPage.CellArea(p.Screens[touchPage], touchCell);
             var mark = new Rectangle { Width = r.Width * k + 4, Height = r.Height * k + 4, StrokeThickness = 2, RadiusX = 6, RadiusY = 6 };
@@ -487,14 +503,13 @@ internal sealed class ButtonBoxView : UserControl
             var at = e.GetPosition(canvas);
             double x = at.X / k, y = at.Y / k;
             selected = TouchId;
-            if (y < TouchPage.TabH)
+            if (!p.IsSystem && y >= TouchPage.StripY)
             {
-                int n = TouchPage.Tabs(p).Count;
-                touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)n)), 0, n - 1);
+                touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)BoxProfile.PageCount)), 0, BoxProfile.PageCount - 1);
                 touchCell = -1;
                 touch.Show(touchPage);
             }
-            else if (touchPage < p.Screens.Count)
+            else if (!p.IsSystem && touchPage < p.Screens.Count)
             {
                 var s = p.Screens[touchPage];
                 int cells = Math.Clamp(s.Columns, 1, 8) * Math.Clamp(s.Rows, 1, 6);
@@ -513,20 +528,20 @@ internal sealed class ButtonBoxView : UserControl
     {
         var s = new StackPanel();
         s.Children.Add(Ui.Header(T("Touchscreen")));
-        var tabs = TouchPage.Tabs(p);
-        var page = Ui.Choice(tabs.Select((t, i) => (t, i)), Math.Min(touchPage, tabs.Count - 1), v => { touchPage = v; touchCell = -1; touch.Show(v); Render(); }, 200);
-        page.ToolTip = T("The page to change (shown on the box too)");
-        AutomationProperties.SetName(page, T("Page"));
-        s.Children.Add(page);
-        if (touchPage >= p.Screens.Count)
+        if (p.IsSystem)
         {
-            s.Children.Add(Ui.Note(T("The status page: the profile in use, and every button, switch and knob, lit while it's used. The same in every profile."), 12));
-            s.Children.Add(AddPage(p));
+            s.Children.Add(Ui.Note(T("In the System profile the touchscreen shows every button, switch and knob, lit while it's used."), 4));
             details.Child = s;
             return;
         }
+        p.Normalize();
+        var names = TouchPage.PageNames(p);
+        var page = Ui.Choice(names.Select((x, i) => (F("Button {0}: {1}", i + 1, x), i)), Math.Min(touchPage, BoxProfile.PageCount - 1), v => { touchPage = v; touchCell = -1; touch.Show(v); Render(); }, 240);
+        page.ToolTip = T("The page to change (shown on the box too). On the box, the push button under the screen shows its page.");
+        AutomationProperties.SetName(page, T("Page"));
+        s.Children.Add(page);
         var screen = p.Screens[touchPage];
-        s.Children.Add(Field(T("Name"), screen.Name, T("Its tab on the touchscreen"), v => { if (v.Length > 0) screen.Name = v; }, p));
+        s.Children.Add(Field(T("Name"), screen.Name, T("Optional: shown across the top of the page and on the strip"), v => screen.Name = v.Trim(), p));
         var size = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         size.Children.Add(new TextBlock { Text = T("Columns"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
         var cols = Ui.Choice(Enumerable.Range(1, 8).Select(n => (n.ToString(), n)), Math.Clamp(screen.Columns, 1, 8), v => { screen.Columns = v; touchCell = -1; Save(p); Render(); }, 60);
@@ -537,12 +552,6 @@ internal sealed class ButtonBoxView : UserControl
         AutomationProperties.SetName(rows, T("Rows"));
         size.Children.Add(rows);
         s.Children.Add(size);
-        var tools = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        tools.Children.Add(AddPage(p));
-        var remove = Small(T("Remove this page"), () => { }, enabled: p.Screens.Count > 1);
-        ConfirmButton.Arm(remove, () => { p.Screens.Remove(screen); touchPage = 0; touchCell = -1; Save(p); Render(); });
-        tools.Children.Add(remove);
-        s.Children.Add(tools);
 
         if (touchCell < 0)
         {
@@ -586,16 +595,6 @@ internal sealed class ButtonBoxView : UserControl
         s.Children.Add(box);
         details.Child = s;
     }
-
-    private Button AddPage(BoxProfile p) => Small(T("Add a page"), () =>
-    {
-        p.Screens.Add(new TouchScreen { Name = F("Page {0}", p.Screens.Count + 1) });
-        touchPage = p.Screens.Count - 1;
-        touchCell = -1;
-        Save(p);
-        touch.Show(touchPage);
-        Render();
-    });
 
     /// <summary>What a touchscreen button does (Button2Key's window; a touch is a short press).</summary>
     private void EditTouchAction(BoxProfile p, TouchScreen screen, int cell)
@@ -673,7 +672,9 @@ internal sealed class ButtonBoxView : UserControl
         foreach (var i in c.Inputs)
         {
             string prefix = i.Part switch { "Up" => "↑ ", "Down" => "↓ ", "Left" => "↺ ", "Right" => "↻ ", _ => c.Kind == ControlKind.Knob ? "● " : "" };
-            var what = p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty ? Short(a) : "—";
+            var what = p.IsSystem ? F("J1 B{0}", BoxLayout.Inputs.ToList().FindIndex(x => x.Id == i.Id) + 1)
+                : BoxEngine.IsPageButton(i.Id) ? TouchPage.PageNames(p)[c.Number - 1]
+                : p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty ? Short(a) : "—";
             var t = new TextBlock { Text = prefix + what, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             if (what == "—") t.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
             cell.Children.Add(t);
@@ -698,7 +699,9 @@ internal sealed class ButtonBoxView : UserControl
         var c = BoxLayout.Controls.First(x => x.Id == selected);
         var s = new StackPanel();
         s.Children.Add(Ui.Header(c.Name));
-        foreach (var i in c.Inputs)
+        if (p.IsSystem) s.Children.Add(Ui.Note(T("In the System profile every input is its own joystick button, and nothing can be set."), 4));
+        bool pageButton = c.Kind == ControlKind.Button && !p.IsSystem;
+        foreach (var i in p.IsSystem || pageButton ? Array.Empty<BoxInput>() : c.Inputs)
         {
             var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
             var change = Ui.Button(T("Change…"), () => Edit(p, i));
@@ -737,27 +740,34 @@ internal sealed class ButtonBoxView : UserControl
             };
             s.Children.Add(flip);
         }
-        if (c.Kind == ControlKind.Button)
+        if (pageButton)
         {
+            p.Normalize();
+            var screen = p.Screens[c.Number - 1];
+            s.Children.Add(Ui.Note(F("Shows page {0} of the touchscreen.", c.Number), 4));
             var labelRow = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
-            var label = new TextBlock { Text = T("Label:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            var label = new TextBlock { Text = T("Page name:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             DockPanel.SetDock(label, Dock.Left);
             labelRow.Children.Add(label);
-            var name = new TextBox { Text = p.ButtonNames.GetValueOrDefault(c.Id) ?? "", ToolTip = T("Shown on the strip along the touchscreen's bottom, lit while the button is held (empty: its number)") };
-            AutomationProperties.SetName(name, T("Label"));
+            var name = new TextBox { Text = screen.Name, ToolTip = T("Optional: shown across the top of the page and on the strip along the bottom (empty: no header, \"Page 2\" on the strip)") };
+            AutomationProperties.SetName(name, T("Page name"));
             var typing = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             typing.Tick += (_, _) =>
             {
                 typing.Stop();
-                if (string.IsNullOrWhiteSpace(name.Text)) p.ButtonNames.Remove(c.Id); else p.ButtonNames[c.Id] = name.Text.Trim();
+                screen.Name = name.Text.Trim();
                 Save(p);
                 DrawFace();
             };
             name.TextChanged += (_, _) => { typing.Stop(); typing.Start(); };
             labelRow.Children.Add(name);
             s.Children.Add(labelRow);
+            var edit = Small(T("Edit this page"), () => { selected = TouchId; touchPage = c.Number - 1; touchCell = -1; touch.Show(touchPage); Render(); });
+            edit.HorizontalAlignment = HorizontalAlignment.Left;
+            edit.Margin = new Thickness(0, 10, 0, 0);
+            s.Children.Add(edit);
         }
-        if (c.Kind == ControlKind.Knob) s.Children.Add(Ui.Note(T("Each click of a turn is a short press."), 12));
+        if (c.Kind == ControlKind.Knob && !p.IsSystem) s.Children.Add(Ui.Note(T("Each click of a turn is a short press."), 12));
         details.Child = s;
     }
 
@@ -766,6 +776,12 @@ internal sealed class ButtonBoxView : UserControl
     {
         var s = new StackPanel();
         s.Children.Add(Ui.Header(T("Round knob")));
+        if (p.IsSystem)
+        {
+            s.Children.Add(Ui.Note(T("The System profile has no knob functions: turning the knob goes through the profiles."), 4));
+            details.Child = s;
+            return;
+        }
         var fns = p.KnobFunctions;
         for (int n = 0; n < fns.Count; n++)
         {
@@ -862,6 +878,7 @@ internal sealed class ButtonBoxView : UserControl
 
     private void Edit(BoxProfile p, BoxInput i)
     {
+        if (p.IsSystem || BoxEngine.IsPageButton(i.Id)) return;
         selected = BoxLayout.ControlOf(i.Id)!.Id;
         p.Inputs.TryGetValue(i.Id, out var action);
         // a new one: the input's own joystick button; and for keys (from nothing or a joystick button) the press that
@@ -903,6 +920,7 @@ internal sealed class ButtonBoxView : UserControl
 
     private void Add(BoxProfile p)
     {
+        p.Normalize();
         p.Order = profiles.Count == 0 ? 0 : profiles.Max(x => x.Order) + 1;
         profiles.Add(p);
         profiles = BoxProfileStore.Sort(profiles);
@@ -932,10 +950,95 @@ internal sealed class ButtonBoxView : UserControl
         knob.Update(profiles);
     }
 
+    /// <summary>Every profile and the box's settings in one .zip (Profiles\*.json and ButtonBox.json, as they're kept).</summary>
+    private void Export()
+    {
+        foreach (var x in profiles) BoxProfileStore.Save(x);
+        settings.Save();
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = T("Zip file") + " (*.zip)|*.zip",
+            FileName = $"ButtonBox {DateTime.Now:yyyy-MM-dd}.zip",
+        };
+        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+        try
+        {
+            if (System.IO.File.Exists(dlg.FileName)) System.IO.File.Delete(dlg.FileName);
+            using var zip = System.IO.Compression.ZipFile.Open(dlg.FileName, System.IO.Compression.ZipArchiveMode.Create);
+            foreach (var x in profiles)
+            {
+                var e = zip.CreateEntry("Profiles/" + ProfileStore.SafeFileName(x.Name) + ".json");
+                using var w = new System.IO.StreamWriter(e.Open());
+                w.Write(System.Text.Json.JsonSerializer.Serialize(x, ProfileStore.Options));
+            }
+            var se = zip.CreateEntry("ButtonBox.json");
+            using (var w = new System.IO.StreamWriter(se.Open())) w.Write(System.Text.Json.JsonSerializer.Serialize(settings, ProfileStore.Options));
+            MessageBox.Show(Window.GetWindow(this), F("Saved {0} and the box's settings to {1}.", P(profiles.Count, "{0} profile", "{0} profiles"), dlg.FileName), T("ButtonBox"));
+        }
+        catch (Exception ex)
+        {
+            Logging.ErrorLog.Write("ButtonBox export", ex);
+            MessageBox.Show(Window.GetWindow(this), T("Couldn't export the profiles: ") + ex.Message, T("ButtonBox"), MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>An exported .zip back: its profiles added (one of the same name replaced), and the box's own settings
+    /// (switches and knobs inverted, the knob's direction, brightness) taken; this PC's ports are kept.</summary>
+    private void Import()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = T("Zip file") + " (*.zip)|*.zip" };
+        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+        int count = 0;
+        try
+        {
+            using var zip = System.IO.Compression.ZipFile.OpenRead(dlg.FileName);
+            foreach (var e in zip.Entries)
+            {
+                using var r = new System.IO.StreamReader(e.Open());
+                string json = r.ReadToEnd();
+                if (e.FullName.StartsWith("Profiles/", StringComparison.OrdinalIgnoreCase) && e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                {
+                    var p = System.Text.Json.JsonSerializer.Deserialize<BoxProfile>(json, ProfileStore.Options);
+                    if (p == null || string.IsNullOrWhiteSpace(p.Name)) continue;
+                    p.Normalize();
+                    int at = profiles.FindIndex(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase));
+                    if (at >= 0) profiles[at] = p; else profiles.Add(p);
+                    BoxProfileStore.Save(p);
+                    count++;
+                }
+                else if (e.FullName.Equals("ButtonBox.json", StringComparison.OrdinalIgnoreCase)
+                    && System.Text.Json.JsonSerializer.Deserialize<ButtonBoxSettings>(json, ProfileStore.Options) is { } s)
+                {
+                    settings.Enabled = s.Enabled;
+                    settings.AutoSwitch = s.AutoSwitch;
+                    settings.KnobReverse = s.KnobReverse;
+                    settings.FlippedSwitches = s.FlippedSwitches;
+                    settings.FlippedKnobs = s.FlippedKnobs;
+                    settings.Brightness = s.Brightness;
+                    settings.ScreenOff = s.ScreenOff;
+                    settings.Active = s.Active;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logging.ErrorLog.Write("ButtonBox import", ex);
+            MessageBox.Show(Window.GetWindow(this), T("Couldn't import the profiles: ") + ex.Message, T("ButtonBox"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        profiles = BoxProfileStore.Sort(profiles);
+        if (!profiles.Any(x => x.Name.Equals(settings.Active, StringComparison.OrdinalIgnoreCase))) settings.Active = profiles[0].Name;
+        settings.Save();
+        engine.SetProfiles(profiles);
+        Choose(settings.Active);
+        knob.Resend();
+        MessageBox.Show(Window.GetWindow(this), F("Loaded {0} and the box's settings.", P(count, "{0} profile", "{0} profiles")), T("ButtonBox"));
+    }
+
     private void Delete()
     {
-        if (profiles.Count < 2) return;
         var p = Showing;
+        if (profiles.Count < 2 || p.IsSystem) return;
         profiles.Remove(p);
         BoxProfileStore.Delete(p.Name);
         engine.SetProfiles(profiles);

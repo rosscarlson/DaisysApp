@@ -3,6 +3,17 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0j** (local)
+- **Gaming → ButtonBox: no tabs on the touchscreen.** Each profile has 4 pages of buttons, one for each push button
+  under the screen: Button 2 shows page 2 (outside the System profile they do nothing else). A page's optional name
+  shows across its top over a line (none: the buttons use the whole screen), and on the strip along the bottom, where
+  the page showing is marked. On the box's face, a push button has **Page name:** and **Edit this page**; Button2Key's
+  window's ButtonBox has **Next page** / **Previous page** too.
+- **The System profile** (always there, first; can't be renamed or deleted): nothing is set in it, every input is its
+  own joystick button (1–44), and the touchscreen shows every button, switch and knob, lit while it's used.
+- **Export…** / **Import…** under the profiles: every profile and the box's settings in one .zip, for another PC (a
+  profile of the same name replaced; that PC's ports kept).
+
 **4.32.0i** (local)
 - **Music → Tracker: sheet music.** A ♪ button by each instrument (all but Drums) writes out what it plays: its notes
   found by Spotify's Basic Pitch (a small model that comes with the module, ~5–10 s a song on one core at low

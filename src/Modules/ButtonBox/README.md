@@ -15,8 +15,8 @@ The box's face is drawn as it's built, top to bottom:
 
 | Row | Controls | Inputs |
 |---|---|---|
-| Touchscreen | Pages of buttons (per profile) and the status page | **Touched** |
-| 4 big holes | Buttons 1–4, push buttons | **Press** (held while it's held: keys set to **Repeat** press again and again) |
+| Touchscreen | 4 pages of buttons per profile (the System profile: every input, lit) | **Touched** |
+| 4 big holes | Buttons 1–4, push buttons under the screen | Each shows its page of the touchscreen (Button 2: page 2); in the System profile, joystick buttons 1–4 |
 | 2 rows of 4 | Switches 1–8, momentary toggles that spring back to the middle | **Up**, **Down** |
 | 2 rows of 4 | Knobs 1–8, encoders that also press in | **Turn left**, **Turn right** (each click a short press), **Press** |
 | Round | The round knob: picks the profile (below) | |
@@ -32,7 +32,11 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
    name, here and on the knob: typing a new one renames it), **Subtext** (the line under the name on the knob), its
    **Games** (program names, or **Select App**): a game starting picks its profile (the setting for that is to move
    elsewhere; it stays on). Under them, its page on the round knob: click it for its icon. The tray menu lists the
-   profiles too.
+   profiles too. **Export…** saves every profile and the box's settings (Invert, the knob's direction, brightness) to
+   one .zip; **Import…** on another PC loads them (a profile of the same name replaced; that PC's ports kept).
+4. **System** (always there, first unless moved; can't be renamed or deleted) is the box's own profile: nothing is set
+   in it, every input is its own joystick button (1–44, as numbered), and the touchscreen shows every button, switch
+   and knob, lit while it's used, to check the box by.
 
 **ButtonBox** at the top of the tab: **On** / **Off**, ↻ (look for the box again) and the gear (**ButtonBox
 connections**: the box's port, **Automatic** or a COM port; the knob's, below). Under them, **Box** and **Knob**:
@@ -48,10 +52,12 @@ Switch 1 up / down = 5 / 6 … Knob 8 = 42–44).
 
 ### The touchscreen
 
-The 3.5" screen at the top shows the profile in use's **pages of buttons**, then **STATUS**, as tabs along its top
-(touch one to change page). Click the screen on the box's face to set it up: the page (also shown on the box while
-it's changed), its **Name** (its tab), **Columns** and **Rows** (up to 8 × 6), **Add a page**, **Remove this page**.
-Click a button there (double-click: Change…) for its **Name**, **Icon…** and what it does when **Touched** (Button2Key's
+The 3.5" screen at the top shows one of the profile in use's **4 pages of buttons**: the push button under the screen
+shows its page (Button 2: page 2), as do the ButtonBox actions **Next page** / **Previous page**. A page with a
+**Name** shows it across its top (over a line); without one, its buttons use the whole screen. Click the screen on the
+box's face to set it up (or a push button on the face: **Page name:**, **Edit this page**): the page (also shown on the
+box while it's changed; or click its name on the strip), its **Name**, **Columns** and **Rows** (up to 8 × 6). Click a
+button there (double-click: Change…) for its **Name**, **Icon…** and what it does when **Touched** (Button2Key's
 window; a touch is a short press). Each profile has its own pages; a profile coming into use shows its first.
 
 Without the app (nothing heard for 12 s) the box shows its own test screen: the last input (pressed or let go), what's
@@ -61,15 +67,15 @@ A switch fitted upside down, or a knob turning the wrong way: click it on the bo
 setting, not a profile's: the box swaps Up and Down (`tflip`) or Left and Right (`kflip`, firmware 2.4) itself, for
 games and the app alike.
 
-Along the bottom of every page (STATUS too) is a strip for the **4 push buttons** under the screen: their names (click
-a button on the box's face: **Label:**; empty: "Button 1"), each lit red while it's held. Names
-reach the box and the knob a moment after the last key.
+Along the bottom of every page is a strip for the **4 push buttons** under the screen: the pages' names ("Page 2"
+when it has none), the page showing marked, each lit red while its button is held. Names reach the box and the knob a
+moment after the last key.
 
-**STATUS** is the same in every profile: the profile in use, and every switch (up / down) and knob (turn right,
-press, turn left), lit red while it's held (cyan for a moment when a knob turns).
+In the **System** profile the screen is one page: the profile's name, and every switch (up / down) and knob (turn
+right, press, turn left), lit red while it's held (cyan for a moment when a knob turns), over the strip.
 
 Drawn here in the knob's look (black, cyan and navy, red for what's pressed) and sent to the box as pictures: each page,
-the same "lit", and where its tabs, buttons and lights are; the box lights them itself. It keeps them until it's
+the same "lit", and where its buttons and lights are; the box lights them itself. It keeps them until it's
 switched off, and gets them again when the app finds it.
 
 ### The round knob
@@ -116,11 +122,11 @@ each one, or on the port set in the tab. The same USB is the box's joystick (128
 | Box | `bbbox <firmware> joy <n>` | it's the box, with n joysticks |
 | Box | `d <input>` / `u <input>` | an input pressed / let go (`Button1`, `Toggle3Up`, `Knob2Left`, `Knob2Press`…; a knob's click is `d` then `u`) |
 | PC | `map clear`, `map <input> <joystick> <button>` …, `map end` | the profile's joystick buttons, sent on connecting and whenever the profile changes: the box presses those itself and keeps the map (so it works without the app) |
-| PC | `tpages <n>` | the touchscreen's pages (the profile's, then STATUS) |
+| PC | `tpages <n>` | the touchscreen's pages (the profile's 4, or the System profile's 1) |
 | PC | `timg <i> <bytes>`, `tlit <i> <bytes>` then the bytes | page i, and page i lit: 480 × 320, runs as the knob's |
-| PC | `tzones <i> <kind>,<arg>,<x>,<y>,<w>,<h> …` | page i's tabs (`p`, a page), buttons (`c`, a cell) and lights (`l`, an input) |
+| PC | `tzones <i> <kind>,<arg>,<x>,<y>,<w>,<h> …` | page i's buttons (`c`, a cell) and lights (`l`, an input); `p` (a tab, before 4.32.0j) still works |
 | PC | `tshow <i>` | the page to show |
-| Box | `tap <page> <cell>`, `tpage <page>` | a button touched (its action is done here), a tab touched |
+| Box | `tap <page> <cell>`, `tpage <page>` | a button touched (its action is done here), a tab touched (none sent since 4.32.0j) |
 | Box | `more` | firmware 2.2 on: send the picture's next 2048 bytes (its USB port drops what comes faster) |
 | PC | `ping` → `pong` | every 5 s; 12 s without a line and the box shows its test screen |
 | PC | `tflip <mask>` | switches fitted upside down (bit 0 = Switch 1), sent with the map; the box keeps it |
@@ -185,7 +191,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | `KnobSync.cs` | The knob's pages (profiles, and the profile in use's functions) kept as the profiles are: drawn and sent only when they change; a page picked → the profile in use, a function → its action (`BoxEngine.Fire`); the firmware update |
 | `Firmware\knob.bin` | The knob's firmware (the ButtonBox repo's `firmware/knob`, built) |
 | `KnobLink.cs` | The knob's connection, USB or TCP (Core's `RetryGuard`); Search |
-| `TouchPage.cs` | A touchscreen page drawn (a page of buttons, STATUS; normal and lit, with its zones), and as runs |
+| `TouchPage.cs` | A touchscreen page drawn (a page of buttons, the System profile's; normal and lit, with its zones), and as runs |
 | `TouchSync.cs` | The touchscreen's pages kept as the profile in use is: drawn and sent only when they change; a touch → its action |
 | `IconLibrary.cs`, `IconPickerWindow.cs` (`DaisysApp.Controllers/Icons/`) | The icon library (Button2Key Remote's until 4.29.1b) |
 | `BoxLink.cs` | Finding the box and talking to it (Core's `SerialPorts`, moved from SimEffects → Arduino in 4.29.1a) |

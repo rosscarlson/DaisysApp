@@ -76,13 +76,29 @@ public sealed class BoxProfile
     /// <summary>What the knob does once this profile is in use: a page each, turned through; HOME goes back to the profiles.</summary>
     public List<KnobFunction> KnobFunctions { get; set; } = new();
 
-    /// <summary>The touchscreen's pages of buttons in this profile (the status page comes after them, the same in every
-    /// profile). A profile from before 4.32.0d: one page, <see cref="TouchScreen"/>'s defaults.</summary>
-    public List<TouchScreen> Screens { get; set; } = new() { new TouchScreen() };
+    /// <summary>The touchscreen's 4 pages of buttons in this profile, one for each push button under the screen (Button 2
+    /// shows page 2; since 4.32.0j). <see cref="Normalize"/> makes it 4.</summary>
+    public List<TouchScreen> Screens { get; set; } = new();
 
-    /// <summary>The 4 push buttons' names on the touchscreen's strip along its bottom (on every page), by input id
-    /// ("Button1"); none: "Button 1". Since 4.32.0e.</summary>
+    public const int PageCount = 4;
+
+    /// <summary>4 pages; the names given before 4.32.0j ("Buttons", "Page 2": tabs then, a header now) cleared.</summary>
+    public BoxProfile Normalize()
+    {
+        while (Screens.Count < PageCount) Screens.Add(new TouchScreen());
+        for (int i = 0; i < Screens.Count; i++)
+            if (Screens[i].Name == "Buttons" || Screens[i].Name == $"Page {i + 1}") Screens[i].Name = "";
+        return this;
+    }
+
+    /// <summary>Before 4.32.0j, the 4 push buttons' names on the touchscreen's strip (by input id); the strip shows the
+    /// pages' names now (kept so older files still read).</summary>
     public Dictionary<string, string> ButtonNames { get; set; } = new();
+
+    /// <summary>The System profile (by its name, always there): nothing set in it; every input is its own joystick
+    /// button (<see cref="AllJoystick"/>'s), and the touchscreen shows what's pressed (since 4.32.0j).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsSystem => Name.Equals(BoxProfileStore.SystemName, StringComparison.OrdinalIgnoreCase);
 
     public BoxProfile Clone() => JsonSerializer.Deserialize<BoxProfile>(JsonSerializer.Serialize(this, ProfileStore.Options), ProfileStore.Options)!;
 
@@ -113,7 +129,8 @@ public sealed class KnobFunction
 /// when it's touched).</summary>
 public sealed class TouchScreen
 {
-    public string Name { get; set; } = "Buttons";
+    /// <summary>Optional: shown at the top of the page and on the strip (none: no header, "Page 2" on the strip).</summary>
+    public string Name { get; set; } = "";
     public int Columns { get; set; } = 4;
     public int Rows { get; set; } = 3;
 
@@ -133,6 +150,7 @@ public sealed class TouchButton
 public static class BoxProfileStore
 {
     public const string DefaultName = "Default";
+    public const string SystemName = "System";
 
     public static string Folder { get; } = Path.Combine(AppPaths.SettingsFolder, "ButtonBox", "Profiles");
 
@@ -149,6 +167,7 @@ public static class BoxProfileStore
                         var p = JsonSerializer.Deserialize<BoxProfile>(File.ReadAllText(file), ProfileStore.Options);
                         if (p == null) continue;
                         if (string.IsNullOrWhiteSpace(p.Name)) p.Name = Path.GetFileNameWithoutExtension(file);
+                        p.Normalize();
                         if (list.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))) continue;
                         list.Add(p);
                     }
@@ -158,10 +177,18 @@ public static class BoxProfileStore
         catch (Exception ex) { Logging.ErrorLog.Write("ButtonBox profiles", ex); }
         if (list.Count == 0)
         {
-            var p = new BoxProfile();
+            var p = new BoxProfile().Normalize();
             p.AllJoystick();
             Save(p);
             list.Add(p);
+        }
+        // the System profile, first unless it's been moved
+        if (!list.Any(p => p.IsSystem))
+        {
+            var sys = new BoxProfile { Name = SystemName, Order = list.Min(p => p.Order) - 1, KnobIcon = "cog" }.Normalize();
+            sys.AllJoystick();
+            Save(sys);
+            list.Add(sys);
         }
         return Sort(list);
     }
