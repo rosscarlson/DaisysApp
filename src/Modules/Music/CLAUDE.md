@@ -1,5 +1,17 @@
 # Music: notes
 
+- **4.32.0f (asked 2026-12-21: the sax was in Other with strings and pads; "handle saxophones as their own tracks";
+  examples in `D:\Temp\Music`: Tin Tin Deo, Someday My Prince Will Come, Highroller, all sax leads, no vocals):** no
+  open model has a sax stem. **Meta's DeFormer** (12 stems incl. "wind", CC-BY-NC, HF `facebook/DeFormer`) was tried:
+  one 4 s window took **342 s on the 8600K** (S model; 13 GB, all cores; it froze the user's PC: they killed it), so
+  it's out (maybe a 5070 Ti one day). Done instead: `LeadSplit` (DSP, ~5 s a minute on one core): Other's lead
+  followed (salience + Viterbi), voiced where its harmonics hold ≥40% of the frame, masks lifted from **Other and
+  Guitar** (HT-Demucs puts part of a horn in Guitar: Prince's Guitar stem was its loudest, horn-range notes).
+  Tracked on **Other only** (Other alone followed each song's sax line; with Guitar added a real guitar's part could
+  take over: a test of that looked so but was flawed, the harness had dropped the old sax.wav).
+  Checks (`%TEMP%\da-sax-test`, harness `%TEMP%\da-music-probe2` at Idle priority): synthetic line 12.8 dB SDR, rests
+  found; the songs' lines in key and sax range; the sum kept (63–73 dB). Runs in `SeparateTask` (`sax <folder>`), and
+  every split there is BelowNormal now. Ideas: per-frame pan cue, breath/onset kept with the note, DeFormer on GPU.
 - **4.32.0c (2026-12-21: "awful buzzing", every stem):** WasapiOut reads an ISampleProvider through NAudio's
   WaveBuffer, a byte[] posing as float[]: `Array.Clear`/`Array.Copy` on it count *bytes*, so 3/4 of the last buffer
   stayed under the next mix. The rendering harness passed a real float[] and missed it. Now `Touch.Read` works in its
@@ -21,7 +33,7 @@
   (2:43 in 113 s), the GPU pack downloaded by the app (1.62 GB, ~1 min here) and a GPU split (3:56 in 27 s: ~9 s is the
   CUDA session's load), tags read for the name, play / pause on WASAPI (master at 0, silent). Not tried: hearing it,
   a click or drag on the lanes (mouse), the 5070 Ti, a file Media Foundation can't read.
-- The model has no sax / wind stem: a sax is in **Other** (its tooltip says so).
+- The model has no sax / wind stem: since 4.32.0f `LeadSplit` makes **Sax** from Other and Guitar.
 - Test fixtures: `%LOCALAPPDATA%\Temp\da-music-test` (venvs `venv` = onnxruntime-directml, `vcuda` = onnxruntime-gpu
   1.22 + cu12; `model/`, `gpu/` (a flat pack), `harness/` (renders the player to WAVs), `ui/` (UIA and the file dialog
   by Win32 messages: `dlg.ps1`)).

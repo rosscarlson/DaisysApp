@@ -114,6 +114,7 @@ public sealed class StemPlayer : IDisposable
         private readonly Song song;
         private readonly StemPlayer player;
         private readonly FileStream[] files;
+        private readonly int[] stems;
         private readonly long dataStart;
         private readonly float[] gains;
         private byte[] raw = new byte[16384];
@@ -123,7 +124,9 @@ public sealed class StemPlayer : IDisposable
         {
             this.song = song;
             this.player = player;
-            files = Stems.All.Select(s => new FileStream(Path.Combine(song.Folder, s.Id + ".wav"), FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16)).ToArray();
+            // (a song whose sax couldn't be made plays without it)
+            stems = Enumerable.Range(0, Stems.All.Length).Where(i => File.Exists(Path.Combine(song.Folder, Stems.All[i].Id + ".wav"))).ToArray();
+            files = stems.Select(i => new FileStream(Path.Combine(song.Folder, Stems.All[i].Id + ".wav"), FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16)).ToArray();
             dataStart = FindData(files[0]);
             gains = new float[files.Length];
             for (int i = 0; i < gains.Length; i++) gains[i] = Target(i);
@@ -154,7 +157,7 @@ public sealed class StemPlayer : IDisposable
         /// <summary>An instrument's volume now: its slider, muted, or out of a solo, times the master.</summary>
         private float Target(int i)
         {
-            string id = Stems.All[i].Id;
+            string id = Stems.All[stems[i]].Id;
             if (song.Solo.Count > 0 ? !song.Solo.Contains(id) : song.Muted.Contains(id)) return 0;
             return (float)(song.Volume(id) * player.Master);
         }

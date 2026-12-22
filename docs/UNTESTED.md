@@ -2,9 +2,15 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
-- **4.32.0f (ButtonBox: paced pictures, offline screens, upside-down switches):** tried in DaisysDev with the box (2.2)
+- **4.32.0g (ButtonBox: paced pictures, offline screens, upside-down switches):** tried in DaisysDev with the box (2.2)
   and knob (1.6): the strip lit for the buttons and a profile picked in the tab reached both. Not tried: the offline test
   screen and the knob's clock as seen by the user, Fitted upside down on the box (firmware 2.3 flashed, the swap untried).
+- **4.32.0f (Music → Tracker's Sax lane):** measured, not heard. A synthetic sax line over wide pads: Sax 12.8 dB
+  SDR to the true line, the lead's rests found (share 0.85–0.94 with it, 0.14–0.32 without); the user's three songs in
+  `D:\Temp\Music` and Sanborn split on the 1080 Ti and run: the lines followed are in each tune's key and a sax's range,
+  Other + Guitar + Sax add up to what they were (63–73 dB), ~5 s a minute on one idle core. Not tried in DaisysDev's UI.
+  To try: those songs (open the Sanborn one: Finding the sax), mute Sax and play along; what's left of the sax in
+  Other/Guitar; what else lands in Sax (strings, a trumpet).
 - **4.32.0e (ButtonBox: knob on USB, the push buttons' strip, as it's typed):** tried in DaisysDev with the box (firmware
   2.1) and the knob (1.5) on USB: both connect; the strip showed a typed name on the box and lit while a button was held;
   the knob's pictures came through clean (they broke before the "more" pacing); the box's colours match. Not tried: touch

@@ -3,7 +3,7 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
-**4.32.0f** (local)
+**4.32.0g** (local)
 - **Gaming → ButtonBox: the touchscreen kept in step.** The box's USB port dropped what came while it drew a page, and
   everything after was lost: nothing changed on it, pressed buttons didn't light. Pictures now go 2048 bytes at a time,
   each after the box's "more" (box firmware 2.3), and the app pings the box every 5 s.
@@ -12,6 +12,15 @@ module's guide describes that module.)
   sends it the time; knob firmware 1.6) and ignores turns and presses until the app is back.
 - **Switches fitted upside down:** click a switch on the box's face, **Fitted upside down (swap Up and Down)**. The box
   swaps them itself (it keeps the setting), so games, the app and its screens all see them the right way.
+
+**4.32.0f** (local)
+- **Music → Tracker: a Sax lane.** The model has no sax, so a sax was in **Other** (with strings, synths, pads) and
+  partly in **Guitar**. Now the lead line is followed through the song (Other's strongest steady pitch: one note at a time,
+  as a sax plays) and its harmonics are lifted out of both into **Sax**, at the top of
+  the mixer: mute it to play the part yourself, solo it to learn it. What's left stays in Other and Guitar, and all
+  of them still add up to the song. About 5 s a minute of song, on one core, after the split; songs split before are
+  done when they're opened (**Finding the sax**). Where something else leads (a trumpet, a synth solo), that's in Sax
+  too. Splits (on the CPU too) and this run at below-normal priority, so the PC stays usable.
 
 **4.32.0e** (local)
 - **Gaming → ButtonBox: the knob on USB.** The knob's line has a way to connect: **USB: Automatic** (the default:

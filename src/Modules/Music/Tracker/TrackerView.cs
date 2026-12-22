@@ -151,8 +151,14 @@ public sealed class TrackerView : UserControl
         ShowBusy();
     }
 
-    private void Load(Song song)
+    private async void Load(Song song)
     {
+        if (song.NeedsSax)
+        {
+            if (player.Song?.Id == song.Id) player.Close();
+            await separator.FindSax(song);
+            ShowBusy();
+        }
         try
         {
             player.Open(song);
@@ -190,12 +196,14 @@ public sealed class TrackerView : UserControl
         foreach (int i in Stems.Shown)
         {
             var stem = Stems.All[i];
+            if (i >= Stems.FromModel && !File.Exists(Path.Combine(song.Folder, stem.Id + ".wav"))) continue;   // (a sax that couldn't be made)
             int r = lanes.RowDefinitions.Count;
             lanes.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             var dot = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = Ui.Brush(stem.Color), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             var name = new TextBlock { Text = stem.Name, Width = 62, VerticalAlignment = VerticalAlignment.Center };
-            if (stem.Id == "other") name.ToolTip = T("Everything else: horns, sax, strings, synths…");
+            if (stem.Id == LeadSplit.Id) name.ToolTip = T("The lead line, taken out of Other");
+            if (stem.Id == "other") name.ToolTip = T("Everything else: strings, synths, other horns…");
             var mute = Ui.Chip("M", song.Muted.Contains(stem.Id), T("Mute"));
             var solo = Ui.Chip("S", song.Solo.Contains(stem.Id), T("Solo"));
             mute.Padding = solo.Padding = new Thickness(8, 2, 8, 2);

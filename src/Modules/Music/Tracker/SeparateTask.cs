@@ -28,6 +28,9 @@ public sealed class SeparateTask : IModuleTask
 
     public int Run(string[] args)
     {
+        // (a split on the CPU takes every core for a minute or two: what the user's doing comes first)
+        try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; } catch { }
+        if (args is ["sax", var songFolder]) return Sax(songFolder);
         if (args.Length < 5) return 2;
         string input = args[0], folder = args[1], model = args[2], engine = args[3], gpuFolder = args[4];
         var result = new SeparationResult();
@@ -57,6 +60,27 @@ public sealed class SeparateTask : IModuleTask
             Logging.ErrorLog.Write("Music → Tracker: splitting " + Path.GetFileName(input), ex);
         }
         File.WriteAllText(Path.Combine(folder, "result.json"), JsonSerializer.Serialize(result));
+        return result.Ok ? 0 : 1;
+    }
+
+    /// <summary>"sax" and a song's folder: the lead taken out of Other and Guitar (<see cref="LeadSplit"/>), progress.txt in thousandths, sax.json last.</summary>
+    private static int Sax(string folder)
+    {
+        var result = new SeparationResult();
+        var started = DateTime.UtcNow;
+        try
+        {
+            var r = LeadSplit.Run(folder, f => Progress(folder, (int)(f * 1000), 1000));
+            result.Ok = true;
+            result.Note = $"a lead {r.VoicedShare:P0} of the time, {r.SaxShare:P0} of Other and Guitar";
+        }
+        catch (Exception ex)
+        {
+            result.Note = ex.GetType().Name + ": " + ex.Message;
+            Logging.ErrorLog.Write("Music → Tracker: finding the sax in " + folder, ex);
+        }
+        result.Seconds = (DateTime.UtcNow - started).TotalSeconds;
+        File.WriteAllText(Path.Combine(folder, "sax.json"), JsonSerializer.Serialize(result));
         return result.Ok ? 0 : 1;
     }
 
@@ -134,14 +158,14 @@ public sealed class SeparateTask : IModuleTask
     {
         int total = left.Length, overlap = Segment / 4, stride = Segment - overlap;
         int chunks = Math.Max(1, (total + stride - 1) / stride);
-        int stems = Stems.All.Length;
+        int stems = Stems.FromModel;
         var window = new float[Segment];
         for (int i = 0; i < Segment; i++) window[i] = 1;
         for (int i = 0; i < overlap; i++) { float f = overlap == 1 ? 1 : (float)i / (overlap - 1); window[i] = f; window[Segment - 1 - i] = f; }
 
         var format = new WaveFormat(Rate, 16, 2);
-        var writers = Stems.All.Select(s => new WaveFileWriter(Path.Combine(folder, s.Id + ".wav"), format)).ToArray();
-        var peaks = Stems.All.Select(_ => new List<float>(total / PeakBlock + 1)).ToArray();
+        var writers = Stems.All.Take(stems).Select(s => new WaveFileWriter(Path.Combine(folder, s.Id + ".wav"), format)).ToArray();
+        var peaks = Stems.All.Take(stems).Select(_ => new List<float>(total / PeakBlock + 1)).ToArray();
         var peakNow = new float[stems];
         int peakCount = 0;
         // what's been added up but isn't finished yet, from 'pendingStart' on
