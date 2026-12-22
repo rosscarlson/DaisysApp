@@ -18,6 +18,9 @@ public sealed class TrackerSettings
     public int Semitones { get; set; }
     public int Cents { get; set; }
 
+    /// <summary>Sheet music written for: "concert", "alto", "tenor", "soprano" or "bari" (SheetPanel.Instruments).</summary>
+    public string WrittenFor { get; set; } = "concert";
+
     /// <summary>The song open last, opened again at the next start.</summary>
     public string? LastSong { get; set; }
 

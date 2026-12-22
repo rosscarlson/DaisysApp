@@ -409,7 +409,7 @@ public static class LeadSplit
 
     // ---------------------------------------------------------------- files
 
-    private static (float[] L, float[] R) Read(string path)
+    internal static (float[] L, float[] R) Read(string path)
     {
         using var reader = new WaveFileReader(path);
         var p = reader.ToSampleProvider();
@@ -466,7 +466,7 @@ public static class LeadSplit
     }
 
     /// <summary>An in-place radix-2 complex FFT (forward unscaled, inverse scaled by 1/N).</summary>
-    private sealed class Fft
+    internal sealed class Fft
     {
         private readonly int n;
         private readonly float[] cos, sin;

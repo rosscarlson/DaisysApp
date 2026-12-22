@@ -17,6 +17,7 @@ public sealed class TrackerView : UserControl
     private readonly TrackerSettings settings;
     private readonly Separator separator;
     private readonly StemPlayer player;
+    private readonly SheetPanel sheet;
 
     private readonly TextBlock songTitle = new() { FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock songInfo = Ui.Secondary();
@@ -32,7 +33,7 @@ public sealed class TrackerView : UserControl
     private readonly ToggleButton loopChip;
     private readonly TextBlock loopText = Ui.Secondary();
     private readonly StackPanel library = new();
-    private readonly List<(Stem Stem, ToggleButton Mute, ToggleButton Solo, Slider Volume, TextBlock Value, FrameworkElement Lane)> rows = new();
+    private readonly List<(Stem Stem, ToggleButton Mute, ToggleButton Solo, Slider Volume, TextBlock Value, FrameworkElement Lane, Button? Sheet)> rows = new();
     private bool loading;
 
     public TrackerView(TrackerSettings settings, Separator separator, StemPlayer player)
@@ -41,6 +42,7 @@ public sealed class TrackerView : UserControl
         this.separator = separator;
         this.player = player;
         player.Master = settings.Master;
+        sheet = new SheetPanel(settings, () => settings.Semitones);
         ApplyPitch();
 
         // ---- the song
@@ -83,7 +85,7 @@ public sealed class TrackerView : UserControl
             Orientation = Orientation.Horizontal,
             Children = { start, Ui.Spaced(back), Ui.Spaced(playButton), Ui.Spaced(forward), time, loopChip, loopText, clearLoop },
         });
-        lanes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(330) });
+        lanes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(366) });
         lanes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         timeline.Seek += t => { player.Position = t; Refresh(); };
         timeline.Marked += (a, b) =>
@@ -96,13 +98,24 @@ public sealed class TrackerView : UserControl
         mixerCard = Ui.Card(new StackPanel { Children = { transport, lanes } }, new Thickness(0, 0, 0, 12));
         mixerCard.Visibility = Visibility.Collapsed;
 
+        // ---- an instrument's sheet music
+        sheet.Seek += t => { player.Position = t; Refresh(); };
+        sheet.Loop += (a, b) =>
+        {
+            if (player.Song is not { } s) return;
+            s.LoopStart = a; s.LoopEnd = b; s.Loop = true; s.SaveSoon();
+            player.Position = a;
+            Refresh();
+        };
+        sheet.Closed += () => { foreach (var r in rows) if (r.Sheet != null) r.Sheet.Opacity = 1; };
+
         // ---- speed and pitch
         practiceCard = Ui.Card(Practice(), T("Practice"), new Thickness(0, 0, 0, 12));
         practiceCard.Visibility = Visibility.Collapsed;
 
         var libraryCard = Ui.Card(library, T("Songs"));
 
-        Content = Ui.Page(new StackPanel { Children = { songCard, mixerCard, practiceCard, libraryCard } });
+        Content = Ui.Page(new StackPanel { Children = { songCard, mixerCard, sheet, practiceCard, libraryCard } });
         AllowDrop = true;
         Drop += OnDrop;
         DragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
@@ -177,6 +190,7 @@ public sealed class TrackerView : UserControl
     private void ShowSong()
     {
         var s = player.Song;
+        if (sheet.IsOpen && sheet.SongId != s?.Id) sheet.Close();
         mixerCard.Visibility = practiceCard.Visibility = s != null ? Visibility.Visible : Visibility.Collapsed;
         songTitle.Text = s?.Title ?? T("No song open");
         songInfo.Text = s == null ? T("Open or drop a song")
@@ -220,7 +234,19 @@ public sealed class TrackerView : UserControl
             value.Text = $"{volume.Value * 100:0}%";
             Ui.OnToggle(mute, on => { if (loading || player.Song is not { } s) return; if (on) s.Muted.Add(stem.Id); else s.Muted.Remove(stem.Id); s.SaveSoon(); Dim(); });
             Ui.OnToggle(solo, on => { if (loading || player.Song is not { } s) return; if (on) s.Solo.Add(stem.Id); else s.Solo.Remove(stem.Id); s.SaveSoon(); Dim(); });
-            var controls = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 12, 3), Children = { dot, name, mute, solo, volume, value } };
+            Button? sheetButton = null;
+            if (stem.Id != "drums")
+            {
+                sheetButton = Ui.IconButton("\uEC4F", "", T("Sheet music"), () => _ = OpenSheet(stem.Id));
+                sheetButton.Padding = new Thickness(6, 2, 6, 2);
+                sheetButton.Margin = new Thickness(4, 0, 0, 0);
+                sheetButton.VerticalAlignment = VerticalAlignment.Center;
+            }
+            var controls = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 12, 3), Children = { dot, name, mute, solo } };
+            if (sheetButton != null) controls.Children.Add(sheetButton);
+            else controls.Children.Add(new Border { Width = 36 });
+            controls.Children.Add(volume);
+            controls.Children.Add(value);
             Grid.SetRow(controls, r);
             lanes.Children.Add(controls);
 
@@ -229,7 +255,7 @@ public sealed class TrackerView : UserControl
             Grid.SetRow(lane, r);
             Grid.SetColumn(lane, 1);
             lanes.Children.Add(lane);
-            rows.Add((stem, mute, solo, volume, value, lane));
+            rows.Add((stem, mute, solo, volume, value, lane, sheetButton));
         }
         Grid.SetColumn(timeline, 1);
         Grid.SetRowSpan(timeline, lanes.RowDefinitions.Count);
@@ -288,7 +314,7 @@ public sealed class TrackerView : UserControl
         busyBar.Value = (separator.Fraction ?? 0) * 100;
         if (!busy && separator.Status.Length > 0) message.Text = separator.Status;
         if (settings.Badge)
-            TitleBadges.Set("Music", busy ? (separator.Fraction is { } p ? F("Splitting {0:P0}", p) : T("Splitting")) : null, separator.Title, null, "Music/Tracker");
+            TitleBadges.Set("Music", busy && separator.Splitting ? (separator.Fraction is { } p ? F("Splitting {0:P0}", p) : T("Splitting")) : null, separator.Title, null, "Music/Tracker");
     }
 
     // ---------------------------------------------------------------- playing
@@ -362,6 +388,27 @@ public sealed class TrackerView : UserControl
         loading = false;
         loopText.Text = marked ? $"{Clock(s.LoopStart)} – {Clock(s.LoopEnd)}" : "";
         timeline.Set(s.Duration, pos, s.LoopStart, s.LoopEnd, s.Loop);
+        sheet.SetTime(pos, player.IsPlaying);
+    }
+
+    /// <summary>A stem's sheet music: its notes found first if they haven't been (a few seconds); again to close it.</summary>
+    private async Task OpenSheet(string stem)
+    {
+        if (player.Song is not { } song || separator.Busy) return;
+        if (sheet.IsOpen && sheet.Stem == stem) { sheet.Close(); return; }
+        message.Text = "";
+        bool ready = Posteriors.Load(Transcriber.NotesFile(song.Folder, stem)) != null && BeatInfo.Load(song.Folder) is { Version: BeatFinder.Version };
+        if (!ready)
+        {
+            var job = separator.Transcribe(song, stem);
+            ShowBusy();
+            ready = await job;
+            ShowBusy();
+        }
+        if (!ready || player.Song?.Id != song.Id) return;
+        if (!sheet.Open(song, stem)) { message.Text = T("Couldn't write it out"); return; }
+        foreach (var r in rows) if (r.Sheet != null) r.Sheet.Opacity = r.Stem.Id == stem ? 0.55 : 1;
+        sheet.SetTime(player.Position, false);
     }
 
     private static string Clock(double seconds)
@@ -428,7 +475,11 @@ public sealed class TrackerView : UserControl
         return grid;
     }
 
-    private void ApplyPitch() => player.Semitones = settings.Semitones + settings.Cents / 100.0;
+    private void ApplyPitch()
+    {
+        player.Semitones = settings.Semitones + settings.Cents / 100.0;
+        sheet.Rewrite();
+    }
 
     private static void AddRow(Grid grid, int row, string label, FrameworkElement control, FrameworkElement? value, FrameworkElement? reset)
     {

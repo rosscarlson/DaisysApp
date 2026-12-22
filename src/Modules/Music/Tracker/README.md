@@ -61,6 +61,33 @@ the breath and the start of each note mostly stay in Other. About 5 s a minute o
 when it's opened (**Finding the sax**); `song.json`'s `Sax` is the way's version, and a newer one does it again (the
 old Sax put back into Other first). Splits run at below-normal priority.
 
+## Sheet music
+
+**♪** by an instrument (all but Drums) writes out what it plays, under the mixer (♪ again closes it). The first time
+for a song it finds the beats (a few seconds), and the first time for an instrument its notes (~5–10 s a song, one
+core, low priority), both kept with the song:
+
+- **Notes:** Spotify's Basic Pitch (Apache-2.0, 230 KB, with the module in `BasicPitch\`) gives each of the 88 keys'
+  chance of sounding and of starting, 86 times a second (`<stem>.notes`); its own decoding turns them into notes (onset
+  peaks, held while the key sounds, then what's left loudest first), in the instrument's range (a sax's: A♭2–C7).
+  **One note at a time** keeps the strongest of notes that overlap (on for Sax, Vocals and Bass).
+- **Beats** (`beats.json`): an onset strength (the rise of 48 bands' level), the tempo from its autocorrelation (near
+  120 BPM preferred), beats by dynamic programming (Ellis, as librosa); bars of 3 or 4 from where the harmony changes
+  (each beat's chroma) and the low end hits.
+- **Writing:** notes are quantised to the beats (eighths, swing eighths (a triplet's 2nd and 3rd both the "and"),
+  sixteenths or triplets: found from where notes start in the beat), cut at bar lines and into values that can be
+  written (no note hides the middle of a 4/4 bar), tied; chords where notes start together; the key by
+  Krumhansl's profiles, moved for the sax (alto +9, tenor +14, soprano +2, baritone +21 semitones, and Practice's
+  Key), spelled in it with the accidentals each bar needs. One staff (treble, or bass for a low part) or two (piano,
+  Other: split at middle C).
+
+Above the sheet: **Written for**, **Key** (the song's, concert), **Time**, **Beat** (half or twice as fast, when the
+beat found is), bar 1 a beat earlier or later, **Notes** (the grid), **One note at a time**; and what it came out as
+(the keys, time, tempo, grid, notes). **Click** a bar to pick it and play from it, **drag** (or Shift+click) for several:
+**Try again** reads them another way each click (more notes, fewer, held notes joined, back to as first heard), **Loop
+them**, **As first heard**. **Save…** writes the bars picked, or all, as MusicXML (MuseScore, Finale, Sibelius,
+Dorico). The song's sheet settings and parts tried again are kept in its `sheet.json`.
+
 ## Playing
 
 The WAVs are read in step and mixed at their volumes (changes ramp over a buffer, so nothing clicks), through
@@ -80,4 +107,12 @@ SoundTouch (C# port, LGPL-2.1) only when the speed or key isn't the song's, out 
 | `SeparateTask.cs` | In the second copy (below-normal priority; `sax <folder>` runs only `LeadSplit`): ONNX Runtime pointed at its DLL (the module's CPU build, or the GPU pack's), the song decoded, the model run window by window, the WAVs, `peaks.bin` and `result.json` written |
 | `Downloads.cs` | `Download.File` (checked against its SHA-256), `Model`, `GpuPack` (the wheels found on PyPI, their DLLs unpacked) |
 | `StemPlayer.cs` | The player: `Mixer` (the WAVs read in step, volumes, mute / solo, the loop), `Touch` (SoundTouch), WASAPI |
+| `Sheet/Transcriber.cs` | In the second copy (`notes <folder> <stem>`): the stem at 22.05 kHz mono, Basic Pitch window by window (one thread), `<stem>.notes` (`Posteriors`); the beats first if not found |
+| `Sheet/BeatFinder.cs` | `BeatInfo` (`beats.json`) and the beat tracker: onset strength, tempo, dynamic programme, 3 or 4 and bar 1 |
+| `Sheet/NoteFinder.cs` | Basic Pitch's note decoding (ported), the same key joined, one note at a time |
+| `Sheet/Score.cs` | Notes into bars: quantising, chords and rests, written values and ties, the key (Krumhansl), transposing, spelling |
+| `Sheet/SheetView.cs` | The sheet drawn (systems, clefs, key, time, heads, stems, flags, beams, ties, rests, accidentals, ledger lines), the bars picked and the song's place on a layer of their own, clicks and drags |
+| `Sheet/SheetPanel.cs` | The card: how it's written, the bars picked (Try again, Loop them, As first heard), Save…, following the song |
+| `Sheet/SheetState.cs` | `sheet.json` (the song's beat as corrected, key, grid, parts tried again) and `Takes` (the ways a part is read; each instrument's range) |
+| `Sheet/MusicXml.cs` | A score as MusicXML 4.0 |
 | `Lanes.cs` | `Lane` (an instrument's loudness, drawn once per size) and `Timeline` (the loop, the play position; click to seek, drag to loop) |

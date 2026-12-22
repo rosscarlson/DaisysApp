@@ -31,6 +31,7 @@ public sealed class SeparateTask : IModuleTask
         // (a split on the CPU takes every core for a minute or two: what the user's doing comes first)
         try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; } catch { }
         if (args is ["sax", var songFolder]) return Sax(songFolder);
+        if (args is ["notes", var notesFolder, var stem]) return Notes(notesFolder, stem);
         if (args.Length < 5) return 2;
         string input = args[0], folder = args[1], model = args[2], engine = args[3], gpuFolder = args[4];
         var result = new SeparationResult();
@@ -84,13 +85,36 @@ public sealed class SeparateTask : IModuleTask
         return result.Ok ? 0 : 1;
     }
 
+    /// <summary>"notes", a song's folder and a stem: its notes (<see cref="Transcriber"/>), progress.txt in thousandths, notes.json last.</summary>
+    private static int Notes(string folder, string stem)
+    {
+        var result = new SeparationResult();
+        var started = DateTime.UtcNow;
+        try
+        {
+            FindRuntime(null);
+            string cancel = Path.Combine(folder, "cancel");
+            Transcriber.Run(folder, stem, f => Progress(folder, (int)(f * 1000), 1000), () => File.Exists(cancel));
+            result.Ok = !File.Exists(cancel);
+            if (!result.Ok) result.Note = "cancelled";
+        }
+        catch (Exception ex)
+        {
+            result.Note = ex.GetType().Name + ": " + ex.Message;
+            Logging.ErrorLog.Write("Music → Tracker: the notes of " + stem + " in " + folder, ex);
+        }
+        result.Seconds = (DateTime.UtcNow - started).TotalSeconds;
+        File.WriteAllText(Path.Combine(folder, "notes.json"), JsonSerializer.Serialize(result));
+        return result.Ok ? 0 : 1;
+    }
+
     // ---------------------------------------------------------------- ONNX Runtime
 
     /// <summary>
     /// Points ONNX Runtime at its native DLL: the GPU pack's (its CUDA build, with NVIDIA's libraries beside it) or the
     /// module's own (CPU), since a module's runtimes folder isn't looked in by name.
     /// </summary>
-    private static void FindRuntime(string? gpu)
+    internal static void FindRuntime(string? gpu)
     {
         string module = Path.GetDirectoryName(typeof(SeparateTask).Assembly.Location) ?? AppContext.BaseDirectory;
         string dll = gpu != null ? Path.Combine(gpu, "onnxruntime.dll") : Path.Combine(module, "runtimes", "win-x64", "native", "onnxruntime.dll");

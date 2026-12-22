@@ -9,6 +9,9 @@
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.22.0" />
     <!-- tempo and pitch (SoundTouch, ported to C#; LGPL-2.1) -->
     <PackageReference Include="SoundTouch.Net" Version="2.3.2" />
+    <!-- Spotify's Basic Pitch (spotify/basic-pitch, ICASSP 2022 model as ONNX, Apache-2.0, unchanged): the notes an
+         instrument plays, for Tracker's sheet music (Tracker/Sheet/Transcriber.cs) -->
+    <None Include="BasicPitch\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- only Windows x64's native ONNX Runtime (the package carries every platform's) -->
   <Target Name="OnlyWinX64" AfterTargets="ResolvePackageAssets">

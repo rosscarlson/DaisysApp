@@ -1,5 +1,15 @@
 # Music: notes
 
+- **4.32.0h (asked 2026-12-22: "transcribe the tracks to sheet music", a button by a track, a section, "select a section
+  for it to try again to get better/different results"):** Spotify's **Basic Pitch** (nmp.onnx 230 KB, Apache-2.0, in
+  `BasicPitch\`, input 43844 samples at 22.05 kHz, outputs `StatefulPartitionedCall:1` note / `:2` onset (172×88))
+  in the second copy (`notes <folder> <stem>`, 1 thread: 0.9 s per 30 s here); its posteriors kept as bytes so
+  decoding (ported `output_to_notes_polyphonic`, melodia trick on a lazy heap) and Try again are instant in the app.
+  Frames: 142 kept per 36164-sample stride (time = n·36164/(142·22050)). Beats: own Ellis DP (no librosa). Checked in
+  a harness (`%TEMP%\da-sheet-probe`, `SheetHarness.exe notes|sheet|panel`, Idle; renders to PNG) on the three songs:
+  keys and tempos plausible; **Prince's meter comes out 4/4 at 111** though it reads as a swung 3/4 at 221 (Time 3/4 +
+  Beat ×2 by hand). Tried and dropped: picking ×½/×1/×2 by the clearest bars (Tin Tin Deo went to 240). Ideas: meter
+  from bar-level self-similarity, chord symbols, editing notes by hand, a count-in, playing the sheet's notes.
 - **4.32.0f (asked 2026-12-21: the sax was in Other with strings and pads; "handle saxophones as their own tracks";
   examples in `D:\Temp\Music`: Tin Tin Deo, Someday My Prince Will Come, Highroller, all sax leads, no vocals):** no
   open model has a sax stem. **Meta's DeFormer** (12 stems incl. "wind", CC-BY-NC, HF `facebook/DeFormer`) was tried:

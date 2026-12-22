@@ -3,6 +3,19 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0h** (local)
+- **Music → Tracker: sheet music.** A ♪ button by each instrument (all but Drums) writes out what it plays: its notes
+  found by Spotify's Basic Pitch (a small model that comes with the module, ~5–10 s a song on one core at low
+  priority, kept with the song) on the song's beats (tempo, 3 or 4 beats a bar, where bar 1 starts), spelled in the
+  song's key, as sheet music on the tab: clef, key, time, beams, ties, rests, triplets; piano and Other on two staves.
+- **Written for** Concert, Alto sax (E♭), Tenor sax (B♭), Soprano sax (B♭) or Baritone sax (E♭), and Practice's Key
+  moves it too. **Key**, **Time** (4/4, 3/4, 2/4), **Beat** (half or twice as fast), bar 1 a beat earlier or later and
+  **Notes** (eighths, swing eighths, sixteenths, triplets) when what's found isn't right; **One note at a time** (on for
+  Sax, Vocals and Bass).
+- **Bars:** click one (it plays from there) or drag across several, then **Try again** reads them another way each
+  click (more notes, fewer notes, held notes, as first heard), **Loop them**, or **Save…** them (or the whole part) as
+  MusicXML for MuseScore and the like. The bar playing is lit, with a line where the song is, and the page follows it.
+
 **4.32.0g** (local)
 - **Gaming → ButtonBox: the touchscreen kept in step.** The box's USB port dropped what came while it drew a page, and
   everything after was lost: nothing changed on it, pressed buttons didn't light. Pictures now go 2048 bytes at a time,

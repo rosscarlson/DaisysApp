@@ -17,6 +17,9 @@ public sealed class Separator
     public Separator(TrackerSettings settings) => this.settings = settings;
 
     public bool Busy { get; private set; }
+
+    /// <summary>A song being split (not a shorter job: the sax, notes).</summary>
+    public bool Splitting { get; private set; }
     /// <summary>What it's doing ("Downloading the model", "Splitting on the GPU"…) and how far (0–1, or null).</summary>
     public string Status { get; private set; } = "";
     public double? Fraction { get; private set; }
@@ -35,7 +38,7 @@ public sealed class Separator
         var existing = Song.Load(Path.Combine(MusicPaths.Songs, id));
         if (existing is { Complete: true }) return existing;
 
-        Busy = true;
+        Busy = Splitting = true;
         Title = Name(path);
         cancel = new CancellationTokenSource();
         var log = Logging.Log.Here;
@@ -103,7 +106,7 @@ public sealed class Separator
         }
         finally
         {
-            Busy = false;
+            Busy = Splitting = false;
             Title = null;
             folder = null;
             Changed?.Invoke();
@@ -126,6 +129,59 @@ public sealed class Separator
             Busy = false;
             Title = null;
             Set("", null);
+        }
+    }
+
+    /// <summary>
+    /// What a stem plays, for its sheet music (<see cref="Transcriber"/>; the song's beats too, the first time): a few
+    /// seconds a minute, on one core at low priority. False if it couldn't or was cancelled.
+    /// </summary>
+    public async Task<bool> Transcribe(Song song, string stem)
+    {
+        if (Busy) return false;
+        var log = Logging.Log.Here;
+        Busy = true;
+        Title = song.Title;
+        folder = song.Folder;
+        cancel = new CancellationTokenSource();
+        string doing = F("Writing out {0}", Stems.All.FirstOrDefault(s => s.Id == stem)?.Name ?? stem);
+        string json = Path.Combine(song.Folder, "notes.json"), stop = Path.Combine(song.Folder, "cancel");
+        try
+        {
+            try { File.Delete(json); File.Delete(stop); } catch { }
+            Set(doing, 0);
+            var run = ModuleTasks.RunAsync<SeparateTask>(new[] { "notes", song.Folder, stem }, elevated: false);
+            while (!run.IsCompleted)
+            {
+                await Task.WhenAny(run, Task.Delay(300));
+                if (ReadProgress(song.Folder) is { } p) Set(doing, p);
+            }
+            await run;
+            SeparationResult? result = null;
+            try { result = JsonSerializer.Deserialize<SeparationResult>(File.ReadAllText(json)); } catch { }
+            if (result is not { Ok: true })
+            {
+                log.Warn("Music → Tracker: couldn't write out " + stem + " of " + song.Title + ": " + (result?.Note ?? "no result (exit " + run.Result + ")"));
+                Set(result?.Note == "cancelled" ? "" : F("Couldn't write it out: {0}", result?.Note ?? "exit " + run.Result), null);
+                return false;
+            }
+            log.Info($"Music → Tracker: wrote out {stem} of {song.Title} in {result.Seconds:0.0} s");
+            Set("", null);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.Error("Music → Tracker: writing out " + stem + " of " + song.Title, ex);
+            Set(F("Couldn't write it out: {0}", ex.Message), null);
+            return false;
+        }
+        finally
+        {
+            try { File.Delete(stop); } catch { }
+            Busy = false;
+            Title = null;
+            folder = null;
+            Changed?.Invoke();
         }
     }
 
