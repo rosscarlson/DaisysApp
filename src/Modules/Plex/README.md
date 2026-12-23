@@ -236,7 +236,7 @@ Tools that look through the libraries' files (since 4.16.0), in three parts. A l
 | `Database/DbTools.cs` | Check, Repair and Restore |
 | `Posters/PosterTools.cs` | Finding 4K / HDR / Dolby Vision titles, drawing the banner, uploading it and taking it off |
 | `Scanner/MediaFiles.cs` | A library's files (`MediaFile`: each version's file, its size, resolution, codec, bit rate), read a few pages at once and kept; Plex asked to rescan a folder |
-| `Scanner/Ffmpeg.cs` | FFmpeg: found, downloaded, its version; the graphics card's encoder for a codec (tried once); FFprobe's view of a file |
+| `Scanner/Ffmpeg.cs` | FFmpeg (found and downloaded by Core's `Shared/Video/FfmpegFiles`): its version; the graphics card's encoder for a codec (tried once); FFprobe's view of a file |
 | `Scanner/Transcoder.cs` | The transcode queue: what's skipped, the size estimate, FFmpeg's arguments, running one file (progress, checks, replacing) |
 | `Views/ActivityView.cs` | Now Playing (and `SessionCard`, one stream) |
 | `Views/StreamsView.cs` | Streams (and `StreamPanel`, one stream and its graphs) |

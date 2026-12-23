@@ -52,8 +52,9 @@
          0.70 (4.31.1a): StatusOverlay.Show with a note and a drawing, Shortcut, TextBrush, BarBrush;
          Shared/Voicemeeter/VoicemeeterRemote (4.31.1b, from DaisysApp.Shared, forwarded there: the overlay reads Voicemeeter's gains);
          0.71 (4.31.1c): StatusOverlay.Named (the user's own texts on it);
-         (4.31.1d: its styles, Shell/StatusLooks, nothing new for modules) -->
-    <AssemblyVersion>0.71.0.0</AssemblyVersion>
+         (4.31.1d: its styles, Shell/StatusLooks, nothing new for modules);
+         0.72 (4.33.0): Shared/Network/Download (from Music) and Shared/Video/FfmpegFiles (from Plex), shared with Tools → Downloader -->
+    <AssemblyVersion>0.72.0.0</AssemblyVersion>
   </PropertyGroup>
 
   <ItemGroup>

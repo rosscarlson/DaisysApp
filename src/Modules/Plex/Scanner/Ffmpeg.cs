@@ -1,39 +1,20 @@
 using System.Diagnostics;
 using System.IO;
-using System.Net.Http;
-using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using DaisysApp.Logging;
-using DaisysApp.Shared.Network;
+using DaisysApp.Shared.Video;
 
 namespace DaisysApp.Applets.Plex.Scanner;
 
-/// <summary>
-/// FFmpeg, which Scanner's transcodes run: the one picked in the settings, the one downloaded to
-/// %LOCALAPPDATA%\DaisysApp\ffmpeg, or one on the PATH. The download is gyan.dev's essentials build of FFmpeg 7.1:
-/// later builds need NVIDIA's driver 570 or newer for NVENC, which GTX 10-series cards (Pascal) never got.
-/// </summary>
+/// <summary>FFmpeg, which Scanner's transcodes run: Core's one copy (<see cref="FfmpegFiles"/>), or the one picked in the settings.</summary>
 public static class Ffmpeg
 {
-    public const string DownloadUrl = "https://github.com/GyanD/codexffmpeg/releases/download/7.1/ffmpeg-7.1-essentials_build.zip";
-    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppPaths.ShortName, "ffmpeg");
-
     /// <summary>ffmpeg.exe, or null if there's none.</summary>
-    public static string? Find(PlexSettings s)
-    {
-        if (s.FfmpegPath.Trim() is { Length: > 0 } p && File.Exists(p)) return p;
-        string mine = Path.Combine(Folder, "ffmpeg.exe");
-        if (File.Exists(mine)) return mine;
-        foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
-        {
-            try { string f = Path.Combine(dir.Trim(), "ffmpeg.exe"); if (File.Exists(f)) return f; } catch { }
-        }
-        return null;
-    }
+    public static string? Find(PlexSettings s) => FfmpegFiles.Find(s.FfmpegPath);
 
     /// <summary>ffprobe.exe beside it.</summary>
-    public static string? Probe(string ffmpeg) => Path.Combine(Path.GetDirectoryName(ffmpeg) ?? "", "ffprobe.exe") is var p && File.Exists(p) ? p : null;
+    public static string? Probe(string ffmpeg) => FfmpegFiles.Probe(ffmpeg);
 
     /// <summary>"7.1-essentials_build-www.gyan.dev".</summary>
     public static async Task<string> VersionAsync(string ffmpeg)
@@ -43,39 +24,11 @@ public static class Ffmpeg
         return first.StartsWith("ffmpeg version ") ? first["ffmpeg version ".Length..].Split(' ')[0] : first.Trim();
     }
 
-    /// <summary>Downloads and unpacks FFmpeg to <see cref="Folder"/>; <paramref name="progress"/> 0–1.</summary>
+    /// <summary>Downloads FFmpeg; <paramref name="progress"/> 0–1.</summary>
     public static async Task DownloadAsync(Action<double> progress, CancellationToken cancel)
     {
-        Directory.CreateDirectory(Folder);
-        string zip = Path.Combine(Folder, "ffmpeg.zip");
-        using (var http = Http.Client(TimeSpan.FromMinutes(30)))
-        using (var resp = await http.GetAsync(DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancel))
-        {
-            resp.EnsureSuccessStatusCode();
-            long total = resp.Content.Headers.ContentLength ?? 0;
-            await using var src = await resp.Content.ReadAsStreamAsync(cancel);
-            await using var dst = File.Create(zip);
-            var buf = new byte[1 << 16];
-            long got = 0;
-            int n;
-            while ((n = await src.ReadAsync(buf, cancel)) > 0)
-            {
-                await dst.WriteAsync(buf.AsMemory(0, n), cancel);
-                got += n;
-                if (total > 0) progress(got / (double)total);
-            }
-        }
-        await Task.Run(() =>
-        {
-            using var a = ZipFile.OpenRead(zip);
-            foreach (var e in a.Entries.Where(e => e.FullName.Contains("/bin/") && e.Name is "ffmpeg.exe" or "ffprobe.exe"))
-                e.ExtractToFile(Path.Combine(Folder, e.Name), true);
-            var license = a.Entries.FirstOrDefault(e => e.Name == "LICENSE");
-            license?.ExtractToFile(Path.Combine(Folder, "LICENSE.txt"), true);
-        }, cancel);
-        File.Delete(zip);
-        encoders.Clear();
-        Log.Here.Info($"Plex Scanner: FFmpeg downloaded to {Folder}");
+        await FfmpegFiles.DownloadAsync(progress, cancel);
+        lock (encoders) encoders.Clear();
     }
 
     private static readonly Dictionary<string, Encoder?> encoders = new();

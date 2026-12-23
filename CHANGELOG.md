@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0**
+- **Tools → Downloader** (new): paste a YouTube address (a video, a playlist or a channel) and save it as files, in the
+  best quality or up to a size you pick, as whatever codec is best or an MP4 that plays everywhere, or **Audio only**
+  (as it is, M4A, MP3 or WAV). **Versions** lists every version YouTube has of a video, to take exactly that one. A
+  playlist's videos are listed to tick, download two at a time with their progress, and go in a folder of its name
+  (numbered if you like); what's already there is skipped. Private videos with YouTube's sign-in from Firefox or a
+  cookies file. yt-dlp and what it needs are downloaded when it's first used.
+- Also in this release, from the local builds since 4.31.1 (4.31.1a–d and 4.32.0a–m, below): **Music → Tracker**,
+  **Audio → Noise**, the Status Overlay's styles and texts, and **Gaming → ButtonBox**'s touchscreen and knob.
+
 **4.32.0m** (local)
 - **Gaming → ButtonBox:** the System profile's inputs do nothing (they were all joystick buttons; its file is cleared
   once). **Invert Knob** (which way the round knob goes through its pages) moved to the gear's window.

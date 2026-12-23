@@ -609,5 +609,6 @@
   "Text for {0}": "Text for {0}",
   "Back to {0}": "Back to {0}",
   "Split songs": "Split songs",
-  "Music → Tracker's songs, each split into its instruments (opened again, a song is split again)": "Music → Tracker's songs, each split into its instruments (opened again, a song is split again)"
+  "Music → Tracker's songs, each split into its instruments (opened again, a song is split again)": "Music → Tracker's songs, each split into its instruments (opened again, a song is split again)",
+  "{0} didn't download correctly (its checksum is wrong)": "{0} didn't download correctly (its checksum is wrong)"
 }
