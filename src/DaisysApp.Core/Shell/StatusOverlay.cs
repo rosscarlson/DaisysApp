@@ -149,7 +149,19 @@ public static class StatusOverlay
     /// </summary>
     public static string Named(string name, string? under = null, string? id = null) => StatusTexts.Named(name, under, id);
 
-    /// <summary>A shortcut pressed (Core's shortcuts send them all): its key and what it did.</summary>
+    /// <summary>(Core 0.75) Whether a binding's press shows (its bell ticked).</summary>
+    public static bool ShowsShortcut(string id) => Settings.ShortcutIds.Contains(id, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>(Core 0.75) Shows a binding's press, or stops; saved.</summary>
+    public static void ShowShortcut(string id, bool on)
+    {
+        if (ShowsShortcut(id) == on) return;
+        Settings.ShortcutIds.RemoveAll(i => i.Equals(id, StringComparison.OrdinalIgnoreCase));
+        if (on) Settings.ShortcutIds.Add(id);
+        JsonStore.Save(FileName, Settings);
+    }
+
+    /// <summary>A shortcut pressed (Core's shortcuts send those whose bell is ticked): its key and what it did.</summary>
     public static void Shortcut(string key, bool button, string? what)
     {
         if (!Settings.Shortcuts) return;
@@ -311,8 +323,11 @@ public sealed class StatusSettings : IWidgetPlace
     public bool Made { get; set; }
     /// <summary>The keyboard's volume, mute and media keys show it (Core's <see cref="StatusKeys"/>).</summary>
     public bool MediaKeys { get; set; } = true;
-    /// <summary>A shortcut pressed shows its key (since 4.31.1a).</summary>
+    /// <summary>A shortcut pressed shows its key (since 4.31.1a); since 4.33.0d only those in <see cref="ShortcutIds"/>.</summary>
     public bool Shortcuts { get; set; } = true;
+    /// <summary>(since 4.33.0d) The bindings (<see cref="Shared.Hotkeys.Hotkey.Id"/>) whose press shows: ticked by the
+    /// bell beside a shortcut's ×; none at first.</summary>
+    public List<string> ShortcutIds { get; set; } = new();
     /// <summary>How long a status stays, between fading in and out.</summary>
     public double Seconds { get; set; } = 3;
     /// <summary>How it's drawn (<see cref="StatusStyle"/>, since 4.31.1d); the colours and opacity below are that style's.</summary>

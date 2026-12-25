@@ -88,6 +88,10 @@ internal sealed class ShortcutsPage : StackPanel
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var bell = ShortcutBox.NotifyHeader();
+            Grid.SetColumn(bell, 1);
+            grid.Children.Add(bell);
             foreach (var h in module) Row(grid, h);
             body.Children.Add(grid);
             card.Child = body;

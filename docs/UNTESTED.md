@@ -14,6 +14,9 @@ The full list of what is waiting on the user to try or report, newest first, mov
   Beat Twice as fast: its waltz rhythm shows). Sheets drawn to PNGs and looked at (alto in D minor for F minor, piano
   on two staves, triplets, swing). Not tried: the tab in DaisysDev (♪, clicks and drags, Try again, Save… into
   MuseScore), whether the notes are the ones played (by ear / by the user reading along).
+- **4.33.0d (a shortcut's bell, the Status overlay):** tried in DaisysDev: the bells and checkboxes in Settings →
+  Shortcuts, Shaker's Master Volume Up (Ctrl+Alt+Shift+F11) shows on the overlay ticked and not unticked, kept in
+  StatusOverlay.json's ShortcutIds. Not tried: the small shortcut windows (one box and several), a box input's link.
 - **4.33.0b (ButtonBox Tools page, links, header):** tried in DaisysDev with a throwaway build that faked the box's
   presses: knob 1 on the Tools page dims and brightens with "Brightness 85%" at the top right, its press shows Off,
   SimEffects → Shaker's Master Shortcuts took knob 2's turn as "ButtonBox Knob 2 — Turn left" and it turned the master

@@ -27,6 +27,8 @@ public partial class ShortcutBox : UserControl
         InitializeComponent();
         BoxOnly.Content = T("ButtonBox only: link it to the box's button, switch or knob");
         BoxOnly.ToolTip = T("Listens to the button box alone, linked to it directly (not as a joystick button or a key)");
+        NotifyBox.ToolTip = T("Show its press on the Status overlay");
+        System.Windows.Automation.AutomationProperties.SetName(NotifyBox, T("Show on the Status overlay"));
         Show();
         Loaded += (_, _) => Watch(true);
         Unloaded += (_, _) =>
@@ -128,7 +130,32 @@ public partial class ShortcutBox : UserControl
         CaptureText.Text = listening ? prompt : value is { } v ? ControllerButtons.Describe(v) : T("Click to set a shortcut");
         CaptureText.Opacity = listening || value != null ? 1 : 0.6;
         ClearButton.IsEnabled = value != null && !listening;
+        NotifyBox.Visibility = hotkey != null ? Visibility.Visible : Visibility.Collapsed;
+        NotifyBox.IsChecked = hotkey?.Notify == true;
         ShowNote();
+    }
+
+    private void Notify_Click(object sender, RoutedEventArgs e)
+    {
+        if (hotkey != null) hotkey.Notify = NotifyBox.IsChecked == true;
+    }
+
+    /// <summary>
+    /// (Core 0.75) The bell for above a column of boxes, over their checkboxes (put it in the boxes' column, in a row
+    /// of its own above them): a box's checkbox shows its press on the Status overlay.
+    /// </summary>
+    public static FrameworkElement NotifyHeader()
+    {
+        var bell = new TextBlock
+        {
+            Text = "\uEA8F", FontSize = 13, Width = 20, TextAlignment = TextAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 4),
+            ToolTip = T("Ticked: its press shows on the Status overlay"),
+        };
+        bell.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
+        bell.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+        System.Windows.Automation.AutomationProperties.SetName(bell, T("Status overlay"));
+        return bell;
     }
 
     private void ShowNote()

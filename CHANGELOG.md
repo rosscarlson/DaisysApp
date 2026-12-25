@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0d** (local)
+- **Shortcuts on the Status overlay are now picked one by one.** Every shortcut box has a checkbox to the right of its
+  × (a bell above the column, in Settings → Shortcuts and the small shortcut windows): ticked, that shortcut's press
+  shows on the overlay. All are unticked at first, so nothing a module binds shows until you tick it. The volume and
+  media keys, and what modules show themselves (a volume's level, Noise on / off), show as before. (Core 0.75:
+  `Hotkey.Notify`.)
+
 **4.33.0c** (local)
 - **Gaming → ButtonBox: each screen page keeps its own widgets in the tab.** Clicking a page's push button on the face
   now shows that page to edit, and adding a widget no longer jumps back to page 1 with no box connected. The push

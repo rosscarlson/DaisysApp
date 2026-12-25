@@ -4,6 +4,9 @@
              xmlns:l="clr-namespace:DaisysApp">
     <StackPanel>
         <DockPanel>
+            <!-- (Core 0.75) its press shows on the Status overlay; the bell above the column is NotifyHeader -->
+            <CheckBox x:Name="NotifyBox" DockPanel.Dock="Right" Width="20" Margin="8,0,0,0" VerticalAlignment="Center"
+                      Visibility="Collapsed" Checked="Notify_Click" Unchecked="Notify_Click"/>
             <Button x:Name="ClearButton" DockPanel.Dock="Right" Padding="7,3" MinHeight="30" Margin="6,0,0,0"
                     ToolTip="{l:Tr 'Clear the shortcut'}" Click="Clear_Click">
                 <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="11"/>

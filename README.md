@@ -171,7 +171,8 @@ Wizard's: only while it's open, and only then registered). **Show Unbound** list
   one); **Volume and media keys** shows the keyboard's volume, mute and media keys (Windows' default playback
   device's level after a volume key, or, when Voicemeeter has the keys, the strip or bus that moved, in dB; since
   4.31.1b); **Shortcuts** shows a shortcut's key and what it did when it's pressed (since
-  4.31.1a; every module's, a controller button's too); Gaming → Devices' green button sends every controller's input
+  4.31.1a; every module's, a controller button's too; since 4.33.0d only those whose bell is ticked, the checkbox right
+  of a shortcut's ×, none at first); Gaming → Devices' green button sends every controller's input
   to it (since 4.31.1a); its **Style** (since 4.31.1d: Standard, Glass, Pill, Ring, Neon or Minimal, each with its own font,
   icons and bar) and that style's **Background** (and **Opacity**), **Text** and **Bar** colours; **Edit** moves
   and stretches it, **Test** shows the volume now. Clicks go through it. Any module shows a status in it

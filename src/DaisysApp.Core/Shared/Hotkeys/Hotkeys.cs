@@ -81,6 +81,21 @@ public sealed class Hotkey : IDisposable
     }
     private bool enabled = true;
 
+    /// <summary>
+    /// (Core 0.75) Its press shows on the Status overlay (the bell beside its ×): off at first, kept by its id in the
+    /// overlay's settings. A module's own statuses (a volume's level) show either way.
+    /// </summary>
+    public bool Notify
+    {
+        get => Shell.StatusOverlay.ShowsShortcut(Id);
+        set
+        {
+            if (Notify == value) return;
+            Shell.StatusOverlay.ShowShortcut(Id, value);
+            RaiseChanged();
+        }
+    }
+
     /// <summary>The key combination or controller button, or null.</summary>
     public string? Value => Spec.Get() is { } v && !string.IsNullOrWhiteSpace(v) ? v : null;
 
@@ -341,8 +356,9 @@ public static class Hotkeys
         if (suspended > 0) return;
         Press++;
         var hit = all.Where(h => h.Enabled && ControllerButtons.Same(h.Value, shortcut)).ToList();
-        // (on the Status overlay: the key, and what it does)
-        if (hit.Count > 0) Shell.StatusOverlay.Shortcut(ControllerButtons.Describe(shortcut), ControllerButtons.IsButton(shortcut) || BoxInputs.Is(shortcut), string.Join(" · ", hit.Select(h => h.Label)));
+        // (on the Status overlay: the key, and what it does; only the bindings whose bell is ticked, since Core 0.75)
+        var shown = hit.Where(h => h.Notify).ToList();
+        if (shown.Count > 0) Shell.StatusOverlay.Shortcut(ControllerButtons.Describe(shortcut), ControllerButtons.IsButton(shortcut) || BoxInputs.Is(shortcut), string.Join(" · ", shown.Select(h => h.Label)));
         foreach (var h in hit)
         {
             try

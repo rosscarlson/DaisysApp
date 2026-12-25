@@ -28,7 +28,7 @@ public sealed class StatusSettingsView : Border
         var keys = new CheckBox { Content = T("Volume and media keys"), IsChecked = s.MediaKeys, Margin = new Thickness(0, 0, 0, 8), ToolTip = T("The keyboard's volume, mute and play / pause keys") };
         keys.Click += (_, _) => { s.MediaKeys = keys.IsChecked == true; StatusOverlay.Save(); StatusOverlay.Keys(); };
         details.Children.Add(keys);
-        var shortcuts = new CheckBox { Content = T("Shortcuts"), IsChecked = s.Shortcuts, Margin = new Thickness(0, 0, 0, 8), ToolTip = T("A shortcut's key when it's pressed") };
+        var shortcuts = new CheckBox { Content = T("Shortcuts"), IsChecked = s.Shortcuts, Margin = new Thickness(0, 0, 0, 8), ToolTip = T("A shortcut's key when it's pressed, for those whose bell is ticked beside their ×") };
         shortcuts.Click += (_, _) => { s.Shortcuts = shortcuts.IsChecked == true; StatusOverlay.Save(); };
         details.Children.Add(shortcuts);
 

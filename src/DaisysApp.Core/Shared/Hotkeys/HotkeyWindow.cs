@@ -34,6 +34,7 @@ public sealed class HotkeyWindow : Window
         if (hotkeys.Count == 1)
         {
             var box = new ShortcutBox(hotkeys[0]) { ClearFirst = true };
+            panel.Children.Add(ShortcutBox.NotifyHeader());
             panel.Children.Add(box);
             Loaded += (_, _) => { if (hotkeys[0].Value == null) box.Listen(); };
         }
@@ -42,6 +43,10 @@ public sealed class HotkeyWindow : Window
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var bell = ShortcutBox.NotifyHeader();
+            Grid.SetColumn(bell, 1);
+            grid.Children.Add(bell);
             foreach (var h in hotkeys)
             {
                 int row = grid.RowDefinitions.Count;

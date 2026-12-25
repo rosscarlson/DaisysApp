@@ -55,8 +55,9 @@
          (4.31.1d: its styles, Shell/StatusLooks, nothing new for modules);
          0.72 (4.33.0): Shared/Network/Download (from Music) and Shared/Video/FfmpegFiles (from Plex), shared with Tools → Downloader;
          0.73 (4.33.0a): Shared/LiveFeeds (HardwareFeed, SimFeed: Performance's samples and SimEffects' telemetry for other modules)
-         0.74 (4.33.0b): Shared/Hotkeys/BoxInputs (the button box's inputs as shortcuts, linked directly; ShortcutBox's ButtonBox only) -->
-    <AssemblyVersion>0.74.0.0</AssemblyVersion>
+         0.74 (4.33.0b): Shared/Hotkeys/BoxInputs (the button box's inputs as shortcuts, linked directly; ShortcutBox's ButtonBox only);
+         0.75 (4.33.0d): Hotkey.Notify, ShortcutBox's bell (a binding's press on the Status overlay only when ticked), ShortcutBox.NotifyHeader, StatusOverlay.ShowsShortcut / ShowShortcut -->
+    <AssemblyVersion>0.75.0.0</AssemblyVersion>
   </PropertyGroup>
 
   <ItemGroup>
