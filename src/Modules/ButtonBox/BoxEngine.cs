@@ -30,6 +30,8 @@ internal sealed class BoxEngine : IDisposable
 
     // the inputs held now (for the tab's lights), and a knob's detents still to play
     private readonly ConcurrentDictionary<string, long> lit = new();
+    // each knob's clicks turned since DA started (right +1, left -1), for the pointer drawn on it in the tab
+    private readonly ConcurrentDictionary<string, int> detents = new();
     private readonly Dictionary<string, Turn> turns = new();
     // the knob's functions: an action to do once (a press of PulseMs), and the ones being pressed
     private readonly ConcurrentQueue<J2KAction> fires = new();
@@ -78,6 +80,7 @@ internal sealed class BoxEngine : IDisposable
         Link.Input += (id, down) =>
         {
             if (down) lit[id] = Environment.TickCount64; else if (!BoxLayout.IsTurn(id)) lit.TryRemove(id, out _);
+            if (down && BoxLayout.IsTurn(id)) detents.AddOrUpdate(id[..^(id.EndsWith("Left") ? 4 : 5)], id.EndsWith("Right") ? 1 : -1, (_, n) => n + (id.EndsWith("Right") ? 1 : -1));
             events.Enqueue((id, down));
             wake.Set();
         };
@@ -95,7 +98,10 @@ internal sealed class BoxEngine : IDisposable
     }
 
     /// <summary>Lit in the tab: held, or a knob turned in the last moment.</summary>
-    public bool IsLit(string id) => lit.TryGetValue(id, out long at) && (!BoxLayout.IsTurn(id) || Environment.TickCount64 - at < 250);
+    public bool IsLit(string id) => lit.TryGetValue(id, out long at) && (!BoxLayout.IsTurn(id) || Environment.TickCount64 - at < 400);
+
+    /// <summary>A knob's clicks turned so far (right +1, left -1; "Knob3"), for its pointer in the tab.</summary>
+    public int Detents(string knobId) => detents.TryGetValue(knobId, out int n) ? n : 0;
 
     /// <summary>The input pressed last since <paramref name="since"/> (to select it in the tab), or null.</summary>
     public string? PressedSince(long since) => lit.Where(kv => kv.Value > since).OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();

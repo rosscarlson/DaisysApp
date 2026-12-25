@@ -9,6 +9,9 @@ The full list of what is waiting on the user to try or report, newest first, mov
   Beat Twice as fast: its waltz rhythm shows). Sheets drawn to PNGs and looked at (alto in D minor for F minor, piano
   on two staves, triplets, swing). Not tried: the tab in DaisysDev (♪, clicks and drags, Try again, Save… into
   MuseScore), whether the notes are the ones played (by ear / by the user reading along).
+- **4.32.0n (ButtonBox live marks):** tried in DaisysDev with inputs faked in a throwaway build (the box wasn't
+  plugged in): switch arrows, knob pointers, pressed knob filled, lines and the details row lit. Not tried: with the
+  real box.
 - **4.32.0m (ButtonBox System blank, Invert Knob in the gear):** tried in DaisysDev: System's file cleared and its
   controls blank, Invert Knob in the connections window. Not tried: Invert Knob on the real knob.
 - **4.32.0l (ButtonBox directions in the box, Off lets go):** tried with the box (2.5) and the knob in DaisysDev: the

@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.32.0n** (local)
+- **Gaming → ButtonBox shows what's used on the box live:** a switch's hole shows ▲ or ▼ while it's held, a knob has a
+  pointer that turns with it (a click at a time) and fills while pressed, and the binding being used is lit: bold blue
+  under its control, and its row in the list on the right.
+
 **4.32.0m** (local)
 - **Gaming → ButtonBox:** the System profile's inputs do nothing (they were all joystick buttons; its file is cleared
   once). **Invert Knob** (which way the round knob goes through its pages) moved to the gear's window.

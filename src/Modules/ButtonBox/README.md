@@ -24,7 +24,8 @@ The box's face is drawn as it's built, top to bottom:
 Under each control: what each of its inputs does (**J1 B5** = joystick 1, button 5).
 
 1. **Click a control** to pick it (or press it on the box: with the tab in front nothing is sent, the control lights up
-   and is picked). Its inputs are listed on the right, each with **Change…** and **×** (clear).
+   and is picked). While it's used: a switch shows ▲ or ▼, a knob's pointer turns with it (a click is 30°) and it
+   fills while pressed, and the input's line under it (bold blue) and its row on the right light up. Its inputs are listed on the right, each with **Change…** and **×** (clear).
 2. **Change…** (or double-click the control) opens Button2Key's window with **Press a joystick button** first:
    **Joystick** (1, 2…, as many as the box has) and **Button** (1–128). Anything else there is as in Button2Key.
 3. **Profiles** on the left: **New**, **Copy**, **Delete**, and the arrows (the order, here and on the knob). Picking

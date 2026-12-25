@@ -44,6 +44,12 @@ internal sealed class ButtonBoxView : UserControl
     private readonly StackPanel face = new() { Width = Cell * BoxLayout.Columns + 32 };
     private readonly Border details = Ui.Card(new StackPanel());
     private readonly Dictionary<string, (Ellipse Hole, BoxControl Control)> holes = new();
+    // live marks: a switch's arrow (▲/▼ while held), a knob's pointer (turned with it, 30° a click), each input's line
+    // under its control and its row in the details, lit while it's used
+    private readonly Dictionary<string, TextBlock> levers = new();
+    private readonly Dictionary<string, RotateTransform> pointers = new();
+    private readonly Dictionary<string, TextBlock> partLines = new();
+    private readonly Dictionary<string, Border> detailRows = new();
     private string selected = BoxLayout.Controls[0].Id;
     private bool pausedForTab, filling;
     private long seenSince = Environment.TickCount64;
@@ -374,10 +380,28 @@ internal sealed class ButtonBoxView : UserControl
         }
         foreach (var (hole, control) in holes.Values)
         {
-            bool on = control.Inputs.Any(i => engine.IsLit(i.Id));
+            // a knob's hole fills for its press (a turn moves its pointer); a button's or switch's while held
+            bool on = control.Kind == ControlKind.Knob ? engine.IsLit(control.Id + "Press") : control.Inputs.Any(i => engine.IsLit(i.Id));
             hole.SetResourceReference(Shape.FillProperty, on ? "AccentBrush" : "WindowBrush");
+            if (levers.TryGetValue(control.Id, out var lever))
+                lever.Text = engine.IsLit(control.Id + "Up") ? "\u25B2" : engine.IsLit(control.Id + "Down") ? "\u25BC" : "";
+            if (pointers.TryGetValue(control.Id, out var pointer)) pointer.Angle = engine.Detents(control.Id) * 30;
+        }
+        foreach (var (input, line) in partLines) Light(line, engine.IsLit(input));
+        foreach (var (input, row) in detailRows)
+        {
+            if (engine.IsLit(input)) row.SetResourceReference(Border.BackgroundProperty, "RowSelectedBrush");
+            else row.Background = Brushes.Transparent;
         }
         activity.Text = engine.LastSent is { } sent ? F("Last sent: {0} at {1:T}", sent, engine.LastSentAt) : "";
+    }
+
+    /// <summary>An input's line under its control: bold in the accent colour while it's used.</summary>
+    private static void Light(TextBlock t, bool on)
+    {
+        if (t.Tag is not string rest) return;
+        t.FontWeight = on ? FontWeights.Bold : FontWeights.Normal;
+        t.SetResourceReference(TextBlock.ForegroundProperty, on ? "AccentBrush" : rest);
     }
 
     private void SetTabPause(bool pause)
@@ -456,6 +480,9 @@ internal sealed class ButtonBoxView : UserControl
     {
         face.Children.Clear();
         holes.Clear();
+        levers.Clear();
+        pointers.Clear();
+        partLines.Clear();
         var p = Showing;
 
         face.Children.Add(TouchFace());
@@ -673,16 +700,36 @@ internal sealed class ButtonBoxView : UserControl
 
     private FrameworkElement ControlCell(BoxProfile p, BoxControl c)
     {
-        double size = c.Kind switch { ControlKind.Button => 46, ControlKind.Toggle => 26, _ => 34 };
-        var hole = new Ellipse { Width = size, Height = size, StrokeThickness = c.Id == selected ? 3 : 1, Margin = new Thickness(0, 0, 0, 4) };
+        double size = c.Kind switch { ControlKind.Button => 46, ControlKind.Toggle => 30, _ => 38 };
+        var hole = new Ellipse { StrokeThickness = c.Id == selected ? 3 : 1 };
         hole.SetResourceReference(Shape.FillProperty, "WindowBrush");
         hole.SetResourceReference(Shape.StrokeProperty, c.Id == selected ? "AccentBrush" : "CardBorderBrush");
         holes[c.Id] = (hole, c);
 
         var cell = new StackPanel { Width = Cell - 4, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = c.Name };
         var holeBox = new Grid { Height = 48 };
-        holeBox.Children.Add(hole);
-        hole.VerticalAlignment = VerticalAlignment.Center;
+        // the hole, with what's drawn on it
+        var disc = new Grid { Width = size, Height = size, Margin = new Thickness(0, 0, 0, 4), VerticalAlignment = VerticalAlignment.Center };
+        disc.Children.Add(hole);
+        holeBox.Children.Add(disc);
+        if (c.Kind == ControlKind.Toggle)
+        {
+            // which way it's held: ▲ or ▼ in the hole, nothing in the middle
+            var lever = new TextBlock { FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+            lever.SetResourceReference(TextBlock.ForegroundProperty, "AccentForegroundBrush");
+            levers[c.Id] = lever;
+            disc.Children.Add(lever);
+        }
+        else if (c.Kind == ControlKind.Knob)
+        {
+            // a pointer from the middle to the rim, turned 30° a click (the EC11's 12 a turn)
+            var turn = new RotateTransform(0, size / 2, size / 2);
+            var pointer = new Line { X1 = size / 2, Y1 = size / 2, X2 = size / 2, Y2 = 5, StrokeThickness = 3, StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round, RenderTransform = turn, IsHitTestVisible = false };
+            pointer.SetResourceReference(Shape.StrokeProperty, "TextBrush");
+            pointers[c.Id] = turn;
+            disc.Children.Add(pointer);
+        }
         cell.Children.Add(holeBox);
         foreach (var i in c.Inputs)
         {
@@ -690,8 +737,10 @@ internal sealed class ButtonBoxView : UserControl
             var what = p.IsSystem ? "—"
                 : BoxEngine.IsPageButton(i.Id) ? TouchPage.PageNames(p)[c.Number - 1]
                 : p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty ? Short(a) : "—";
-            var t = new TextBlock { Text = prefix + what, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            if (what == "—") t.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+            var t = new TextBlock { Text = prefix + what, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                Tag = what == "—" ? "TextSecondaryBrush" : "TextBrush" };
+            Light(t, false);
+            partLines[i.Id] = t;
             cell.Children.Add(t);
         }
         AutomationProperties.SetName(cell, c.Name);
@@ -709,6 +758,7 @@ internal sealed class ButtonBoxView : UserControl
     private void ShowDetails()
     {
         var p = Showing;
+        detailRows.Clear();
         if (selected == KnobId) { ShowKnob(p); return; }
         if (selected == TouchId) { ShowTouch(p); return; }
         var c = BoxLayout.Controls.First(x => x.Id == selected);
@@ -718,7 +768,7 @@ internal sealed class ButtonBoxView : UserControl
         bool pageButton = c.Kind == ControlKind.Button && !p.IsSystem;
         foreach (var i in p.IsSystem || pageButton ? Array.Empty<BoxInput>() : c.Inputs)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var row = new DockPanel();
             var change = Ui.Button(T("Change…"), () => Edit(p, i));
             DockPanel.SetDock(change, Dock.Right);
             row.Children.Add(change);
@@ -734,7 +784,10 @@ internal sealed class ButtonBoxView : UserControl
             text.Children.Add(new TextBlock { Text = BoxLayout.PartName(i), FontWeight = FontWeights.SemiBold });
             text.Children.Add(new TextBlock { Text = set ? BoxEngine.Describe(a!) : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
             row.Children.Add(text);
-            s.Children.Add(row);
+            // lit while it's used on the box
+            var lit = new Border { Child = row, Padding = new Thickness(4), Margin = new Thickness(-4, 2, -4, 0), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent };
+            detailRows[i.Id] = lit;
+            s.Children.Add(lit);
         }
         if (pageButton)
         {
