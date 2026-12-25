@@ -2,94 +2,76 @@
 
 Read only when working in this folder. Keep it short.
 
-## Where things stand (2026-12-24)
+## Where things stand (2026-12-25)
 
-- **The box:** the user's ESP32-S3 button box (hardware, firmware and wiring: `D:\OneDrive\Code\Windows\ButtonBox`).
-  Firmware `firmware/buttonbox` there (TinyUSB, PID 0x8271; the variant's 1001 is skipped here), the round knob's
-  `firmware/knob` (CrowPanel, on USB since 4.32.0e; `Firmware\knob.bin` + `KnobSync.BundledFirmware`).
+- **The box:** the user's ESP32-S3 button box (hardware, firmware, wiring: `D:\OneDrive\Code\Windows\ButtonBox`).
+  Firmware `firmware/buttonbox` there (TinyUSB, PID 0x8271), the round knob's `firmware/knob` (CrowPanel, on USB;
+  `Firmware\knob.bin` + `KnobSync.BundledFirmware`).
 - **Design (why pictures):** DA draws everything the box and knob show (`KnobPage`, `TouchPage`, the widgets) and
   sends pictures, so the look lives in one place and the firmware stays simple; the tab shows the same picture.
-  Button2Key's assignment code is shared (`DaisysApp.Controllers/Actions`, `ActionKind.Joystick`). Core's
-  `SerialPorts` opens with `rts: false` (an S3's TinyUSB reads DTR off + RTS on as "reboot to the bootloader").
-- **Pacing:** TinyUSB CDC drops bytes when its rx queue is full (while the box blits), so pictures go 2048 bytes per
-  `more` (box 2.2+), the knob's 1024 per `more` (1.5+), and a ping every 5 s (12 s quiet: the box's test screen).
-- **History in brief:** 4.29.1a the sub-tab; 4.29.1b–c the knob (profiles as pages, functions); 4.32.0d–h
-  touchscreen pages, connect window, knob on USB, wording pass, ButtonBox commands (`:nextpage`, `:brighter`…;
-  BindingWindow's `commands`; a changed BindingWindow needs every module's copy of DaisysApp.Controllers.dll);
-  4.32.0j–m 4 pages per profile picked by push buttons 1–4, the **System** profile (by name, `IsSystem`; inputs do
-  nothing; 3 pages: all, switches, knobs; knob 8 sends `tinv`/`kinv`), Export / Import .zip, directions the box's
-  alone (firmware 2.5), **Off** closes both ports, Invert Knob in the gear window; 4.32.0n live marks on the face.
-- **4.33.0k: more pages per push button.** `BoxProfile.MorePages[b]` holds button b's pages after `Screens[b]`
-  (`PagesOf`, `SetPages`, `Page(b, n)`; not on System). `TouchSync.Sub` = which one; pressed again → next (no wrap),
-  twice within 400 ms → first; `Step` walks all. The box still has 4 slots: another page of a button is drawn into
-  its slot (LiveScreen diffs). View: `touchSub`, `PageList` (drag by grip, bin, click), pencil + **+** icons,
-  `PageCaption` under the face's buttons, `TouchPage.PageName/DefaultName` ("Page 1.2").
-- **4.33.0a (2026-12-24): the screen is a status screen of widgets** (the user: no touch buttons). Each page a grid
-  (1–4 × 1–4, default 2 × 2; old 4 × 3 button pages become 2 × 2 in `Normalize`) of `PlacedWidget`s (kind, col, row,
-  w, h) filling their cells. Widgets: CPU, GPU, RAM, VRAM, CPU cores, Disk, Network, Temps (1 × 1); Dashboard (2 × 2),
-  Relative and Position (1 × 2); Inputs, G-force, Tyres, Laps, Fuel, Power (1 × 1). Data from **Core 0.73
-  `Shared/LiveFeeds`**: `HardwareFeed` (Performance publishes its 1 s samples: nothing measured twice) and `SimFeed`
-  (SimEffects' `Telemetry/LiveBridge` reads `SimData.Open()` only while someone holds `SimFeed.Want()`, ≤ 60/s;
-  Relative from iRacing's CarIdxEstTime: `Racer` got `Distance`, `Est`, `EstLap`). `Widgets/LiveScreen` draws on an
-  STA thread (WPF objects made there), only the page showing, while the box is connected or the tab is visible;
-  diffs against what the box has per page, sends the bounding box as `tblit` (PackBits-like on RGB565), and draws a
-  frame only when `BoxLink.LivePending` is 0 (box 2.6 answers `ok` after drawing): no backlog, no flicker. Firmware
-  < 2.6: whole page via `timg` once a second. Hardware widgets 10 fps (values eased over the second, graphs slide),
-  sim 30 (Relative 8, Position 5, Tyres 4, Fuel 2; `Key` skips a redraw when nothing changed). Measured: 1.5–12 ms
-  a widget draw, 4–30 KB a full widget packed; a live 2 × 2 hardware page ≈ 0.3% of the PC's CPU (i7-8086K).
-  The bottleneck is the box's SPI at 10 MHz (`spi <MHz>` in 2.6, NVS; untested higher).
-- **Tested 4.33.0a** in DaisysDev without the box (not plugged in): pages live in the tab (hardware real, sim
-  "Waiting for the game"), the editor (add / size / move / remove), every widget drawn with made-up race data in
-  `%LOCALAPPDATA%\Temp\bbtest\render2` (sheet.png; also checks the pack round-trips through the firmware's decoder).
-  **Not tried:** firmware 2.6 on the box (built, not flashed), `tblit` / `ok` for real, the sim widgets with a game.
-
-- **4.33.0b (2026-12-25), asked:** a System **Tools** page first (others shift right) with knob 1 as brightness and
-  its press the screen fully off; System always last; bind the box's inputs straight into other modules' bindings
-  (SimEffects Shaker volumes) with a ButtonBox checkbox in the listen popup; the page name top left and the pressed
-  binding's **Description** top right. Done: `BoxProfileStore.Upgrade` (System `SystemVersion` 1: Tools screen with
-  `bright` widget, Knob1 `:dimmer`/`:brighter`/`:screen` with Descriptions); `Sort` puts System last; `BoxEngine`
-  runs System inputs only while `ToolsShown` (TouchSync's Shown 0; box commands even when paused); knob 8 inverts on
-  Shown 2/3; commands step 5 %. **Core 0.74 `Shared/Hotkeys/BoxInputs`**: values `"ButtonBox <inputId>"`, raised by
-  `BoxEngine`'s Link.Input (`BoxInputs.Raise`), handled by Core `Hotkeys` like controller buttons (Hold/Released too);
-  `Linked(id)` set kept by `Hotkeys.Apply` → the engine skips its action and its `map` line; `ShortcutBox` takes box
-  presses while listening, ignores the box's own joystick (`JoystickName`), "ButtonBox only" checkbox while listening.
-  `J2KAction.Description` + `BindingWindow.AskDescription` (Controllers). Widget pages have a 30 px header
-  (`HeaderWidget`, `LiveData.PageName/Saying`, `LiveScreen.Say`); `Commanded` says box commands with the value
-  ("Brightness 85%"; the input found by its last press time, not a race). `LiveScreen` sends nothing while ScreenOff.
-  Tested in DaisysDev with a throwaway fake-input build: knob 1 dims and says it, press → Off, Master Shortcuts →
-  knob 2 left linked and turned the Shaker master 80→70 %, link shown on the face, Description box in the popup.
-- **4.33.0h: Star Citizen widgets.** `Widgets/ScFeed.cs`: the game's local gRPC (RSI SDK 5.0.4, `sc.game.telemetry.v1`
-  `TelemetryStream`, 127.0.0.1:2942, h2c via HttpClient `RequestVersionExact`, `authorization: Bearer`, grpc-status in
-  headers or trailers; field numbers from the SDK's types.proto, decoded by `Pb`); held by `ScFeed.Want()` like
-  SimFeed (LiveScreen's `UsesSc`), `Fresh` = a frame in the last 2 s; "Connected" only after the first frame (the game
-  opens the stream, then refuses a wrong passphrase). Passphrase: setting `ScPassphrase`, else `FindPassphrase`
-  (user.cfg, attributes.xml `GameTelemetryPassphrase`: the attributes format is from community notes, unverified).
-  `Widgets/ScWidgets.cs`: 7 dashboards (4.33.0i: `ScOnFootDash`, `Intoxication` parsed) + 28 1 × 1; 4.33.0j: `Level` (shields, hull, health: red < 33 %, yellow < 66 %), `Tank` (fuel: yellow < 30 %, red < 15 %), `ScOnFootDash.Low` (oxygen, food, water: yellow < 25 %, red < 10 %), `Alert` (text keeps only red/yellow) (`ScValueWidget` with a `ScFigure`), group "Star Citizen", ids
-  `sc*`. Display only (RSI's developer terms: a display must never trigger a game action). Tested against the SDK's
-  `sc-telemetry-mock` (`%TEMP%\bbtest\scmock`: Rust, `PROTOC=%TEMP%\protoc\bin\protoc.exe cargo run`; prints its port:
-  set `ScPort` and `ScPassphrase` "bb-test-pass" in DaisysDev's ButtonBox.json). Not tried with the real game.
-- **4.33.0g:** `EspFlasher` (ROM protocol, checked against esptool 5.2's loader.py / reset.py: 4 status bytes,
-  0x400 blocks, SPI_ATTACH 8 zero bytes, SPI_SET_PARAMS 16 MB, otadata 0xE000 erased, MD5, RTC_CNTL_OPTION1
-  0x6000812C cleared before the RTS reset); `Firmware/box.bin` bundled (2.6); Download = `FirmwareSource` (raw GitHub
-  main) else the bundled copy; **not tried on hardware** (nothing plugged in here). `BoxProfile.Names` / `NameOf`,
-  `TouchScreen.ShowName` (`WidgetCatalog.Top`), `BindingsWidget` (LiveData.Names via `LiveScreen.Set(..., names)`).
-- **4.33.0f:** knob screen brightness: commands `:knobbrighter` / `:knobdimmer` / `:knobscreen` (settings
-  KnobBrightness 80 / KnobScreenOff); `KnobSync.Push` sends `bright` / `screen` only to knob firmware ≥ 1.7
-  (`sentLight`); System profile `SystemVersion` 2 adds knob 2 (if unset) and a `knobbright` widget at col 1.
-  Knob 1.7 is NOT flashed yet (knob unplugged 2026-12-25; it's on USB, so DA's Update the knob (WiFi) can't reach it:
-  esptool on COM7, see the ButtonBox repo's firmware/knob-viewer/CLAUDE.md).
-- **4.33.0e:** All2Joy (`BoxProfile.AllJoystick`, the button moved into a row with Select App by `RenamePick`'s
-  return): switches and knobs 1–40 in face order, page buttons untouched. The joystick (one, `joy 1`) is fixed in the
-  firmware's USB descriptor (VID 303A PID 8271 "ButtonBox"), so its Windows identity never changes with the map.
-- **4.33.0c:** the face's push buttons select their page (`touchPage`, `touch.Show`); `TouchSync.Push` set `Shown = 0`
-  on every push with no box (never set `shownFor`), so a save jumped the preview to page 1; buttons named "Page N";
-  widget buttons' UIA names are the widget names. Tested in DaisysDev with real clicks.
-- **Screen fully off:** needs the panel's LED on GPIO 44 (the user rewires, then says). Then in firmware: backlight 0
-  plus DISPOFF/SLPIN (0x28/0x10) on `screen off`, SLPOUT/DISPON on `screen on` (DISPOFF with the backlight lit
-  showed white, hence black-drawing now).
+  Button2Key's assignment code is shared (`DaisysApp.Controllers/Actions`). Core's `SerialPorts` opens with
+  `rts: false` (an S3's TinyUSB reads DTR off + RTS on as "reboot to the bootloader").
+- **Pacing:** TinyUSB CDC drops bytes when its rx queue is full, so pictures go 2048 bytes per `more` (box 2.2+), the
+  knob's 1024 per `more` (1.5+), a ping every 5 s (12 s quiet: the box's test screen).
+- **History in brief:** 4.29.1 sub-tab, knob; 4.32.0d–n touchscreen pages, connect window, ButtonBox commands
+  (`:nextpage`, `:brighter`…; a changed BindingWindow needs every module's copy of DaisysApp.Controllers.dll), the
+  **System** profile (by name, `IsSystem`; pages: Tools, all, switches, knobs; knob 8 sends `tinv`/`kinv`), Export /
+  Import; 4.33.0c the face's push buttons select their page; 4.33.0e All2Joy (joystick fixed in firmware);
+  4.33.0f knob brightness commands (knob ≥ 1.7, not flashed yet).
+- **4.33.0a: widgets.** Each page a grid (1–4 × 1–4) of `PlacedWidget`s. Data from Core's `Shared/LiveFeeds`
+  (`HardwareFeed`, `SimFeed.Want()`). `Widgets/LiveScreen` draws on an STA thread only the page showing, diffs against
+  what the box has per slot, sends the bounding box as `tblit` (packed RGB565), one frame at a time (`LivePending`,
+  box 2.6 answers `ok`); firmware < 2.6: `timg` once a second. Bottleneck: the box's SPI at 10 MHz (`spi <MHz>`).
+- **4.33.0b:** System Tools page first; box inputs linked straight to other modules' shortcuts (**Core 0.74
+  `Shared/Hotkeys/BoxInputs`**, "ButtonBox only" while listening); `J2KAction.Description`; widget pages' 30 px header
+  (name left, `LiveScreen.Say` right); `Commanded` says box commands with their value.
+- **4.33.0g:** `EspFlasher` (ROM protocol per esptool 5.2; **not tried on hardware**), `Firmware/box.bin` (2.6),
+  Download = raw GitHub main else bundled; control `Names`, `TouchScreen.ShowName`, `BindingsWidget`.
+- **4.33.0h–j: Star Citizen.** `Widgets/ScFeed.cs`: the game's local gRPC (RSI SDK 5.0.4, `sc.game.telemetry.v1`
+  `TelemetryStream`, 127.0.0.1:2942, h2c via HttpClient `RequestVersionExact`, `authorization: Bearer`, decoded by
+  `Pb`); `ScFeed.Want()` (LiveScreen's `UsesSc`), `Fresh` = a frame in 2 s; "Connected" only after the first frame.
+  Passphrase: `ScPassphrase` else `FindPassphrase` (user.cfg, attributes.xml: unverified). `Widgets/ScWidgets.cs`:
+  7 dashboards (On foot 4.33.0i) + 28 1 × 1, ids `sc*`. Colours (4.33.0j): `Level` (shields/hull/health red < 33 %,
+  yellow < 66 %), `Tank` (fuel yellow < 30 %, red < 15 %), `ScOnFootDash.Low` (vitals yellow < 25 %, red < 10 %),
+  `Alert` (text keeps only red/yellow). Display only (RSI's terms). Tested against the SDK's mock
+  (`%TEMP%\bbtest\scmock`: `PROTOC=%TEMP%\protoc\bin\protoc.exe cargo run`, prints its port: set `ScPort` and
+  `ScPassphrase` "bb-test-pass" in DaisysDev's ButtonBox.json; values in `src/main.rs`, now low ones). Not the game.
+- **Widget look (4.33.0m, the user: match the knob, much darker; use it for every new widget):** black everywhere;
+  boxes `WDraw.Panel` (black, 1.2 px Navy outline, or the state's colour), lit ones `Lit` (dark tint + colour
+  outline), never solid fills; bars/rings thin on the `Track` navy, the filled part a dark tint (`Over(c, 0.3)`)
+  outlined in its colour; cyan spaced capitals for labels, white figures, grey secondary, red/yellow for warnings.
+  Check with `%TEMP%\bbtest\render2` (`dotnet run`: every widget with made-up sim + SC data → `sheet.png`; it loads
+  the dll from DaisysDev's modules folder).
+  Since 4.33.0l `Tile` is black and `Card` a 1 px `Edge` outline. Not yet seen on the box. render2 takes id prefixes
+  (`dotnet run -- ir dash`) and `err` (no sim data); it needs DaisysDev's Core dll current (copy the built one there).
+- **4.33.0n (54cb734):** (1) **no data → red error icon** (the user: icon only on the device, the error in the
+  module). `WDraw.Note` now only records why (`[ThreadStatic] problem`); `WDraw.Show` draws a widget into a
+  DrawingGroup and swaps in `ErrorIcon` if it noted; `Quiet` is the old text note (Combat's "No weapons").
+  `LiveScreen`: `Item.Problem`, every widget bad → `ErrorPage()` (one icon mid-screen, header too), `Problems` →
+  the view's red `problemsText` under the face (Tick). (2) **Picker:** group + widget drop-downs (`pickGroup`,
+  `SourceNote`) instead of a button per widget; picking replaces the cell's widget at its default size.
+  (3) **iRacing group** (`Widgets/IRacingWidgets.cs`, ids `ir*`, all 2 × 2): Dash + the 8 black boxes (F1 timing,
+  F2 standings, F3 = `RelativeWidget`, F4 fuel, F5 tyres, F6 tyre info, F7 pit, F8 in-car). Data: **Core 0.77**
+  `SimReading.Vars` (irsdk names; every dc…/dp…; `IncidentLimit`, `DriverCarFuelMaxLtr` from the YAML) and
+  `SimCar.BestLap/LastLap`, filled by SimEffects' `IRacingSource.Vars()` only while `SimFeed.Wanted`.
+  `DashboardWidget.Lights` shared. Tested: render2 sheet, error icon + picker in DaisysDev; **not with iRacing
+  running** (PitSvFlags bits, wear, units unverified) nor on the box.
+- **4.33.0k: more pages per push button** (the user: 4 pages weren't enough). `BoxProfile.MorePages[b]` holds button
+  b's pages after `Screens[b]` (kept so old files read; `PagesOf`, `SetPages`, `Page(b, n)`; not on System).
+  `TouchSync.Sub`; pressed again → next, no wrap (the user: "if there is a next one"), twice within 400 ms → first;
+  `Step` walks all. The box keeps 4 slots: a button's other pages are drawn into its slot (no firmware change).
+  View: `touchSub`, `PageList` (click, drag by grip, bin), pencil + **+** icons, the panel's title the page's name,
+  `PageCaption` under the face's buttons ("Race (2/3)"), `TouchPage.PageName/DefaultName` ("Page 1.2"). Tested in
+  DaisysDev (add, pick, drag, title); not the box's presses, removing, Next/Previous.
+- **DaisysDev testing:** `%TEMP%\bbtest\uia.ps1` (-Path, -Click, -Shot), `scripts/mouse.ps1 X Y` and
+  `scripts/drag.ps1` for real clicks (the face's push buttons ignore UIA; a notice banner shifts the layout ~65 px).
+  Copy the built module dll/pdb into `%TEMP%\DaisysDev\modules\ButtonBox`; the window takes ~25 s to appear.
+- **Screen fully off:** needs the panel's LED on GPIO 44 (the user rewires, then says). Then firmware: backlight 0 +
+  DISPOFF/SLPIN (0x28/0x10) on `screen off`, SLPOUT/DISPON on `screen on`.
 
 ## Next
 
-- Flash box firmware 2.6 when the box is plugged in (see the ButtonBox repo's CLAUDE.md), then watch a live page;
-  try `spi 20` / `spi 27` for faster draws.
+- Box plugged in: flash firmware 2.6, watch a live page, try `spi 20` / `27`; try 4.33.0k's presses (again, twice
+  quickly), removing a page, Next/Previous across pages.
 - Star Citizen: the user tries the widgets in the game; check the attributes.xml passphrase find.
+- iRacing: the user tries the ir* widgets in a session (SimEffects profile = iRacing); fix what reads wrong.

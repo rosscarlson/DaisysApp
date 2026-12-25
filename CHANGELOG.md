@@ -3,6 +3,17 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0**
+- **Gaming → ButtonBox: the box's screen is a status screen of widgets.** Each profile's pages (as many as you like on
+  each push button: pressed again, the next; twice quickly, the first) hold widgets picked from drop-downs: system,
+  sim racing, **iRacing** (a dash and one for each black box, F1–F8) and **Star Citizen** (ship, Pilot vitals, On
+  foot…), all in the round knob's dark look. A widget without its data shows a red icon; why is written in the tab.
+- **Gaming → ButtonBox:** the box's and the knob's firmware from the app (the gear), the knob's screen dimmed or turned
+  off, **All2Joy**, names for the switches and knobs with a Bindings widget, and inputs linked straight to other
+  modules' shortcuts.
+- **Status overlay:** shortcuts picked one by one.
+- The details are in the local builds since 4.33.0 (4.33.0a–n, below).
+
 **4.33.0n** (local)
 - **Gaming → ButtonBox: a red error icon when a widget has nothing to show.** A widget without its data (the game
   not running, SimEffects off…) is only a round red icon in its middle on the box, or one in the middle of the screen
