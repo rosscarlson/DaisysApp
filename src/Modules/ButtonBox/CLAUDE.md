@@ -53,6 +53,9 @@ Read only when working in this folder. Keep it short.
   ("Brightness 85%"; the input found by its last press time, not a race). `LiveScreen` sends nothing while ScreenOff.
   Tested in DaisysDev with a throwaway fake-input build: knob 1 dims and says it, press → Off, Master Shortcuts →
   knob 2 left linked and turned the Shaker master 80→70 %, link shown on the face, Description box in the popup.
+- **4.33.0e:** All2Joy (`BoxProfile.AllJoystick`, the button moved into a row with Select App by `RenamePick`'s
+  return): switches and knobs 1–40 in face order, page buttons untouched. The joystick (one, `joy 1`) is fixed in the
+  firmware's USB descriptor (VID 303A PID 8271 "ButtonBox"), so its Windows identity never changes with the map.
 - **4.33.0c:** the face's push buttons select their page (`touchPage`, `touch.Show`); `TouchSync.Push` set `Shown = 0`
   on every push with no box (never set `shownFor`), so a save jumped the preview to page 1; buttons named "Page N";
   widget buttons' UIA names are the widget names. Tested in DaisysDev with real clicks.

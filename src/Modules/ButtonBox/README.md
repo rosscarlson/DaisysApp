@@ -34,7 +34,10 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
    stays last). Picking
    one makes it the profile in use (the box and the knob change with it). Under them, the profile: **Profile** (its
    name, here and on the knob: typing a new one renames it), **Subtext** (the line under the name on the knob), its
-   **Games** (program names, or **Select App**): a game starting picks its profile (the setting for that is to move
+   **Games** (program names, or **Select App**), and **All2Joy** beside it (click twice): every switch and knob a
+   button of the box's joystick, in the face's order (1–40), the Page buttons left as the screen's (a new profile
+   starts so). The joystick is the box's own USB device, there whenever the box is plugged in (DA only tells it which
+   input presses which button, kept on the box). A game starting picks its profile (the setting for that is to move
    elsewhere; it stays on). Under them, its page on the round knob: click it for its icon. The tray menu lists the
    profiles too. **Export…** saves every profile and the box's settings (the knob's direction, brightness) to
    one .zip; **Import…** on another PC loads them (a profile of the same name replaced; that PC's ports kept).

@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0e** (local)
+- **Gaming → ButtonBox: All2Joy**, right of Select App (click twice to confirm): every switch and knob of the profile
+  becomes a button of the box's joystick, in the face's order (1–40), in place of what it did. The Page buttons stay
+  the screen's pages. A new profile starts this way too (before, the Page buttons took 1–4 and the rest 5–44).
+
 **4.33.0d** (local)
 - **Shortcuts on the Status overlay are now picked one by one.** Every shortcut box has a checkbox to the right of its
   × (a bell above the column, in Settings → Shortcuts and the small shortcut windows): ticked, that shortcut's press

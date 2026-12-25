@@ -206,14 +206,15 @@ internal sealed class ButtonBoxView : UserControl
         return row;
     }
 
-    /// <summary>The games list's Add a running program… as Select App.</summary>
-    private static void RenamePick(DependencyObject list)
+    /// <summary>The games list's Add a running program… as Select App (returned; null: not found).</summary>
+    private static Button? RenamePick(DependencyObject list)
     {
         foreach (var child in LogicalTreeHelper.GetChildren(list).OfType<DependencyObject>())
         {
-            if (child is Button { Content: string text } b && text == T("Add a running program…")) { b.Content = T("Select App"); return; }
-            RenamePick(child);
+            if (child is Button { Content: string text } b && text == T("Add a running program…")) { b.Content = T("Select App"); return b; }
+            if (RenamePick(child) is { } found) return found;
         }
+        return null;
     }
 
     /// <summary>The connections' settings: the box's port, the knob's (USB or the network, with its address and Search),
@@ -466,7 +467,21 @@ internal sealed class ButtonBoxView : UserControl
         s.Children.Add(Field(T("Subtext"), p.KnobCaption ?? "", T("The line under the name on the knob, e.g. Sim racing"), v => p.KnobCaption = v.Length > 0 ? v : null, p));
         s.Children.Add(new TextBlock { Text = T("Games"), Margin = new Thickness(0, 12, 0, 4) });
         var games = Ui.ProgramList(p.Programs, () => Save(p), T("Take {0} off this profile"));
-        RenamePick(games);
+        // (4.33.0e) All2Joy right of Select App: every switch and knob a joystick button, in order
+        if (RenamePick(games) is { Parent: Panel parent } pick)
+        {
+            int at = parent.Children.IndexOf(pick);
+            parent.Children.Remove(pick);
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = pick.Margin };
+            pick.Margin = new Thickness(0);
+            var all = new Button { Content = "All2Joy", Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(8, 0, 0, 0),
+                ToolTip = T("Every switch and knob a button of the box's joystick, in the face's order (1–40), in place of what they do now; the Page buttons stay the screen's") };
+            AutomationProperties.SetName(all, "All2Joy");
+            ConfirmButton.Arm(all, () => { p.AllJoystick(); Save(p); Render(); });
+            row.Children.Add(pick);
+            row.Children.Add(all);
+            parent.Children.Insert(at, row);
+        }
         s.Children.Add(games);
         }
 

@@ -118,12 +118,17 @@ public sealed class BoxProfile
 
     public BoxProfile Clone() => JsonSerializer.Deserialize<BoxProfile>(JsonSerializer.Serialize(this, ProfileStore.Options), ProfileStore.Options)!;
 
-    /// <summary>Every input as joystick 1's buttons, in the face's order (1–44): what a new box does.</summary>
+    /// <summary>
+    /// Every switch and knob input as joystick 1's buttons, in the face's order (1–40): what a new box does, and All2Joy
+    /// (4.33.0e). The Page buttons keep what they have (they drive the screen's pages, never a joystick button); before
+    /// 4.33.0e they took 1–4 and the rest 5–44.
+    /// </summary>
     public void AllJoystick()
     {
-        Inputs.Clear();
-        for (int i = 0; i < BoxLayout.Inputs.Count; i++)
-            Inputs[BoxLayout.Inputs[i].Id] = new J2KAction { Kind = ActionKind.Joystick, Joystick = 1, JoyButton = i + 1 };
+        foreach (var id in Inputs.Keys.Where(k => !BoxEngine.IsPageButton(k)).ToList()) Inputs.Remove(id);
+        int n = 0;
+        foreach (var i in BoxLayout.Inputs)
+            if (!BoxEngine.IsPageButton(i.Id)) Inputs[i.Id] = new J2KAction { Kind = ActionKind.Joystick, Joystick = 1, JoyButton = ++n };
     }
 }
 
