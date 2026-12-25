@@ -21,8 +21,17 @@ internal sealed class TouchSync
     private int sentCount = -1, sentFor = -1, sentShown = -1;
     private string? shownFor;
 
-    /// <summary>The page showing on the box (as far as it's known).</summary>
+    /// <summary>The page showing on the box (as far as it's known): its push button (0–3).</summary>
     public int Shown { get; private set; }
+
+    /// <summary>(4.33.0k) Which of that button's pages (0: its first). The box keeps one picture per button: another of
+    /// its pages is drawn over it.</summary>
+    public int Sub { get; private set; }
+
+    // (4.33.0k) the last push button pressed and when: pressed twice within this, its first page
+    private int lastPage = -1;
+    private long lastPageAt;
+    private const int DoublePressMs = 400;
 
     /// <summary>A button's action to do.</summary>
     public event Action<J2KAction>? Run;
@@ -69,7 +78,14 @@ internal sealed class TouchSync
         {
             int page = id[6] - '1';
             if (page >= Count) return;
-            Show(page);
+            // (4.33.0k) pressed again: its next page (if there is one); twice quickly: its first
+            long now = Environment.TickCount64;
+            int sub = 0;
+            if (page == Shown && !inUse.IsSystem)
+                sub = page == lastPage && now - lastPageAt < DoublePressMs ? 0 : Math.Min(Sub + 1, inUse.PagesOf(page).Count - 1);
+            lastPage = page;
+            lastPageAt = now;
+            Show(page, sub);
             ShownChanged?.Invoke();
             return;
         }
@@ -149,11 +165,12 @@ internal sealed class TouchSync
     /// <summary>The System profile's page i as it is now (for the tab), or null (a widget page: <see cref="Live"/>'s).</summary>
     public TouchPicture? Picture(int i) => inUse is { IsSystem: true } && i >= 1 && i < Count ? Draw(i).Picture : null;
 
-    /// <summary>Shows page i on the box (the one being changed in the tab).</summary>
-    public void Show(int i)
+    /// <summary>Shows push button i's page n on the box (the one being changed in the tab).</summary>
+    public void Show(int i, int n = 0)
     {
         if (i < 0 || i >= Count) return;
         Shown = i;
+        Sub = Math.Max(0, n);
         if (link.Port != null && sentShown != i) { link.Send(new[] { $"tshow {i}" }); sentShown = i; }
         SetLive();
     }
@@ -168,7 +185,8 @@ internal sealed class TouchSync
         {
             p.Normalize();
             int i = Math.Clamp(Shown, 0, p.Screens.Count - 1);
-            Live.Set(p.Screens[i], i, TouchPage.PageNames(p)[i], p.Names);
+            Sub = Math.Clamp(Sub, 0, p.PagesOf(i).Count - 1);
+            Live.Set(p.Page(i, Sub), i, TouchPage.PageName(p, i, Sub), p.Names);
         }
         else Live.Set(null, 0);
         // what turns the brightness: the first input set to Screen brighter, in the profile (or System's Tools page)
@@ -180,11 +198,15 @@ internal sealed class TouchSync
         if (toolsShown != tools) { toolsShown = tools; ToolsShown?.Invoke(tools); }
     }
 
-    /// <summary>The next (1) or previous (-1) page, round from the last to the first.</summary>
+    /// <summary>The next (1) or previous (-1) page (every button's pages in turn, 4.33.0k), round from the last to the first.</summary>
     public void Step(int by)
     {
-        if (Count < 2) return;
-        Show(((Shown + by) % Count + Count) % Count);
+        if (inUse == null) return;
+        var all = Enumerable.Range(0, Count).SelectMany(b => Enumerable.Range(0, inUse.IsSystem ? 1 : inUse.PagesOf(b).Count).Select(n => (b, n))).ToList();
+        if (all.Count < 2) return;
+        int at = Math.Max(0, all.IndexOf((Shown, Sub)));
+        var (pb, pn) = all[((at + by) % all.Count + all.Count) % all.Count];
+        Show(pb, pn);
         ShownChanged?.Invoke();
     }
 
@@ -201,7 +223,7 @@ internal sealed class TouchSync
     private void Push()
     {
         // a profile coming into use with no box: its first page (once: before 4.33.0c every save went back to it)
-        if (inUse != null && shownFor != inUse.Name && link.Port == null) { shownFor = inUse.Name; Shown = 0; }
+        if (inUse != null && shownFor != inUse.Name && link.Port == null) { shownFor = inUse.Name; Shown = Sub = 0; }
         SetLive();
         if (link.Port == null || inUse == null) return;
         if (sentFor != link.Connection)
@@ -232,8 +254,8 @@ internal sealed class TouchSync
             sent[i] = key;
         }
         // a profile coming into use (or a new connection): its first page
-        if (shownFor != inUse.Name) { shownFor = inUse.Name; Shown = 0; }
-        if (Shown >= Count) Shown = 0;
+        if (shownFor != inUse.Name) { shownFor = inUse.Name; Shown = Sub = 0; }
+        if (Shown >= Count) Shown = Sub = 0;
         if (sentShown != Shown) { link.Send(new[] { $"tshow {Shown}" }); sentShown = Shown; }
         SetLive();
     }
@@ -256,6 +278,7 @@ internal sealed class TouchSync
         else if (f[0] == "tpage" && f.Length > 1 && int.TryParse(f[1], out int page))
         {
             Shown = sentShown = page;
+            Sub = 0;
             ShownChanged?.Invoke();
         }
         else if (f[0] == "tap" && f.Length > 2 && int.TryParse(f[1], out int pg) && int.TryParse(f[2], out int cell)

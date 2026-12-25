@@ -19,6 +19,11 @@ Read only when working in this folder. Keep it short.
   4.32.0j–m 4 pages per profile picked by push buttons 1–4, the **System** profile (by name, `IsSystem`; inputs do
   nothing; 3 pages: all, switches, knobs; knob 8 sends `tinv`/`kinv`), Export / Import .zip, directions the box's
   alone (firmware 2.5), **Off** closes both ports, Invert Knob in the gear window; 4.32.0n live marks on the face.
+- **4.33.0k: more pages per push button.** `BoxProfile.MorePages[b]` holds button b's pages after `Screens[b]`
+  (`PagesOf`, `SetPages`, `Page(b, n)`; not on System). `TouchSync.Sub` = which one; pressed again → next (no wrap),
+  twice within 400 ms → first; `Step` walks all. The box still has 4 slots: another page of a button is drawn into
+  its slot (LiveScreen diffs). View: `touchSub`, `PageList` (drag by grip, bin, click), pencil + **+** icons,
+  `PageCaption` under the face's buttons, `TouchPage.PageName/DefaultName` ("Page 1.2").
 - **4.33.0a (2026-12-24): the screen is a status screen of widgets** (the user: no touch buttons). Each page a grid
   (1–4 × 1–4, default 2 × 2; old 4 × 3 button pages become 2 × 2 in `Normalize`) of `PlacedWidget`s (kind, col, row,
   w, h) filling their cells. Widgets: CPU, GPU, RAM, VRAM, CPU cores, Disk, Network, Temps (1 × 1); Dashboard (2 × 2),

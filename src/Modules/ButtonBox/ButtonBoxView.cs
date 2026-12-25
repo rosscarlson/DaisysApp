@@ -42,6 +42,8 @@ internal sealed class ButtonBoxView : UserControl
     /// <summary>The touchscreen's id in <see cref="selected"/>; the page and button being changed.</summary>
     private const string TouchId = "Touch";
     private int touchPage, touchCell = -1;
+    // (4.33.0k) which of touchPage's button's pages (0: its first)
+    private int touchSub;
     private readonly ListBox profileList = new() { MinHeight = 90, MaxHeight = 300, BorderThickness = new Thickness(0) };
     private readonly Border profileCard = Ui.Card(new StackPanel());
     private readonly StackPanel face = new() { Width = Cell * BoxLayout.Columns + 32 };
@@ -149,7 +151,7 @@ internal sealed class ButtonBoxView : UserControl
         Content = grid;
 
         Ui.Every(this, 40, Tick, shown: on => { touch.Live.Previewing = on; if (on) Render(); else SetTabPause(false); });
-        engine.ActiveChanged += () => { knob.Update(this.profiles); touch.Update(this.profiles); touchPage = 0; if (IsVisible) Render(); };
+        engine.ActiveChanged += () => { knob.Update(this.profiles); touch.Update(this.profiles); touchPage = touchSub = 0; if (IsVisible) Render(); };
         engine.Link.Changed += ShowStatus;
         knob.Link.Changed += ShowStatus;
         knob.Picked += Choose;
@@ -158,7 +160,7 @@ internal sealed class ButtonBoxView : UserControl
         touch.Run += engine.Fire;
         engine.PageStep += touch.Step;
         touch.FlipsChanged += () => { if (IsVisible) DrawFace(); };
-        touch.ShownChanged += () => { touchPage = touch.Shown; touchCell = -1; if (IsVisible) Render(); };
+        touch.ShownChanged += () => { touchPage = touch.Shown; touchSub = touch.Sub; touchCell = -1; if (IsVisible) Render(); };
         engine.Link.Changed += () => touch.Update(this.profiles);
         touch.Update(profiles);
         // (4.33.0b) another module's shortcut linked to an input, or unlinked: shown on the face
@@ -186,7 +188,7 @@ internal sealed class ButtonBoxView : UserControl
         engine.Refresh();
         knob.Update(profiles);
         touch.Update(profiles);
-        touchPage = 0;
+        touchPage = touchSub = 0;
         touchCell = -1;
         if (IsVisible) Render();
     }
@@ -730,8 +732,7 @@ internal sealed class ButtonBoxView : UserControl
         }
         else
         {
-            p.Normalize();
-            var screen = p.Screens[touchPage];
+            var screen = p.Page(touchPage, touchSub);
             canvas.Children.Add(new Image { Source = preview, Width = w, Height = h });
             // the grid's empty cells, outlined (only here, not on the box)
             for (int row = 0; row < screen.Rows; row++)
@@ -770,13 +771,14 @@ internal sealed class ButtonBoxView : UserControl
                 if (y >= TouchPage.StripY)
                 {
                     touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)BoxProfile.PageCount)), 0, BoxProfile.PageCount - 1);
+                    touchSub = 0;
                     touchCell = -1;
                     touch.Show(touchPage);
                 }
             }
             else
             {
-                var s = p.Screens[touchPage];
+                var s = p.Page(touchPage, touchSub);
                 int top = WidgetCatalog.Top(s);
                 if (y < top) return;
                 int col = Math.Clamp((int)(x / (TouchPage.W / (double)s.Columns)), 0, s.Columns - 1);
@@ -784,7 +786,7 @@ internal sealed class ButtonBoxView : UserControl
                 // a widget: its top left cell
                 if (s.At(col, row) is { } wd) { col = wd.Col; row = wd.Row; }
                 touchCell = row * s.Columns + col;
-                touch.Show(touchPage);
+                touch.Show(touchPage, touchSub);
             }
             DrawFace();
             ShowDetails();
@@ -800,21 +802,23 @@ internal sealed class ButtonBoxView : UserControl
         if (p.IsSystem && touchPage > 0)
         {
             var sys = Ui.Choice(TouchPage.PageNames(p).Select((x, i) => (PageLabel(i, x), i)), Math.Min(touchPage, BoxProfile.PageCount - 1),
-                v => { touchPage = v; touchCell = -1; touch.Show(v); Render(); }, 240);
+                v => { touchPage = v; touchSub = 0; touchCell = -1; touch.Show(v); Render(); }, 240);
             AutomationProperties.SetName(sys, T("Page"));
             s.Children.Add(sys);
             s.Children.Add(Ui.Note(T("In the System profile, pages 2–4 show the box's inputs, lit while they're used: all of them (page 2), the switches (page 3), the knobs (page 4). On the switches' or knobs' page, move a switch or turn a knob, then press knob 8: it's inverted in the box itself, so it stays right without the app too."), 10));
             details.Child = s;
             return;
         }
-        p.Normalize();
-        var names = TouchPage.PageNames(p);
-        var page = Ui.Choice(names.Select((x, i) => (PageLabel(i, x), i)), Math.Min(touchPage, BoxProfile.PageCount - 1), v => { touchPage = v; touchCell = -1; touch.Show(v); Render(); }, 240);
-        page.ToolTip = T("The page to change (shown on the box too). On the box, the push button under the screen shows its page.");
+        // every button's pages, in order (4.33.0k: a button can have more than one)
+        var choices = Enumerable.Range(0, BoxProfile.PageCount)
+            .SelectMany(b => Enumerable.Range(0, p.PagesOf(b).Count).Select(n => (PageLabel(b, n, TouchPage.PageName(p, b, n)), b * 1000 + n))).ToList();
+        touchSub = Math.Clamp(touchSub, 0, p.PagesOf(touchPage).Count - 1);
+        var page = Ui.Choice(choices, touchPage * 1000 + touchSub, v => { touchPage = v / 1000; touchSub = v % 1000; touchCell = -1; touch.Show(touchPage, touchSub); Render(); }, 240);
+        page.ToolTip = T("The page to change (shown on the box too). On the box, a push button under the screen shows its first page; pressed again, its next.");
         AutomationProperties.SetName(page, T("Page"));
         s.Children.Add(page);
-        var screen = p.Screens[touchPage];
-        s.Children.Add(Field(T("Name"), screen.Name, T("Optional: its name here (empty: \"Page 2\")"), v => screen.Name = v.Trim(), p));
+        var screen = p.Page(touchPage, touchSub);
+        s.Children.Add(Field(T("Name"), screen.Name, F("Optional: its name here (empty: \"{0}\")", TouchPage.DefaultName(touchPage, touchSub)), v => screen.Name = v.Trim(), p));
         s.Children.Add(ShowNameBox(p, screen));
         var size = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         size.Children.Add(new TextBlock { Text = T("Grid"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
@@ -912,8 +916,9 @@ internal sealed class ButtonBoxView : UserControl
         details.Child = s;
     }
 
-    /// <summary>"Page 2", or "Page 2: Race" when it has a name of its own.</summary>
-    private static string PageLabel(int i, string name) => name == F("Page {0}", i + 1) ? name : F("Page {0}: {1}", i + 1, name);
+    /// <summary>"Page 2", or "Page 2: Race" when it has a name of its own ("Page 2.3: Race": button 2's third page).</summary>
+    private static string PageLabel(int i, string name) => PageLabel(i, 0, name);
+    private static string PageLabel(int b, int n, string name) => name == TouchPage.DefaultName(b, n) ? name : F("{0}: {1}", TouchPage.DefaultName(b, n), name);
 
     private static bool Overlap(PlacedWidget a, PlacedWidget b) =>
         a.Col < b.Col + b.W && b.Col < a.Col + a.W && a.Row < b.Row + b.H && b.Row < a.Row + a.H;
@@ -1018,7 +1023,7 @@ internal sealed class ButtonBoxView : UserControl
         foreach (var i in c.Inputs)
         {
             string prefix = i.Part switch { "Up" => "↑ ", "Down" => "↓ ", "Left" => "↺ ", "Right" => "↻ ", _ => c.Kind == ControlKind.Knob ? "● " : "" };
-            var what = BoxEngine.IsPageButton(i.Id) ? TouchPage.PageNames(p)[c.Number - 1]
+            var what = BoxEngine.IsPageButton(i.Id) ? PageCaption(p, c.Number - 1)
                 : Shared.Hotkeys.BoxInputs.LinksOf(i.Id) is { Count: > 0 } links ? "⇢ " + links[0].Spec.Name
                 : p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty ? Short(a) : "—";
             var t = new TextBlock { Text = prefix + what, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1035,14 +1040,130 @@ internal sealed class ButtonBoxView : UserControl
             {
                 // a page's push button: the screen shows that page (to edit it), as the button does on the box
                 selected = c.Id;
+                if (touchPage != c.Number - 1) touchSub = 0;
                 touchPage = c.Number - 1;
                 touchCell = -1;
-                touch.Show(touchPage);
+                touch.Show(touchPage, touchSub);
                 Render();
             }
             else if (selected != c.Id) { selected = c.Id; DrawFace(); ShowDetails(); }
         };
         return cell;
+    }
+
+    /// <summary>(4.33.0k) Under a push button on the face: the name of its page showing (or its first), and how many it has.</summary>
+    private string PageCaption(BoxProfile p, int b)
+    {
+        int count = p.PagesOf(b).Count;
+        int n = b == touchPage ? Math.Clamp(touchSub, 0, count - 1) : 0;
+        string name = TouchPage.PageName(p, b, n);
+        return count > 1 ? F("{0} ({1}/{2})", name, n + 1, count) : name;
+    }
+
+    private const string PageDrag = "DaisysApp.ButtonBox.Page";
+
+    /// <summary>(4.33.0k) Push button b's pages, one a line: click one to change it (the screen shows it), drag one by its
+    /// grip to move it (before a page in its top half, after it in its bottom half), the bin to remove it (when there's
+    /// more than one).</summary>
+    private FrameworkElement PageList(BoxProfile p, int b, int sub)
+    {
+        var list = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        var pages = p.PagesOf(b);
+        Point dragStart = default;
+        int dragging = -1;
+        for (int n = 0; n < pages.Count; n++)
+        {
+            int at = n;
+            var row = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(at == sub ? 2 : 1), Padding = new Thickness(4, 2, 4, 2),
+                Margin = new Thickness(0, 0, 0, 4), Background = Brushes.Transparent, Cursor = Cursors.Hand, AllowDrop = true };
+            row.SetResourceReference(Border.BorderBrushProperty, at == sub ? "AccentBrush" : "CardBorderBrush");
+            var line = new DockPanel();
+            var grip = new TextBlock { Text = "", FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.SizeNS,
+                ToolTip = T("Drag to move it") };
+            grip.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
+            grip.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+            DockPanel.SetDock(grip, Dock.Left);
+            line.Children.Add(grip);
+            if (pages.Count > 1)
+            {
+                var remove = Ui.IconButton("", "", T("Remove this page"));
+                ConfirmButton.Arm(remove, () =>
+                {
+                    var now = p.PagesOf(b);
+                    now.RemoveAt(at);
+                    p.SetPages(b, now);
+                    touchPage = b;
+                    touchSub = Math.Clamp(sub > at ? sub - 1 : sub, 0, now.Count - 1);
+                    touchCell = -1;
+                    Save(p);
+                    touch.Show(b, touchSub);
+                    Render();
+                });
+                DockPanel.SetDock(remove, Dock.Right);
+                line.Children.Add(remove);
+            }
+            line.Children.Add(new TextBlock { Text = F("{0}. {1}", at + 1, TouchPage.PageName(p, b, at)), VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = at == sub ? FontWeights.SemiBold : FontWeights.Normal });
+            row.Child = line;
+            AutomationProperties.SetName(row, TouchPage.PageName(p, b, at));
+            row.MouseLeftButtonUp += (_, e) =>
+            {
+                if (e.Handled || at == sub && touchPage == b) return;
+                touchPage = b;
+                touchSub = at;
+                touchCell = -1;
+                touch.Show(b, at);
+                Render();
+            };
+            grip.PreviewMouseLeftButtonDown += (_, e) => { dragStart = e.GetPosition(list); dragging = at; };
+            grip.PreviewMouseMove += (_, e) =>
+            {
+                if (e.LeftButton != MouseButtonState.Pressed || dragging != at) return;
+                var pos = e.GetPosition(list);
+                if (Math.Abs(pos.Y - dragStart.Y) < 4 && Math.Abs(pos.X - dragStart.X) < 4) return;
+                dragging = -1;
+                row.Opacity = 0.5;
+                try { DragDrop.DoDragDrop(row, new DataObject(PageDrag, at), DragDropEffects.Move); }
+                finally { row.Opacity = 1; }
+            };
+            bool Before(DragEventArgs e) => e.GetPosition(row).Y < row.ActualHeight / 2;
+            row.DragOver += (_, e) =>
+            {
+                bool ok = e.Data.GetData(PageDrag) is int from && from != at;
+                e.Effects = ok ? DragDropEffects.Move : DragDropEffects.None;
+                if (ok)
+                {
+                    row.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+                    row.BorderThickness = Before(e) ? new Thickness(1, 3, 1, 1) : new Thickness(1, 1, 1, 3);
+                }
+                e.Handled = true;
+            };
+            row.DragLeave += (_, _) =>
+            {
+                row.SetResourceReference(Border.BorderBrushProperty, at == sub ? "AccentBrush" : "CardBorderBrush");
+                row.BorderThickness = new Thickness(at == sub ? 2 : 1);
+            };
+            row.Drop += (_, e) =>
+            {
+                e.Handled = true;
+                if (e.Data.GetData(PageDrag) is not int from || from == at) return;
+                var now = p.PagesOf(b);
+                var moved = now[from];
+                var showing = now[Math.Clamp(sub, 0, now.Count - 1)];
+                now.RemoveAt(from);
+                int to = now.IndexOf(pages[at]) + (Before(e) ? 0 : 1);
+                now.Insert(Math.Clamp(to, 0, now.Count), moved);
+                p.SetPages(b, now);
+                touchPage = b;
+                touchSub = now.IndexOf(showing);
+                touchCell = -1;
+                Save(p);
+                touch.Show(b, touchSub);
+                Render();
+            };
+            list.Children.Add(row);
+        }
+        return list;
     }
 
     /// <summary>What an input does, short enough for under a control: "J1 B5", or the action's summary.</summary>
@@ -1056,7 +1177,11 @@ internal sealed class ButtonBoxView : UserControl
         if (selected == TouchId) { ShowTouch(p); return; }
         var c = BoxLayout.Controls.First(x => x.Id == selected);
         var s = new StackPanel();
-        s.Children.Add(Ui.Header(c.Name));
+        // (4.33.0k) a push button's: the name of its page being changed
+        bool ownPages = c.Kind == ControlKind.Button && !p.IsSystem;
+        int sub = ownPages && touchPage == c.Number - 1 ? Math.Clamp(touchSub, 0, p.PagesOf(c.Number - 1).Count - 1) : 0;
+        var header = Ui.Header(ownPages ? TouchPage.PageName(p, c.Number - 1, sub) : c.Name);
+        s.Children.Add(header);
         if (c.Kind != ControlKind.Button)
             s.Children.Add(Field(T("Name"), p.Names.TryGetValue(c.Id, out var named) ? named : "",
                 F("What it's for in this profile (empty: \"{0}\"): on the face here and on the Bindings widget", c.Name), v =>
@@ -1108,14 +1233,15 @@ internal sealed class ButtonBoxView : UserControl
             s.Children.Add(Ui.Note(F("Shows the screen's {0} page.", TouchPage.PageNames(p)[c.Number - 1]), 4));
         else if (pageButton)
         {
-            p.Normalize();
-            var screen = p.Screens[c.Number - 1];
-            s.Children.Add(Ui.Note(F("Its push button under the screen shows page {0}; the screen above shows it now: click a cell to add a widget.", c.Number), 4));
+            int b = c.Number - 1;
+            var screen = p.Page(b, sub);
+            s.Children.Add(Ui.Note(T("Its push button under the screen shows its first page; pressed again, the next one; twice quickly, the first again. The screen above shows the one picked here: click a cell to add a widget."), 4));
+            s.Children.Add(PageList(p, b, sub));
             var labelRow = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
             var label = new TextBlock { Text = T("Page name:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             DockPanel.SetDock(label, Dock.Left);
             labelRow.Children.Add(label);
-            var name = new TextBox { Text = screen.Name, ToolTip = T("Optional: its name here (empty: \"Page 2\")") };
+            var name = new TextBox { Text = screen.Name, ToolTip = F("Optional: its name here (empty: \"{0}\")", TouchPage.DefaultName(b, sub)) };
             AutomationProperties.SetName(name, T("Page name"));
             var typing = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             typing.Tick += (_, _) =>
@@ -1123,16 +1249,30 @@ internal sealed class ButtonBoxView : UserControl
                 typing.Stop();
                 screen.Name = name.Text.Trim();
                 Save(p);
+                header.Text = TouchPage.PageName(p, b, sub);
                 DrawFace();
             };
             name.TextChanged += (_, _) => { typing.Stop(); typing.Start(); };
             labelRow.Children.Add(name);
             s.Children.Add(labelRow);
             s.Children.Add(ShowNameBox(p, screen));
-            var edit = Small(T("Edit this page"), () => { selected = TouchId; touchPage = c.Number - 1; touchCell = -1; touch.Show(touchPage); Render(); });
-            edit.HorizontalAlignment = HorizontalAlignment.Left;
-            edit.Margin = new Thickness(0, 10, 0, 0);
-            s.Children.Add(edit);
+            var tools = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+            var edit = Ui.IconButton("\uE70F", "", T("Edit this page"), () => { selected = TouchId; touchPage = b; touchSub = sub; touchCell = -1; touch.Show(b, sub); Render(); });
+            edit.Margin = new Thickness(0, 0, 6, 0);
+            tools.Children.Add(edit);
+            tools.Children.Add(Ui.IconButton("\uE710", "", T("Add a page (after the last): pressed again, the button goes to it"), () =>
+            {
+                var pages = p.PagesOf(b);
+                pages.Add(new TouchScreen());
+                p.SetPages(b, pages);
+                touchPage = b;
+                touchSub = pages.Count - 1;
+                touchCell = -1;
+                Save(p);
+                touch.Show(b, touchSub);
+                Render();
+            }));
+            s.Children.Add(tools);
         }
         if (c.Kind == ControlKind.Knob) s.Children.Add(Ui.Note(T("Each click of a turn is a short press."), 12));
         if (!pageButton) s.Children.Add(Ui.Note(T("To use an input for another module's shortcut (a SimEffects volume, say), tick ButtonBox only in its shortcut window and press it: it's linked straight to it."), 8));

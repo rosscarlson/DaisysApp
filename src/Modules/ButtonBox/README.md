@@ -16,7 +16,7 @@ The box's face is drawn as it's built, top to bottom:
 | Row | Controls | Inputs |
 |---|---|---|
 | Screen | 4 pages of widgets per profile (the System profile: Tools, then every input, lit) | |
-| 4 big holes | Pages 1–4, push buttons under the screen | Each shows its page of the screen; clicking one on the face shows that page to edit |
+| 4 big holes | Pages 1–4, push buttons under the screen | Each shows its pages of the screen (pressed again: the next; twice quickly: the first; 4.33.0k); clicking one on the face lists its pages to edit |
 | 2 rows of 4 | Switches 1–8, momentary toggles that spring back to the middle | **Up**, **Down** |
 | 2 rows of 4 | Knobs 1–8, encoders that also press in | **Turn left**, **Turn right** (each click a short press), **Press** |
 | Round | The round knob: picks the profile (below) | |
@@ -80,9 +80,12 @@ Switch 1 up / down = 5 / 6 … Knob 8 = 42–44).
 Since 4.33.0a the 3.5" screen at the top is a **status screen**: each of the profile in use's **4 pages** is a grid
 (**Grid** 1–4 × 1–4, 2 × 2 by default) with **widgets** on it, each filling the cells it covers: on a 2 × 2 page a
 1 × 1 widget is a quarter of the screen and the 2 × 2 Dashboard all of it; on a 3 × 3 page a 2 × 2 widget takes 4 of
-the 9 cells. The push button under the screen shows its page (the second: page 2), as do the ButtonBox actions **Next
-page** / **Previous page**. Click the screen on the box's face to set it up (or a push button on the face: **Page
-name:**, **Edit this page**): the page (also shown on the box while it's changed), its **Name** (here only: the page is
+the 9 cells. The push button under the screen shows its page (the second: page 2); since 4.33.0k each button can have **more
+pages**: pressed again it goes to its next one (staying on the last), pressed twice quickly (400 ms) back to its first.
+The ButtonBox actions **Next page** / **Previous page** go through every button's pages in turn. Click a push button on
+the face for its pages (the panel's title is the page's name, or Page 1, Page 1.2…): click one to change it, drag one by
+its grip to move it, the bin to remove it; **Page name:**, **Show Name**, the pencil (edit this page) and **+** (add a
+page after the last). Click the screen on the box's face to set it up: the page (also shown on the box while it's changed), its **Name** (here only: the page is
 all widgets), **Show Name** (off: no name, line or what's pressed across the top, and the widgets have the whole
 screen; since 4.33.0g) and **Grid**. Click an empty cell (dashed) for **Add a widget**, or a widget for its **Size** (across ×
 down from its top left), the arrows to move it, and **Remove**; a widget placed over others replaces them. The face

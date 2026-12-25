@@ -102,14 +102,46 @@ public sealed class BoxProfile
 
     public const int PageCount = 4;
 
-    /// <summary>4 pages; the names given before 4.32.0j ("Buttons", "Page 2": tabs then, a header now) cleared.</summary>
+    /// <summary>(4.33.0k) Each push button's pages after its first (<see cref="Screens"/>): pressed again, the next;
+    /// twice quickly, the first again. Not on the System profile.</summary>
+    public List<List<TouchScreen>> MorePages { get; set; } = new();
+
+    /// <summary>(4.33.0k) Push button b's pages, its first then the rest.</summary>
+    public List<TouchScreen> PagesOf(int b)
+    {
+        Normalize();
+        var all = new List<TouchScreen> { Screens[b] };
+        if (!IsSystem) all.AddRange(MorePages[b]);
+        return all;
+    }
+
+    /// <summary>(4.33.0k) Push button b's pages, in this order (added, removed or moved).</summary>
+    public void SetPages(int b, List<TouchScreen> pages)
+    {
+        Normalize();
+        if (pages.Count == 0) pages = new List<TouchScreen> { new() };
+        Screens[b] = pages[0];
+        MorePages[b] = pages.Skip(1).ToList();
+    }
+
+    /// <summary>(4.33.0k) Push button b's page n (0: its first), the last one if there are fewer.</summary>
+    public TouchScreen Page(int b, int n)
+    {
+        var all = PagesOf(b);
+        return all[Math.Clamp(n, 0, all.Count - 1)];
+    }
+
+    /// <summary>4 pages (and each one's more, 4.33.0k); the names given before 4.32.0j ("Buttons", "Page 2": tabs then,
+    /// a header now) cleared.</summary>
     public BoxProfile Normalize()
     {
         while (Screens.Count < PageCount) Screens.Add(new TouchScreen());
-        for (int i = 0; i < Screens.Count; i++)
+        while (MorePages.Count < PageCount) MorePages.Add(new List<TouchScreen>());
+        for (int i = 0; i < MorePages.Count; i++) MorePages[i] ??= new List<TouchScreen>();
+        foreach (var s in Screens.Concat(MorePages.SelectMany(m => m)))
         {
-            var s = Screens[i];
-            if (s.Name == "Buttons" || s.Name == $"Page {i + 1}") s.Name = "";
+            int i = Screens.IndexOf(s);
+            if (i >= 0 && (s.Name == "Buttons" || s.Name == $"Page {i + 1}")) s.Name = "";
             // a page of buttons before 4.33.0a (4 × 3 by default): a status page's 2 × 2
             if (s.Widgets.Count == 0 && (s.Columns > TouchScreen.MaxColumns || s.Rows > TouchScreen.MaxRows || (s.Columns == 4 && s.Rows == 3))) { s.Columns = 2; s.Rows = 2; }
             s.Columns = Math.Clamp(s.Columns, 1, TouchScreen.MaxColumns);

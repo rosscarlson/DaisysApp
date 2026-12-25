@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0k** (local)
+- **Gaming → ButtonBox: as many screen pages as you like on each push button.** Pressed again, a button goes to its
+  next page (it stays on the last); pressed twice quickly, back to its first. Click a push button on the face for its
+  pages: click one to change it, drag one by its grip to move it, the bin to remove it; the pencil edits the page and
+  **+** adds one. The panel's title is the page's own name (or Page 1, Page 1.2…), and so is the line under the button
+  on the face (with which of how many). Next page / Previous page go through every button's pages in turn.
+
 **4.33.0j** (local)
 - **Gaming → ButtonBox: Star Citizen colours follow the readings everywhere.** Fuel and quantum fuel turn yellow
   under 30% and red under 15% (bars, chips and single readings); the Pilot dashboard's oxygen, food and water bars

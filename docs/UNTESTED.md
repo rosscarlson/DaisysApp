@@ -14,6 +14,9 @@ The full list of what is waiting on the user to try or report, newest first, mov
   Beat Twice as fast: its waltz rhythm shows). Sheets drawn to PNGs and looked at (alto in D minor for F minor, piano
   on two staves, triplets, swing). Not tried: the tab in DaisysDev (♪, clicks and drags, Try again, Save… into
   MuseScore), whether the notes are the ones played (by ear / by the user reading along).
+- **4.33.0k (more pages per push button):** tried in DaisysDev: adding pages, the list, picking one, dragging one to
+  move it, the panel's title. Not tried: the box's push buttons (pressed again: the next page; twice quickly: the
+  first), removing a page, Next / Previous page across them.
 - **4.33.0j (Star Citizen colours):** On foot checked in DaisysDev with low mock values (red, yellow, normal). Fuel
   and Pilot colours not looked at on screen.
 - **4.33.0i (Star Citizen On foot):** tried in DaisysDev against RSI's mock server: the dashboard and the five new

@@ -82,6 +82,17 @@ internal static class TouchPage
         ? SystemPages.Prepend(p.Screens.Count > 0 && !string.IsNullOrWhiteSpace(p.Screens[0].Name) ? p.Screens[0].Name.Trim() : T("Tools")).ToList()
         : Enumerable.Range(0, BoxProfile.PageCount).Select(i => i < p.Screens.Count && !string.IsNullOrWhiteSpace(p.Screens[i].Name) ? p.Screens[i].Name.Trim() : F("Page {0}", i + 1)).ToList();
 
+    /// <summary>(4.33.0k) Push button b's page n: its own name, or "Page 2" (its first) / "Page 2.3" (its third).</summary>
+    public static string PageName(BoxProfile p, int b, int n)
+    {
+        if (p.IsSystem || n <= 0) return PageNames(p)[b];
+        var s = p.Page(b, n);
+        return !string.IsNullOrWhiteSpace(s.Name) ? s.Name.Trim() : DefaultName(b, n);
+    }
+
+    /// <summary>(4.33.0k) "Page 2", or "Page 2.3" for button 2's third page.</summary>
+    public static string DefaultName(int b, int n) => n <= 0 ? F("Page {0}", b + 1) : F("Page {0}.{1}", b + 1, n + 1);
+
     private static void ButtonTile(DrawingContext d, Rect r, TouchButton b, bool lit)
     {
         d.DrawRoundedRectangle(Brush(lit ? Acc : Tile), new Pen(Brush(lit ? Acc : Navy), 1.5), Inset(r, 0.75), 10, 10);
