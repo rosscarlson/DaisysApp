@@ -15,7 +15,7 @@ The box's face is drawn as it's built, top to bottom:
 
 | Row | Controls | Inputs |
 |---|---|---|
-| Touchscreen | 4 pages of buttons per profile (the System profile: every input, lit) | **Touched** |
+| Screen | 4 pages of widgets per profile (the System profile: every input, lit) | |
 | 4 big holes | Buttons 1–4, push buttons under the screen | Each shows its page of the touchscreen (Button 2: page 2); in the System profile, joystick buttons 1–4 |
 | 2 rows of 4 | Switches 1–8, momentary toggles that spring back to the middle | **Up**, **Down** |
 | 2 rows of 4 | Knobs 1–8, encoders that also press in | **Turn left**, **Turn right** (each click a short press), **Press** |
@@ -55,15 +55,44 @@ pin on GPIO 44 instead of 3V3 (PWM); off works either way.
 A new box gets the profile **Default**: every input a button of joystick 1, in the face's order (Button 1–4 = 1–4,
 Switch 1 up / down = 5 / 6 … Knob 8 = 42–44).
 
-### The touchscreen
+### The screen (widgets)
 
-The 3.5" screen at the top shows one of the profile in use's **4 pages of buttons**: the push button under the screen
-shows its page (Button 2: page 2), as do the ButtonBox actions **Next page** / **Previous page**. Every page shows
-its **Name** across its top (over a line; "Page 2" when it has none). Click the screen on the
-box's face to set it up (or a push button on the face: **Page name:**, **Edit this page**): the page (also shown on the
-box while it's changed; or click its name on the strip), its **Name**, **Columns** and **Rows** (up to 8 × 6). Click a
-button there (double-click: Change…) for its **Name**, **Icon…** and what it does when **Touched** (Button2Key's
-window; a touch is a short press). Each profile has its own pages; a profile coming into use shows its first.
+Since 4.33.0a the 3.5" screen at the top is a **status screen**: each of the profile in use's **4 pages** is a grid
+(**Grid** 1–4 × 1–4, 2 × 2 by default) with **widgets** on it, each filling the cells it covers: on a 2 × 2 page a
+1 × 1 widget is a quarter of the screen and the 2 × 2 Dashboard all of it; on a 3 × 3 page a 2 × 2 widget takes 4 of
+the 9 cells. The push button under the screen shows its page (Button 2: page 2), as do the ButtonBox actions **Next
+page** / **Previous page**. Click the screen on the box's face to set it up (or a push button on the face: **Page
+name:**, **Edit this page**): the page (also shown on the box while it's changed), its **Name** (here only: the page is
+all widgets) and **Grid**. Click an empty cell (dashed) for **Add a widget**, or a widget for its **Size** (across ×
+down from its top left), the arrows to move it, and **Remove**; a widget placed over others replaces them. The face
+shows the page live, as the box does.
+
+| Widget | Size | Shows |
+|---|---|---|
+| CPU, GPU, RAM, VRAM | 1 × 1 | the load large (CPU / GPU: clock and temperature; RAM / VRAM: used / total GB) and the last minute's graph |
+| CPU cores | 1 × 1 | every core's (thread's) load as a bar |
+| Disk | 1 × 1 | the busiest disk's active time; read (cyan) and write (red) MB/s and their graph |
+| Network | 1 × 1 | download large, upload under it, both graphed |
+| Temps | 1 × 1 | CPU (red) and GPU (green) temperatures and their graph |
+| Dashboard | 2 × 2 | shift lights (the game's, where it gives them), the gear, speed, revs, fuel, the pedals, lap, place, last and best laps |
+| Relative | 1 × 2 | the cars around yours on track (iRacing), time to you; red a lap ahead (lapping you), blue a lap behind, grey in the pits |
+| Position | 1 × 2 | your place (P5 / 22) and the field around you, the leader first, each car's time to you |
+| Inputs | 1 × 1 | throttle, brake, clutch as bars and a 5 s trace; the steering |
+| G-force | 1 × 1 | a dot in g rings with its last second as a trail; lateral and accel / brake g |
+| Tyres | 1 × 1 | each tyre's temperature, blue cold to red hot (Forza, ACC; iRacing doesn't send them while driving) |
+| Laps | 1 × 1 | the lap being driven, last and best, last against best |
+| Fuel | 1 × 1 | fuel left and laps left at the last laps' use |
+| Power | 1 × 1 | power (hp, or kW where metric), torque, boost and a 10 s graph (Forza) |
+
+The hardware widgets take Hardware → Performance's figures (it measures once a second anyway; nothing is measured
+twice): values ease from one second to the next and graphs slide smoothly, 10 frames a second. The SimEffects ones
+take the SimEffects profile in use's game, read only while a page showing one is on the box or the tab (shared with
+SimEffects' own tools), at up to 30 frames a second. Temperatures and speeds are as the region shows them (°F and mph
+where it isn't metric). Only what changed goes to the box (firmware 2.6), and a frame is drawn only once the box has
+drawn the last one, so nothing piles up or flickers; the box draws the whole page's pixels at its SPI clock (10 MHz
+for its long wires: a full page about a quarter of a second, `spi <MHz>` on the box makes it faster if the wires take
+it). Firmware before 2.6 gets the whole page once a second. Each profile has its own pages; a profile coming into use
+shows its first.
 
 Without the app (nothing heard for 12 s) the box shows its own test screen: the last input (pressed or let go), what's
 held, and "Waiting for Daisy's App"; the knob shows an analog clock and ignores turns and presses until the app is back.
@@ -73,16 +102,12 @@ box keeps which way each reads (firmware 2.5: every switch and knob is swapped a
 swap one back), for games and the app alike; the app has no setting of its own for it (the Invert boxes went in
 4.32.0l).
 
-Along the bottom of every page is a strip for the **4 push buttons** under the screen: the pages' names ("Page 2"
-when it has none), the page showing marked, each lit red while its button is held. Names reach the box and the knob a
-moment after the last key.
-
-In the **System** profile the screen has 3 pages: every switch (up / down) and knob (turn right, press, turn left),
+In the **System** profile the screen has 3 pages (with a strip of the 3 pages' names along the bottom): every switch (up / down) and knob (turn right, press, turn left),
 then the switches alone, then the knobs alone, lit red while held (cyan for a moment when a knob turns).
 
-Drawn here in the knob's look (black, cyan and navy, red for what's pressed) and sent to the box as pictures: each page,
-the same "lit", and where its buttons and lights are; the box lights them itself. It keeps them until it's
-switched off, and gets them again when the app finds it.
+Everything on it is drawn here in the knob's look (black, cyan and navy, red) and sent to the box as pictures; it
+keeps each page until it's switched off, and gets them again when the app finds it. The System pages go whole, with
+where their lights are (the box lights them itself).
 
 ### The round knob
 
@@ -128,10 +153,12 @@ each one, or on the port set in the tab. The same USB is the box's joystick (128
 | Box | `bbbox <firmware> joy <n>` | it's the box, with n joysticks |
 | Box | `d <input>` / `u <input>` | an input pressed / let go (`Button1`, `Toggle3Up`, `Knob2Left`, `Knob2Press`…; a knob's click is `d` then `u`) |
 | PC | `map clear`, `map <input> <joystick> <button>` …, `map end` | the profile's joystick buttons, sent on connecting and whenever the profile changes: the box presses those itself and keeps the map (so it works without the app) |
-| PC | `tpages <n>` | the touchscreen's pages (the profile's 4, or the System profile's 3) |
+| PC | `tpages <n>` | the screen's pages (the profile's 4, or the System profile's 3) |
 | PC | `timg <i> <bytes>`, `tlit <i> <bytes>` then the bytes | page i, and page i lit: 480 × 320, runs as the knob's |
 | PC | `tzones <i> <kind>,<arg>,<x>,<y>,<w>,<h> …` | page i's buttons (`c`, a cell) and lights (`l`, an input); `p` (a tab, before 4.32.0j) still works |
-| PC | `tshow <i>` | the page to show |
+| PC | `tshow <i>` | the page to show (2.6: black until it has one) |
+| PC | `tblit <i> <x> <y> <w> <h> <bytes>` then the bytes → `ok` | (2.6, widgets) a rectangle of page i, packed: a byte n, then n + 1 pixels as they are (n < 128) or one pixel for n − 127 of them; RGB565 big-endian, row by row; paced as a picture, `ok` once drawn (the next is sent then) |
+| PC | `spi <MHz>` → `spi <MHz>` | (2.6) the screens' SPI clock, kept by the box (10 by default) |
 | Box | `tap <page> <cell>`, `tpage <page>` | a button touched (its action is done here), a tab touched (none sent since 4.32.0j) |
 | Box | `more` | firmware 2.2 on: send the picture's next 2048 bytes (its USB port drops what comes faster) |
 | PC | `ping` → `pong` | every 5 s; 12 s without a line and the box shows its test screen |
@@ -197,8 +224,12 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | `KnobSync.cs` | The knob's pages (profiles, and the profile in use's functions) kept as the profiles are: drawn and sent only when they change; a page picked → the profile in use, a function → its action (`BoxEngine.Fire`); the firmware update |
 | `Firmware\knob.bin` | The knob's firmware (the ButtonBox repo's `firmware/knob`, built) |
 | `KnobLink.cs` | The knob's connection, USB or TCP (Core's `RetryGuard`); Search |
-| `TouchPage.cs` | A touchscreen page drawn (a page of buttons, the System profile's; normal and lit, with its zones), and as runs |
-| `TouchSync.cs` | The touchscreen's pages kept as the profile in use is: drawn and sent only when they change; a touch → its action |
+| `TouchPage.cs` | The System profile's pages drawn (normal and lit, with their zones), and as runs |
+| `TouchSync.cs` | The screen's pages kept as the profile in use is: the System pages drawn and sent when they change; the page showing; the widget page to `LiveScreen` |
+| `Widgets/LiveScreen.cs` | The widget page showing, live: each widget drawn on its own thread at its frame rate, only what changed packed and sent (`tblit`), a frame only once the box took the last; the tab's picture |
+| `Widgets/WidgetCatalog.cs` | Every widget (id, group, name, size) and a widget's place on the screen |
+| `Widgets/WidgetDraw.cs` | `LiveData` (the frame's figures), `LiveWidget`, and the look (`WDraw`: tile, title, graph, bars, times) |
+| `Widgets/HardwareWidgets.cs`, `Widgets/SimWidgets.cs` | The widgets, from Core's `HardwareFeed` (Performance's samples) and `SimFeed` (SimEffects' telemetry: `Telemetry/LiveBridge.cs` there) |
 | `IconLibrary.cs`, `IconPickerWindow.cs` (`DaisysApp.Controllers/Icons/`) | The icon library (Button2Key Remote's until 4.29.1b) |
 | `BoxLink.cs` | Finding the box and talking to it (Core's `SerialPorts`, moved from SimEffects → Arduino in 4.29.1a) |
 | `BindingWindow.cs`, `ActionRunner.cs`, `KeyCatalog.cs`, `KeyPicker.cs` (`DaisysApp.Controllers/Actions/`) | Button2Key's, shared: what an input does, and doing it. The window's `joysticks` adds Press a joystick button (`ActionKind.Joystick`, which `ActionRunner` leaves to the device) |

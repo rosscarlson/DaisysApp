@@ -3,6 +3,17 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0a** (local)
+- **Gaming → ButtonBox: the screen is a status screen of widgets** (no touch buttons). Each of a profile's 4 pages is
+  a grid (1–4 × 1–4) of widgets, each filling the cells it covers. **Hardware:** CPU, GPU, RAM, VRAM, CPU cores,
+  Disk, Network, Temps, each a big figure and the last minute's graph moving smoothly. **SimEffects:** Dashboard
+  (the whole screen: shift lights, gear, speed, revs, pedals, lap, place, laps), Relative (the cars around you on
+  track, iRacing), Position, Inputs, G-force, Tyres, Laps, Fuel, Power. The face in the tab shows the page live; click
+  a cell to add a widget, a widget to size, move or remove it.
+- Hardware → Performance's figures and SimEffects' telemetry are shared with other modules (nothing is measured or
+  read twice; SimEffects reads the game for the box only while a page of its widgets is showing). The box (firmware
+  2.6) is sent only what changed, and the next frame only once it has drawn the last.
+
 **4.32.0n** (local)
 - **Gaming → ButtonBox shows what's used on the box live:** a switch's hole shows ▲ or ▼ while it's held, a knob has a
   pointer that turns with it (a click at a time) and fills while pressed, and the binding being used is lit: bold blue

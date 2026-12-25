@@ -86,7 +86,21 @@ public sealed class BoxProfile
     {
         while (Screens.Count < PageCount) Screens.Add(new TouchScreen());
         for (int i = 0; i < Screens.Count; i++)
-            if (Screens[i].Name == "Buttons" || Screens[i].Name == $"Page {i + 1}") Screens[i].Name = "";
+        {
+            var s = Screens[i];
+            if (s.Name == "Buttons" || s.Name == $"Page {i + 1}") s.Name = "";
+            // a page of buttons before 4.33.0a (4 × 3 by default): a status page's 2 × 2
+            if (s.Widgets.Count == 0 && (s.Columns > TouchScreen.MaxColumns || s.Rows > TouchScreen.MaxRows || (s.Columns == 4 && s.Rows == 3))) { s.Columns = 2; s.Rows = 2; }
+            s.Columns = Math.Clamp(s.Columns, 1, TouchScreen.MaxColumns);
+            s.Rows = Math.Clamp(s.Rows, 1, TouchScreen.MaxRows);
+            foreach (var w in s.Widgets)
+            {
+                w.W = Math.Clamp(w.W, 1, s.Columns);
+                w.H = Math.Clamp(w.H, 1, s.Rows);
+                w.Col = Math.Clamp(w.Col, 0, s.Columns - w.W);
+                w.Row = Math.Clamp(w.Row, 0, s.Rows - w.H);
+            }
+        }
         return this;
     }
 
@@ -124,17 +138,36 @@ public sealed class KnobFunction
     public J2KAction? Right { get; set; }
 }
 
-/// <summary>One of a profile's touchscreen pages: a grid of buttons, each a Button2Key action (pressed for a moment
-/// when it's touched).</summary>
+/// <summary>One of a profile's screen pages (since 4.33.0a a status page): a grid, and widgets placed on it, each
+/// filling the cells it covers.</summary>
 public sealed class TouchScreen
 {
-    /// <summary>Optional: shown at the top of the page and on the strip (none: no header, "Page 2" on the strip).</summary>
-    public string Name { get; set; } = "";
-    public int Columns { get; set; } = 4;
-    public int Rows { get; set; } = 3;
+    public const int MaxColumns = 4, MaxRows = 4;
 
-    /// <summary>By cell, left to right then down (0 = top left).</summary>
+    /// <summary>Optional: its name in the tab ("Page 2" if none).</summary>
+    public string Name { get; set; } = "";
+    public int Columns { get; set; } = 2;
+    public int Rows { get; set; } = 2;
+
+    /// <summary>(since 4.33.0a) The widgets on it.</summary>
+    public List<PlacedWidget> Widgets { get; set; } = new();
+
+    /// <summary>Before 4.33.0a, its touch buttons by cell (kept so older files still read; not shown any more).</summary>
     public Dictionary<int, TouchButton> Buttons { get; set; } = new();
+
+    /// <summary>The widget covering a cell, or null.</summary>
+    public PlacedWidget? At(int col, int row) => Widgets.LastOrDefault(w => col >= w.Col && col < w.Col + w.W && row >= w.Row && row < w.Row + w.H);
+}
+
+/// <summary>(since 4.33.0a) A widget on a page: its kind (<c>Widgets/WidgetCatalog</c>), the cell at its top left, and
+/// the cells it covers across and down.</summary>
+public sealed class PlacedWidget
+{
+    public string Kind { get; set; } = "";
+    public int Col { get; set; }
+    public int Row { get; set; }
+    public int W { get; set; } = 1;
+    public int H { get; set; } = 1;
 }
 
 public sealed class TouchButton

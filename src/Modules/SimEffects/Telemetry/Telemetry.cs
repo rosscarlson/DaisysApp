@@ -166,7 +166,15 @@ public sealed class TelemetryFrame
 /// <summary>One car of <see cref="Standings"/>: its place, number, driver, and how far it is behind the car ahead of it
 /// (seconds; NaN: the leader, or not known; <see cref="LapsDown"/> laps when it's a lap or more), yours or not, in the
 /// pits or not.</summary>
-public sealed record Racer(int Place, string Number, string Name, float Interval, int LapsDown, bool Me, bool InPits);
+public sealed record Racer(int Place, string Number, string Name, float Interval, int LapsDown, bool Me, bool InPits)
+{
+    /// <summary>(since 4.33.0a, the ButtonBox's Relative) Laps done plus the place on this one (-1: not on track),
+    /// iRacing's estimate of the seconds from the line to where it is, and its class's lap (0: not known).</summary>
+    public float Distance { get; init; } = -1;
+    public float Est { get; init; }
+    public float EstLap { get; init; }
+    public string CarClass { get; init; } = "";
+}
 
 /// <summary>The field in order, made new each time (so a frame can keep it as it is): in a race by where each car is
 /// on track, the gaps the time between one car and the next; outside one (practice, qualifying) by the game's places,

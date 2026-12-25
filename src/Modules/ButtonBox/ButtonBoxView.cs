@@ -23,6 +23,8 @@ internal sealed class ButtonBoxView : UserControl
     private readonly BoxEngine engine;
     private readonly KnobSync knob;
     private readonly TouchSync touch;
+    // (since 4.33.0a) the widget page showing, as the box shows it (drawn live)
+    private readonly System.Windows.Media.Imaging.WriteableBitmap preview = new(TouchPage.W, TouchPage.H, 96, 96, PixelFormats.Bgra32, null);
     private List<BoxProfile> profiles;
 
     private readonly ToggleButton onOff = new() { MinWidth = 70, Padding = new Thickness(12, 4, 12, 4) };
@@ -145,7 +147,7 @@ internal sealed class ButtonBoxView : UserControl
         grid.Children.Add(rightScroll);
         Content = grid;
 
-        Ui.Every(this, 40, Tick, shown: on => { if (on) Render(); else SetTabPause(false); });
+        Ui.Every(this, 40, Tick, shown: on => { touch.Live.Previewing = on; if (on) Render(); else SetTabPause(false); });
         engine.ActiveChanged += () => { knob.Update(this.profiles); touch.Update(this.profiles); touchPage = 0; if (IsVisible) Render(); };
         engine.Link.Changed += ShowStatus;
         knob.Link.Changed += ShowStatus;
@@ -394,6 +396,7 @@ internal sealed class ButtonBoxView : UserControl
             else row.Background = Brushes.Transparent;
         }
         activity.Text = engine.LastSent is { } sent ? F("Last sent: {0} at {1:T}", sent, engine.LastSentAt) : "";
+        touch.Live.UpdatePreview(preview);
     }
 
     /// <summary>An input's line under its control: bold in the accent colour while it's used.</summary>
@@ -506,54 +509,79 @@ internal sealed class ButtonBoxView : UserControl
         face.Children.Add(round);
     }
 
-    /// <summary>The touchscreen as it is on the box: the page being changed (the one showing there); click a tab for
-    /// another page, a button to change it.</summary>
+    /// <summary>The screen as it is on the box: the page being changed (the one showing there), live; click a cell for
+    /// its widget (or to place one), and, on the System profile, a page's name along the bottom for that page.</summary>
     private FrameworkElement TouchFace()
     {
         const double w = 368, h = w * TouchPage.H / TouchPage.W;
         var p = Showing;
-        if (touchPage >= (p.IsSystem ? TouchPage.SystemPages.Length : Math.Min(BoxProfile.PageCount, p.Screens.Count))) touchPage = 0;
+        int pages = p.IsSystem ? TouchPage.SystemPages.Length : BoxProfile.PageCount;
+        if (touchPage >= pages) touchPage = 0;
         var box = new Grid { Width = w + 8, Height = h + 8, Margin = new Thickness(0, 4, 0, 14), HorizontalAlignment = HorizontalAlignment.Center,
-            Cursor = Cursors.Hand, ToolTip = p.IsSystem ? T("The touchscreen: what's pressed lights up; click a page's name along the bottom for that page") : T("The touchscreen: click a button to change it, a page's name along the bottom for that page") };
+            Cursor = Cursors.Hand, ToolTip = p.IsSystem ? T("The screen: what's pressed lights up; click a page's name along the bottom for that page") : T("The screen: click a widget to change it, or an empty cell to add one") };
         var frame = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(selected == TouchId ? 3 : 1), Background = Brushes.Black };
         frame.SetResourceReference(Border.BorderBrushProperty, selected == TouchId ? "AccentBrush" : "CardBorderBrush");
         box.Children.Add(frame);
-        var pic = touch.Picture(touchPage);
-        var canvas = new Canvas { Width = w, Height = h, ClipToBounds = true };
-        if (pic != null) canvas.Children.Add(new Image { Source = pic.Normal, Width = w, Height = h });
+        var canvas = new Canvas { Width = w, Height = h, ClipToBounds = true, Background = Brushes.Transparent };
         double k = w / TouchPage.W;
-        if (selected == TouchId && touchCell >= 0 && !p.IsSystem && touchPage < p.Screens.Count)
+        if (p.IsSystem)
         {
-            var r = TouchPage.CellArea(p.Screens[touchPage], touchCell);
-            var mark = new Rectangle { Width = r.Width * k + 4, Height = r.Height * k + 4, StrokeThickness = 2, RadiusX = 6, RadiusY = 6 };
-            mark.SetResourceReference(Shape.StrokeProperty, "AccentBrush");
-            Canvas.SetLeft(mark, r.X * k - 2);
-            Canvas.SetTop(mark, r.Y * k - 2);
-            canvas.Children.Add(mark);
+            if (touch.Picture(touchPage) is { } pic) canvas.Children.Add(new Image { Source = pic.Normal, Width = w, Height = h });
+        }
+        else
+        {
+            p.Normalize();
+            var screen = p.Screens[touchPage];
+            canvas.Children.Add(new Image { Source = preview, Width = w, Height = h });
+            // the grid's empty cells, outlined (only here, not on the box)
+            for (int row = 0; row < screen.Rows; row++)
+                for (int col = 0; col < screen.Columns; col++)
+                {
+                    if (screen.At(col, row) != null) continue;
+                    var r = WidgetCatalog.Cell(screen, col, row);
+                    var cell = new Rectangle { Width = r.Width * k, Height = r.Height * k, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 3 }, RadiusX = 4, RadiusY = 4 };
+                    cell.SetResourceReference(Shape.StrokeProperty, "CardBorderBrush");
+                    Canvas.SetLeft(cell, r.X * k);
+                    Canvas.SetTop(cell, r.Y * k);
+                    canvas.Children.Add(cell);
+                }
+            if (selected == TouchId && touchCell >= 0)
+            {
+                int col = touchCell % screen.Columns, row = touchCell / screen.Columns;
+                var r = screen.At(col, row) is { } wd ? WidgetCatalog.Area(screen, wd) : WidgetCatalog.Cell(screen, col, row);
+                var mark = new Rectangle { Width = r.Width * k + 4, Height = r.Height * k + 4, StrokeThickness = 2, RadiusX = 6, RadiusY = 6 };
+                mark.SetResourceReference(Shape.StrokeProperty, "AccentBrush");
+                Canvas.SetLeft(mark, r.X * k - 2);
+                Canvas.SetTop(mark, r.Y * k - 2);
+                canvas.Children.Add(mark);
+            }
         }
         canvas.HorizontalAlignment = HorizontalAlignment.Center;
         canvas.VerticalAlignment = VerticalAlignment.Center;
         box.Children.Add(canvas);
         AutomationProperties.SetName(box, T("Touchscreen"));
-        canvas.Background = Brushes.Transparent;
         canvas.MouseLeftButtonDown += (_, e) =>
         {
             var at = e.GetPosition(canvas);
             double x = at.X / k, y = at.Y / k;
             selected = TouchId;
-            if (y >= TouchPage.StripY)
+            if (p.IsSystem)
             {
-                touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)BoxProfile.PageCount)), 0, p.IsSystem ? TouchPage.SystemPages.Length - 1 : BoxProfile.PageCount - 1);
-                touchCell = -1;
-                touch.Show(touchPage);
+                if (y >= TouchPage.StripY)
+                {
+                    touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)BoxProfile.PageCount)), 0, TouchPage.SystemPages.Length - 1);
+                    touch.Show(touchPage);
+                }
             }
-            else if (!p.IsSystem && touchPage < p.Screens.Count)
+            else
             {
                 var s = p.Screens[touchPage];
-                int cells = Math.Clamp(s.Columns, 1, 8) * Math.Clamp(s.Rows, 1, 6);
-                touchCell = Enumerable.Range(0, cells).FirstOrDefault(c => TouchPage.CellArea(s, c).Contains(x, y), -1);
+                int col = Math.Clamp((int)(x / (TouchPage.W / (double)s.Columns)), 0, s.Columns - 1);
+                int row = Math.Clamp((int)(y / (TouchPage.H / (double)s.Rows)), 0, s.Rows - 1);
+                // a widget: its top left cell
+                if (s.At(col, row) is { } wd) { col = wd.Col; row = wd.Row; }
+                touchCell = row * s.Columns + col;
                 touch.Show(touchPage);
-                if (e.ClickCount == 2 && touchCell >= 0) { EditTouchAction(p, s, touchCell); return; }
             }
             DrawFace();
             ShowDetails();
@@ -561,18 +589,18 @@ internal sealed class ButtonBoxView : UserControl
         return box;
     }
 
-    /// <summary>The touchscreen's pages in this profile, and the button picked on one.</summary>
+    /// <summary>The screen's pages in this profile: each a grid, and the widgets on it (since 4.33.0a).</summary>
     private void ShowTouch(BoxProfile p)
     {
         var s = new StackPanel();
-        s.Children.Add(Ui.Header(T("Touchscreen")));
+        s.Children.Add(Ui.Header(T("Screen")));
         if (p.IsSystem)
         {
             var sys = Ui.Choice(TouchPage.SystemPages.Select((x, i) => (F("Button {0}: {1}", i + 1, x), i)), Math.Min(touchPage, TouchPage.SystemPages.Length - 1),
                 v => { touchPage = v; touch.Show(v); Render(); }, 240);
             AutomationProperties.SetName(sys, T("Page"));
             s.Children.Add(sys);
-            s.Children.Add(Ui.Note(T("In the System profile the touchscreen shows the box's inputs, lit while they're used: all of them (Button 1), the switches (Button 2), the knobs (Button 3). On the switches' or knobs' page, move a switch or turn a knob, then press knob 8: it's inverted in the box itself, so it stays right without the app too."), 10));
+            s.Children.Add(Ui.Note(T("In the System profile the screen shows the box's inputs, lit while they're used: all of them (Button 1), the switches (Button 2), the knobs (Button 3). On the switches' or knobs' page, move a switch or turn a knob, then press knob 8: it's inverted in the box itself, so it stays right without the app too."), 10));
             details.Child = s;
             return;
         }
@@ -583,73 +611,103 @@ internal sealed class ButtonBoxView : UserControl
         AutomationProperties.SetName(page, T("Page"));
         s.Children.Add(page);
         var screen = p.Screens[touchPage];
-        s.Children.Add(Field(T("Name"), screen.Name, T("Optional: shown across the top of the page and on the strip (empty: \"Page 2\")"), v => screen.Name = v.Trim(), p));
+        s.Children.Add(Field(T("Name"), screen.Name, T("Optional: its name here (empty: \"Page 2\")"), v => screen.Name = v.Trim(), p));
         var size = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        size.Children.Add(new TextBlock { Text = T("Columns"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
-        var cols = Ui.Choice(Enumerable.Range(1, 8).Select(n => (n.ToString(), n)), Math.Clamp(screen.Columns, 1, 8), v => { screen.Columns = v; touchCell = -1; Save(p); Render(); }, 60);
+        size.Children.Add(new TextBlock { Text = T("Grid"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+        var cols = Ui.Choice(Enumerable.Range(1, TouchScreen.MaxColumns).Select(n => (n.ToString(), n)), screen.Columns, v => { screen.Columns = v; touchCell = -1; p.Normalize(); Save(p); Render(); }, 56);
+        cols.ToolTip = T("Columns");
         AutomationProperties.SetName(cols, T("Columns"));
         size.Children.Add(cols);
-        size.Children.Add(new TextBlock { Text = T("Rows"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 6, 0) });
-        var rows = Ui.Choice(Enumerable.Range(1, 6).Select(n => (n.ToString(), n)), Math.Clamp(screen.Rows, 1, 6), v => { screen.Rows = v; touchCell = -1; Save(p); Render(); }, 60);
+        size.Children.Add(new TextBlock { Text = "×", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0) });
+        var rows = Ui.Choice(Enumerable.Range(1, TouchScreen.MaxRows).Select(n => (n.ToString(), n)), screen.Rows, v => { screen.Rows = v; touchCell = -1; p.Normalize(); Save(p); Render(); }, 56);
+        rows.ToolTip = T("Rows");
         AutomationProperties.SetName(rows, T("Rows"));
         size.Children.Add(rows);
         s.Children.Add(size);
 
-        if (touchCell < 0)
+        if (touchCell < 0 || touchCell >= screen.Columns * screen.Rows)
         {
-            s.Children.Add(Ui.Note(T("Click a button on the screen to set what it does."), 14));
+            s.Children.Add(Ui.Note(T("Click a cell on the screen to add a widget there, or a widget to change it."), 14));
             details.Child = s;
             return;
         }
-        screen.Buttons.TryGetValue(touchCell, out var b);
+        int col = touchCell % screen.Columns, row = touchCell / screen.Columns;
         var box = new StackPanel { Margin = new Thickness(0, 16, 0, 0) };
-        box.Children.Add(Ui.Header(F("Button {0}", touchCell + 1)));
-        int cell = touchCell;
-        TouchButton Get() => screen.Buttons.TryGetValue(cell, out var x) ? x : screen.Buttons[cell] = new TouchButton();
-        box.Children.Add(Field(T("Name"), b?.Name ?? "", T("Its name on the touchscreen"), v => Get().Name = v, p, top: 4));
-        var icon = Small(b?.Icon is { } ic ? F("Icon: {0}", ic) : T("Icon…"), () =>
+        var placed = screen.At(col, row);
+        if (placed == null)
         {
-            var w = new IconPickerWindow(b?.Icon, Ui.Brush("#1EB2E6"), Brushes.Black) { Owner = Window.GetWindow(this) };
-            if (w.ShowDialog() != true) return;
-            Get().Icon = w.Result;
+            box.Children.Add(Ui.Header(T("Add a widget")));
+            foreach (var group in WidgetCatalog.All.GroupBy(k => k.Group))
+            {
+                box.Children.Add(new TextBlock { Text = group.Key, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
+                var list = new WrapPanel();
+                foreach (var kind in group)
+                {
+                    var add = Small(kind.Name, () =>
+                    {
+                        // its size, as much of it as fits from this cell
+                        var wd = new PlacedWidget { Kind = kind.Id, Col = col, Row = row, W = Math.Min(kind.W, screen.Columns - col), H = Math.Min(kind.H, screen.Rows - row) };
+                        screen.Widgets.RemoveAll(o => Overlap(o, wd));
+                        screen.Widgets.Add(wd);
+                        Save(p);
+                        Render();
+                    }, F("{0} × {1}", kind.W, kind.H));
+                    add.Margin = new Thickness(0, 0, 6, 6);
+                    list.Children.Add(add);
+                }
+                box.Children.Add(list);
+            }
+            s.Children.Add(box);
+            details.Child = s;
+            return;
+        }
+        var info = WidgetCatalog.Find(placed.Kind);
+        box.Children.Add(Ui.Header(info?.Name ?? placed.Kind));
+        var sizeRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+        sizeRow.Children.Add(new TextBlock { Text = T("Size"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+        var sizes = new List<(string, (int, int))>();
+        for (int hh = 1; hh <= screen.Rows - placed.Row; hh++)
+            for (int ww = 1; ww <= screen.Columns - placed.Col; ww++)
+                sizes.Add((F("{0} × {1}", ww, hh), (ww, hh)));
+        var pick = Ui.Choice(sizes, (placed.W, placed.H), v =>
+        {
+            placed.W = v.Item1;
+            placed.H = v.Item2;
+            screen.Widgets.RemoveAll(o => o != placed && Overlap(o, placed));
             Save(p);
             Render();
-        });
-        icon.HorizontalAlignment = HorizontalAlignment.Left;
-        icon.Margin = new Thickness(0, 8, 0, 0);
-        box.Children.Add(icon);
-        var row = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        var change = Small(T("Change…"), () => EditTouchAction(p, screen, cell));
-        DockPanel.SetDock(change, Dock.Right);
-        row.Children.Add(change);
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = T("Touched"), FontWeight = FontWeights.SemiBold });
-        text.Children.Add(new TextBlock { Text = b?.Action is { IsEmpty: false } a ? BoxEngine.Describe(a) : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
-        row.Children.Add(text);
-        box.Children.Add(row);
-        if (b != null)
+        }, 90);
+        pick.ToolTip = T("The cells it covers, across × down, from its top left");
+        AutomationProperties.SetName(pick, T("Size"));
+        sizeRow.Children.Add(pick);
+        box.Children.Add(sizeRow);
+        var tools = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        void Move(int dc, int dr)
         {
-            var clear = Small(T("Clear this button"), () => { screen.Buttons.Remove(cell); Save(p); Render(); });
-            clear.HorizontalAlignment = HorizontalAlignment.Left;
-            clear.Margin = new Thickness(0, 10, 0, 0);
-            box.Children.Add(clear);
+            placed.Col = Math.Clamp(placed.Col + dc, 0, screen.Columns - placed.W);
+            placed.Row = Math.Clamp(placed.Row + dr, 0, screen.Rows - placed.H);
+            screen.Widgets.RemoveAll(o => o != placed && Overlap(o, placed));
+            touchCell = placed.Row * screen.Columns + placed.Col;
+            Save(p);
+            Render();
         }
+        tools.Children.Add(Small("\uE76B", () => Move(-1, 0), T("Left"), icon: true, enabled: placed.Col > 0));
+        tools.Children.Add(Small("\uE70E", () => Move(0, -1), T("Up"), icon: true, enabled: placed.Row > 0));
+        tools.Children.Add(Small("\uE70D", () => Move(0, 1), T("Down"), icon: true, enabled: placed.Row + placed.H < screen.Rows));
+        tools.Children.Add(Small("\uE76C", () => Move(1, 0), T("Right"), icon: true, enabled: placed.Col + placed.W < screen.Columns));
+        var remove = Small(T("Remove"), () => { });
+        ConfirmButton.Arm(remove, () => { screen.Widgets.Remove(placed); Save(p); Render(); });
+        remove.Margin = new Thickness(12, 0, 0, 0);
+        tools.Children.Add(remove);
+        box.Children.Add(tools);
+        if (info?.Group == T("SimEffects")) box.Children.Add(Ui.Note(T("From the SimEffects profile in use's game."), 10));
+        else box.Children.Add(Ui.Note(T("From Hardware → Performance."), 10));
         s.Children.Add(box);
         details.Child = s;
     }
 
-    /// <summary>What a touchscreen button does (Button2Key's window; a touch is a short press).</summary>
-    private void EditTouchAction(BoxProfile p, TouchScreen screen, int cell)
-    {
-        screen.Buttons.TryGetValue(cell, out var b);
-        var w = new BindingWindow(F("{0} — {1}", screen.Name, b is { Name.Length: > 0 } ? b.Name : F("Button {0}", cell + 1)), b?.Action?.Clone(), profiles.Select(x => x.Name), Choice, commands: BoxEngine.Commands)
-            { Owner = Window.GetWindow(this) };
-        if (w.ShowDialog() != true) return;
-        if (!screen.Buttons.TryGetValue(cell, out b)) screen.Buttons[cell] = b = new TouchButton();
-        b.Action = w.Result;
-        Save(p);
-        Render();
-    }
+    private static bool Overlap(PlacedWidget a, PlacedWidget b) =>
+        a.Col < b.Col + b.W && b.Col < a.Col + a.W && a.Row < b.Row + b.H && b.Row < a.Row + a.H;
 
     /// <summary>A knob page, round as on the knob.</summary>
     private static FrameworkElement Round(System.Windows.Media.Imaging.BitmapSource picture, double size, Thickness margin) =>
@@ -793,12 +851,12 @@ internal sealed class ButtonBoxView : UserControl
         {
             p.Normalize();
             var screen = p.Screens[c.Number - 1];
-            s.Children.Add(Ui.Note(F("Shows page {0} of the touchscreen.", c.Number), 4));
+            s.Children.Add(Ui.Note(F("Shows page {0} of the screen.", c.Number), 4));
             var labelRow = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
             var label = new TextBlock { Text = T("Page name:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             DockPanel.SetDock(label, Dock.Left);
             labelRow.Children.Add(label);
-            var name = new TextBox { Text = screen.Name, ToolTip = T("Optional: shown across the top of the page and on the strip along the bottom (empty: \"Page 2\")") };
+            var name = new TextBox { Text = screen.Name, ToolTip = T("Optional: its name here (empty: \"Page 2\")") };
             AutomationProperties.SetName(name, T("Page name"));
             var typing = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             typing.Tick += (_, _) =>

@@ -350,7 +350,8 @@ internal sealed partial class IRacingSource : ITelemetrySource
                 }
                 else if (!race && a.Best > 0 && c.Best > 0) gap = Math.Max(0, c.Best - a.Best);
             }
-            racers.Add(new Racer(i + 1, c.D.Number, c.D.Name, gap, down, c.Idx == me, c.Pits));
+            racers.Add(new Racer(i + 1, c.D.Number, c.D.Name, gap, down, c.Idx == me, c.Pits)
+                { Distance = c.Pct >= 0 ? c.Lap + c.Pct : -1, Est = c.Est, EstLap = c.D.EstLap > 0 ? c.D.EstLap : myLap });
         }
         return new Standings(racers, race);
     }

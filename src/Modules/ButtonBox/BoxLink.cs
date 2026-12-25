@@ -30,6 +30,9 @@ internal sealed class BoxLink : IDisposable
     private static readonly Logging.Logger log = Logging.Log.Here;
 
     private readonly ConcurrentQueue<byte[]> outbox = new();
+    // (since 4.33.0a) the live widgets' messages: written after the rest, counted until they're on the box
+    private readonly ConcurrentQueue<byte[]> live = new();
+    private int livePending;
     private readonly AutoResetEvent wake = new(false);
     private readonly SynchronizationContext? ui = SynchronizationContext.Current;
     private readonly IDisposable deviceWatch;
@@ -105,6 +108,23 @@ internal sealed class BoxLink : IDisposable
         wake.Set();
     }
 
+    /// <summary>(since 4.33.0a) A live widget's message (<c>tblit</c>, or a whole page for firmware before 2.6): after
+    /// anything else queued, the box's <c>ok</c> awaited for each (2.6).</summary>
+    public void SendLive(byte[] data)
+    {
+        if (Port == null) return;
+        Interlocked.Increment(ref livePending);
+        live.Enqueue(data);
+        wake.Set();
+    }
+
+    /// <summary>Live messages not on the box yet: the widgets draw the next frame only when this is 0 (nothing piles
+    /// up, whatever the box's speed).</summary>
+    public int LivePending => Volatile.Read(ref livePending);
+
+    /// <summary>Firmware 2.6 on: <c>tblit</c>, a packed rectangle of a page, answered <c>ok</c>.</summary>
+    public bool Blits => Version.TryParse(Firmware, out var v) && v >= new Version(2, 6);
+
     private void Run()
     {
         var buffer = new byte[512];
@@ -121,6 +141,11 @@ internal sealed class BoxLink : IDisposable
             try
             {
                 while (outbox.TryDequeue(out var data)) Write(data, buffer, line);
+                while (outbox.IsEmpty && live.TryDequeue(out var data))
+                {
+                    try { Write(data, buffer, line); }
+                    finally { Interlocked.Decrement(ref livePending); }
+                }
                 if (Environment.TickCount64 - pinged > 5000) { link.Write("ping\n"u8.ToArray()); pinged = Environment.TickCount64; }
                 Take(link.Read(buffer), buffer, line);
             }
@@ -141,21 +166,28 @@ internal sealed class BoxLink : IDisposable
             char c = (char)buffer[i];
             if (c is '\n' or '\r')
             {
-                if (line.Length > 0) { if (line.ToString() == "more") mores++; else Handle(line.ToString()); }
+                if (line.Length > 0)
+                {
+                    string l = line.ToString();
+                    if (l == "more") mores++;
+                    else if (l == "ok") oks++;
+                    else Handle(l);
+                }
                 line.Clear();
             }
             else if (line.Length < 200) line.Append(c);
         }
     }
 
-    private int mores;
+    private int mores, oks;
 
     /// <summary>Writes a message: a picture (a <c>timg</c> / <c>tlit</c> line and its bytes) to firmware 2.2 on in
     /// pieces, each after the box's "more"; anything else in pieces of 4096 (each write may take up to a second).</summary>
     private void Write(byte[] data, byte[] buffer, StringBuilder line)
     {
         int head = Array.IndexOf(data, (byte)'\n') + 1;
-        bool picture = Paced && head > 0 && head < data.Length && (data.AsSpan().StartsWith("timg "u8) || data.AsSpan().StartsWith("tlit "u8));
+        bool blit = data.AsSpan().StartsWith("tblit "u8);
+        bool picture = Paced && head > 0 && head < data.Length && (data.AsSpan().StartsWith("timg "u8) || data.AsSpan().StartsWith("tlit "u8) || blit);
         if (!picture)
         {
             for (int at = 0; at < data.Length; at += 4096) link!.Write(data[at..Math.Min(data.Length, at + 4096)]);
@@ -176,6 +208,15 @@ internal sealed class BoxLink : IDisposable
             }
             link.Write(data[at..Math.Min(data.Length, at + Chunk)]);
         }
+        if (!blit) return;
+        // (2.6) drawn before the next: the panel's draw is the slow part
+        long by = Environment.TickCount64 + 2000;
+        while (oks == 0)
+        {
+            if (Environment.TickCount64 > by) { log.Debug(() => "Box: no ok for a live picture"); return; }
+            Take(link.Read(buffer), buffer, line);
+        }
+        oks--;
     }
 
     /// <summary>Firmware 2.2 on: pictures go a piece at a time.</summary>
@@ -218,7 +259,7 @@ internal sealed class BoxLink : IDisposable
                 int joy = f.Length > 3 && f[2] == "joy" && int.TryParse(f[3], out int j) ? j : 1;
                 Joysticks = Math.Clamp(joy, 1, 16);
                 link = s;
-                mores = 0;
+                mores = oks = 0;
                 Port = p.Port;
                 Problem = null;
                 Connection++;
@@ -244,6 +285,7 @@ internal sealed class BoxLink : IDisposable
         link = null;
         Port = null;
         outbox.Clear();
+        while (live.TryDequeue(out _)) Interlocked.Decrement(ref livePending);
         Raise();
     }
 

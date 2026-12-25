@@ -169,6 +169,7 @@ if `ToolSwitches.IsOn(moduleId, toolId)`. Switches take effect at the next start
   `RetryGuard` for anything that connects again by itself after a failure (longer waits each time, a warning, a limit:
   nothing may retry for ever, fast; since 4.17.28); `DailyLog` for a history kept a file a day; Windows' calls from `Shared.Win32.Native` (`HighResTimer.Hold()` for a
   1 ms timer).
+- **Another module's live figures**: Core's `Shared/LiveFeeds`: `HardwareFeed` (Hardware → Performance's samples, once a second) and `SimFeed` (SimEffects' telemetry, while `Want()` is held); never measure them again.
 - **Watching for a game**: `RunningPrograms.Watch(changed)` (told only when a program starts or ends), `GameSwitch`
   for "on when the game starts, off only if the game switched it on", `Ui.ProgramList(list, save)` for the list to
   edit (`rows: 3` scrolls after 3, `runningInBox: true` drops the running programs down under its box); devices coming and going: `DeviceChanges.OnSettled(...)`.

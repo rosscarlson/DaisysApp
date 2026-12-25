@@ -59,6 +59,8 @@ public sealed class SimEffectsApplet : AppletGroup
         Add(Analysis, T("Analysis"), "", () => new AnalysisApplet());
         Add(Recordings, T("Recordings"), "", () => new RecordingsApplet());
         HeaderRight = ProfilesApplet.Picker();
+        // (since 4.33.0a) the game's telemetry for other modules (the ButtonBox's widgets), read while one wants it
+        Telemetry.LiveBridge.Start();
         if (hub != null)
         {
             // Notify shows while some Arduino has its lights

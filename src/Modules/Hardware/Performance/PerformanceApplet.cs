@@ -31,7 +31,16 @@ public sealed class PerformanceApplet : IApplet
         widgets = new WidgetManager(monitor, settings);
         view = new PerformanceView(monitor, log, limits, settings, pings, speed, GpuPrefs.Shared);
         settingsView = new PerformanceSettingsView(settings, log, monitor);
+        // (since 4.33.0a) each second for other modules too (the ButtonBox's widgets), not measured again there
+        monitor.Sampled += s => DaisysApp.Shared.Live.HardwareFeed.Publish(Reading(s, monitor.Info));
     }
+
+    private static DaisysApp.Shared.Live.HardwareReading Reading(PerfSample s, SystemInfo info) => new(s.Time,
+        s[Metric.Cpu], s[Metric.CpuClock], s[Metric.CpuTemp], s[Metric.CpuPower],
+        s[Metric.Gpu], s[Metric.GpuClock], s[Metric.GpuTemp], s[Metric.GpuPower],
+        s[Metric.Ram], s[Metric.RamUsed], info.RamBytes / MetricInfo.GB, s[Metric.Vram], s[Metric.VramUsed], info.VramBytes / MetricInfo.GB,
+        s[Metric.DiskRead], s[Metric.DiskWrite], s[Metric.DiskActive], s.BusiestDisk,
+        s[Metric.NetDown], s[Metric.NetUp], s.Cores);
 
     public FrameworkElement View => view;
     public FrameworkElement? SettingsView => settingsView;

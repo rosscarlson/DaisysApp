@@ -3,10 +3,10 @@ using System.Text.Json;
 namespace DaisysApp.Applets.ButtonBox;
 
 /// <summary>
-/// Keeps the box's touchscreen as the profile in use is: its pages of buttons, or the System profile's page of every
-/// input (<see cref="TouchPage"/>), each drawn and sent only when what's on it changed (all of them on connecting; the
-/// box keeps them until it's switched off). A button touched comes back as <c>tap</c> → its action. A profile coming
-/// into use shows its first page; a push button under the screen its page (Button 2: page 2), as do
+/// Keeps the box's screen as the profile in use is: its pages of widgets, live (since 4.33.0a, <see cref="Live"/>: only
+/// the page showing is drawn), or the System profile's pages of every input (<see cref="TouchPage"/>), each drawn and
+/// sent only when what's on it changed (all of them on connecting; the box keeps them until it's switched off). A
+/// profile coming into use shows its first page; a push button under the screen its page (Button 2: page 2), as do
 /// <see cref="Step"/> (Next / Previous page). On the UI thread.
 /// </summary>
 internal sealed class TouchSync
@@ -30,10 +30,14 @@ internal sealed class TouchSync
     /// <summary>The page showing changed (touched on the box).</summary>
     public event Action? ShownChanged;
 
+    /// <summary>The widget page showing, drawn live.</summary>
+    public readonly LiveScreen Live;
+
     public TouchSync(ButtonBoxSettings settings, BoxLink link)
     {
         this.settings = settings;
         this.link = link;
+        Live = new LiveScreen(link);
         link.Changed += Push;
         link.Line += Received;
         // the push buttons under the screen: their pages; on the System profile's switches' and knobs' pages, knob 8
@@ -80,7 +84,7 @@ internal sealed class TouchSync
 
     private readonly SynchronizationContext? ui = SynchronizationContext.Current;
 
-    private int Count => inUse == null ? 0 : inUse.IsSystem ? TouchPage.SystemPages.Length : Math.Min(BoxProfile.PageCount, inUse.Screens.Count);
+    private int Count => inUse == null ? 0 : inUse.IsSystem ? TouchPage.SystemPages.Length : BoxProfile.PageCount;
 
     /// <summary>The profiles, the one in use, or what's on a page changed.</summary>
     public void Update(IEnumerable<BoxProfile> profiles)
@@ -89,8 +93,8 @@ internal sealed class TouchSync
         Push();
     }
 
-    /// <summary>Page i as it is now (for the tab), or null.</summary>
-    public TouchPicture? Picture(int i) => inUse != null && i >= 0 && i < Count ? Draw(i).Picture : null;
+    /// <summary>The System profile's page i as it is now (for the tab), or null (a widget page: <see cref="Live"/>'s).</summary>
+    public TouchPicture? Picture(int i) => inUse is { IsSystem: true } && i >= 0 && i < Count ? Draw(i).Picture : null;
 
     /// <summary>Shows page i on the box (the one being changed in the tab).</summary>
     public void Show(int i)
@@ -98,6 +102,13 @@ internal sealed class TouchSync
         if (i < 0 || i >= Count) return;
         Shown = i;
         if (link.Port != null && sentShown != i) { link.Send(new[] { $"tshow {i}" }); sentShown = i; }
+        SetLive();
+    }
+
+    private void SetLive()
+    {
+        if (inUse is { IsSystem: false } p) { p.Normalize(); Live.Set(p.Screens[Math.Clamp(Shown, 0, p.Screens.Count - 1)], Shown); }
+        else Live.Set(null, 0);
     }
 
     /// <summary>The next (1) or previous (-1) page, round from the last to the first.</summary>
@@ -112,16 +123,15 @@ internal sealed class TouchSync
     {
         var p = inUse!;
         var strip = string.Join('|', TouchPage.PageNames(p));
-        string key = p.IsSystem
-            ? $"system {i} {invSwitches} {invKnobs}\n{strip}"
-            : $"{i}\n{strip}\n{JsonSerializer.Serialize(p.Screens[i], ProfileStore.Options)}";
+        string key = $"system {i} {invSwitches} {invKnobs}\n{strip}";
         if (drawn.TryGetValue(i, out var d) && d.Key == key) return d;
-        var picture = p.IsSystem ? TouchPage.Status(p, i, invSwitches, invKnobs) : TouchPage.Buttons(p, i);
-        return drawn[i] = (key, picture);
+        return drawn[i] = (key, TouchPage.Status(p, i, invSwitches, invKnobs));
     }
 
     private void Push()
     {
+        if (inUse != null && shownFor != inUse.Name && link.Port == null) { Shown = 0; }
+        SetLive();
         if (link.Port == null || inUse == null) return;
         if (sentFor != link.Connection)
         {
@@ -134,17 +144,27 @@ internal sealed class TouchSync
         if (sentCount != Count) { link.Send(new[] { $"tpages {Count}" }); sentCount = Count; }
         for (int i = 0; i < Count; i++)
         {
+            if (!inUse.IsSystem)
+            {
+                // a widget page: the live screen sends its pixels; its zones (the System page's lights) cleared
+                if (sent.TryGetValue(i, out var was) && was == "live") continue;
+                link.Send(new[] { $"tzones {i}" });
+                sent[i] = "live";
+                continue;
+            }
             var (key, pic) = Draw(i);
             if (sent.TryGetValue(i, out var k) && k == key) continue;
             link.Send(TouchPage.Message($"timg {i}", pic.Normal));
             link.Send(TouchPage.Message($"tlit {i}", pic.Lit));
             link.Send(new[] { pic.ZoneLine(i) });
+            Live.Forget(i);
             sent[i] = key;
         }
         // a profile coming into use (or a new connection): its first page
         if (shownFor != inUse.Name) { shownFor = inUse.Name; Shown = 0; }
         if (Shown >= Count) Shown = 0;
         if (sentShown != Shown) { link.Send(new[] { $"tshow {Shown}" }); sentShown = Shown; }
+        SetLive();
     }
 
     private void Received(string line)

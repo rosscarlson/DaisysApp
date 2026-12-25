@@ -167,7 +167,7 @@ Memory and disk sizes are in GB as Windows counts them (1 GB = 1024³ bytes).
 
 | File | What it is |
 |---|---|
-| `PerformanceApplet.cs` | The sub-tab: creates the monitor, log, tests and widgets |
+| `PerformanceApplet.cs` | The sub-tab: creates the monitor, log, tests and widgets; each second published to Core's `Shared/LiveFeeds` `HardwareFeed` for other modules (the ButtonBox's widgets, since 4.33.0a) |
 | `PerformanceView.Processes.cs` | Processes sharing a name as one row (totals, the arrow, the main one from each process's parent); the process list's right-click menu: end task / tree (elevated through taskkill when needed), priority, file location, properties, search, copy |
 | `PerfMonitor.cs` | Samples the PC once a second on a background thread (CPU, memory, GPU, disk, network, temperatures, thermal throttling: `CpuThrottle`, `GpuThrottle`) and the processes every few seconds; the last 10 minutes in memory |
 | `NetTrace.cs` | The Network column: Windows' network event trace (Microsoft-Windows-Kernel-Network), bytes sent and received by each process; `Grant` (run as administrator by `NetGrantTask`, Allow…) gives the user the rights to its session and the provider |
