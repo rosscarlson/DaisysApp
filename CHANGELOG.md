@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0l** (local)
+- **Gaming → ButtonBox: every widget on a black background** (dark mode), each with a faint grey outline so they
+  stay apart; the dark blue tiles are gone.
+
 **4.33.0k** (local)
 - **Gaming → ButtonBox: as many screen pages as you like on each push button.** Pressed again, a button goes to its
   next page (it stays on the last); pressed twice quickly, back to its first. Click a push button on the face for its

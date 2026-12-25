@@ -71,7 +71,7 @@ internal abstract class LiveWidget
 /// Segoe UI Black / Bold), flat colours (they pack small for the box).</summary>
 internal static class WDraw
 {
-    public static readonly Color Tile = Color.FromRgb(10, 22, 40), Navy = Color.FromRgb(12, 70, 160), Cyan = Color.FromRgb(30, 178, 230),
+    public static readonly Color Tile = Color.FromRgb(0, 0, 0), Edge = Color.FromRgb(36, 40, 48), Navy = Color.FromRgb(12, 70, 160), Cyan = Color.FromRgb(30, 178, 230),
         Red = Color.FromRgb(255, 48, 32), White = Color.FromRgb(240, 240, 240), Grey = Color.FromRgb(120, 128, 140),
         Dim = Color.FromRgb(40, 52, 72), Green = Color.FromRgb(60, 210, 90), Yellow = Color.FromRgb(245, 200, 40),
         Orange = Color.FromRgb(255, 140, 30), Blue = Color.FromRgb(70, 130, 255), Purple = Color.FromRgb(170, 90, 255);
@@ -129,7 +129,7 @@ internal static class WDraw
     public static void Card(DrawingContext d, Rect r)
     {
         d.DrawRectangle(Brushes.Black, null, r);
-        d.DrawRoundedRectangle(B(Tile), null, r, 8, 8);
+        d.DrawRoundedRectangle(null, P(Edge, 1), new Rect(r.X + 0.5, r.Y + 0.5, Math.Max(0, r.Width - 1), Math.Max(0, r.Height - 1)), 8, 8);
     }
 
     /// <summary>The scale for a widget's text: its short side, so it reads the same at any size.</summary>
