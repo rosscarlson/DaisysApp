@@ -16,7 +16,7 @@ The box's face is drawn as it's built, top to bottom:
 | Row | Controls | Inputs |
 |---|---|---|
 | Screen | 4 pages of widgets per profile (the System profile: Tools, then every input, lit) | |
-| 4 big holes | Buttons 1–4, push buttons under the screen | Each shows its page of the screen (Button 2: page 2) |
+| 4 big holes | Pages 1–4, push buttons under the screen | Each shows its page of the screen; clicking one on the face shows that page to edit |
 | 2 rows of 4 | Switches 1–8, momentary toggles that spring back to the middle | **Up**, **Down** |
 | 2 rows of 4 | Knobs 1–8, encoders that also press in | **Turn left**, **Turn right** (each click a short press), **Press** |
 | Round | The round knob: picks the profile (below) | |
@@ -38,11 +38,11 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
    elsewhere; it stays on). Under them, its page on the round knob: click it for its icon. The tray menu lists the
    profiles too. **Export…** saves every profile and the box's settings (the knob's direction, brightness) to
    one .zip; **Import…** on another PC loads them (a profile of the same name replaced; that PC's ports kept).
-4. **System** (always there and always last; can't be renamed or deleted) is the box's own profile. **Button 1**
+4. **System** (always there and always last; can't be renamed or deleted) is the box's own profile. **Page 1**
    shows its **Tools** page: widgets like any page (the Brightness widget by default), and there its inputs do what's
    set in it (no joystick buttons): by default **knob 1** turns the screen's brightness (5 % a click) and its press
    turns the screen off / on, each said at the top right ("Brightness 55%"). Its box commands work even with the tab
-   in front. **Buttons 2–4** show the box's inputs, lit while they're used, to check the box by: all of them, the
+   in front. **Pages 2–4** show the box's inputs, lit while they're used, to check the box by: all of them, the
    switches, the knobs (the inputs do nothing there). On the switches' or knobs' page, move a switch or turn a knob,
    then press **knob 8**: it's inverted in the box itself (its own setting, the only one: firmware 2.5), so it reads
    right in games and without the app too; inverted ones are marked INV.
@@ -65,7 +65,7 @@ box firmware 2.4; nothing is drawn or sent while it's off). The brightness and o
 connects. Dimming needs the screen's LED (backlight) pin on GPIO 44 instead of 3V3 (PWM); off works either way (with
 the LED on GPIO 44 the backlight goes off too).
 
-A new box gets the profile **Default**: every input a button of joystick 1, in the face's order (Button 1–4 = 1–4,
+A new box gets the profile **Default**: every input a button of joystick 1, in the face's order (Page 1–4 = 1–4,
 Switch 1 up / down = 5 / 6 … Knob 8 = 42–44).
 
 ### The screen (widgets)
@@ -73,7 +73,7 @@ Switch 1 up / down = 5 / 6 … Knob 8 = 42–44).
 Since 4.33.0a the 3.5" screen at the top is a **status screen**: each of the profile in use's **4 pages** is a grid
 (**Grid** 1–4 × 1–4, 2 × 2 by default) with **widgets** on it, each filling the cells it covers: on a 2 × 2 page a
 1 × 1 widget is a quarter of the screen and the 2 × 2 Dashboard all of it; on a 3 × 3 page a 2 × 2 widget takes 4 of
-the 9 cells. The push button under the screen shows its page (Button 2: page 2), as do the ButtonBox actions **Next
+the 9 cells. The push button under the screen shows its page (the second: page 2), as do the ButtonBox actions **Next
 page** / **Previous page**. Click the screen on the box's face to set it up (or a push button on the face: **Page
 name:**, **Edit this page**): the page (also shown on the box while it's changed), its **Name** (here only: the page is
 all widgets) and **Grid**. Click an empty cell (dashed) for **Add a widget**, or a widget for its **Size** (across ×

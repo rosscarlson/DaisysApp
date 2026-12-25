@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0c** (local)
+- **Gaming → ButtonBox: each screen page keeps its own widgets in the tab.** Clicking a page's push button on the face
+  now shows that page to edit, and adding a widget no longer jumps back to page 1 with no box connected. The push
+  buttons are called Page 1–4.
+
 **4.33.0b** (local)
 - **Gaming → ButtonBox: the System profile's first page is Tools** (Button 1; the pages of inputs move to Buttons
   2–4): widgets, and the inputs do what's set there. By default knob 1 turns the screen's brightness (5 % a click) and

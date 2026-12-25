@@ -53,6 +53,9 @@ Read only when working in this folder. Keep it short.
   ("Brightness 85%"; the input found by its last press time, not a race). `LiveScreen` sends nothing while ScreenOff.
   Tested in DaisysDev with a throwaway fake-input build: knob 1 dims and says it, press → Off, Master Shortcuts →
   knob 2 left linked and turned the Shaker master 80→70 %, link shown on the face, Description box in the popup.
+- **4.33.0c:** the face's push buttons select their page (`touchPage`, `touch.Show`); `TouchSync.Push` set `Shown = 0`
+  on every push with no box (never set `shownFor`), so a save jumped the preview to page 1; buttons named "Page N";
+  widget buttons' UIA names are the widget names. Tested in DaisysDev with real clicks.
 - **Screen fully off:** needs the panel's LED on GPIO 44 (the user rewires, then says). Then in firmware: backlight 0
   plus DISPOFF/SLPIN (0x28/0x10) on `screen off`, SLPOUT/DISPON on `screen on` (DISPOFF with the backlight lit
   showed white, hence black-drawing now).

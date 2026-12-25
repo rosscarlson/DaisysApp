@@ -11,7 +11,8 @@ public sealed record BoxControl(string Id, ControlKind Kind, int Number, BoxInpu
 {
     public string Name => Kind switch
     {
-        ControlKind.Button => F("Button {0}", Number),
+        // (the push buttons under the screen each show a page: "Page 2" since 4.33.0c)
+        ControlKind.Button => F("Page {0}", Number),
         ControlKind.Toggle => F("Switch {0}", Number),
         _ => F("Knob {0}", Number),
     };

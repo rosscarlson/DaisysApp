@@ -192,7 +192,8 @@ internal sealed class TouchSync
 
     private void Push()
     {
-        if (inUse != null && shownFor != inUse.Name && link.Port == null) { Shown = 0; }
+        // a profile coming into use with no box: its first page (once: before 4.33.0c every save went back to it)
+        if (inUse != null && shownFor != inUse.Name && link.Port == null) { shownFor = inUse.Name; Shown = 0; }
         SetLive();
         if (link.Port == null || inUse == null) return;
         if (sentFor != link.Connection)

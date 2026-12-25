@@ -457,7 +457,7 @@ internal sealed class ButtonBoxView : UserControl
         if (p.IsSystem)
         {
             s.Children.Add(Ui.Header(p.Name));
-            s.Children.Add(Ui.Note(T("The box's own profile, always last. Button 1 shows its Tools page: widgets, and the inputs do what's set here (knob 1: the screen's brightness, its press the screen off / on). Buttons 2–4 light up what's pressed, to check the box by (all, switches, knobs; there, knob 8's press inverts the switch or knob used last), and the inputs do nothing."), 4));
+            s.Children.Add(Ui.Note(T("The box's own profile, always last. Page 1 is its Tools page: widgets, and the inputs do what's set here (knob 1: the screen's brightness, its press the screen off / on). Pages 2–4 light up what's pressed, to check the box by (all, switches, knobs; there, knob 8's press inverts the switch or knob used last), and the inputs do nothing."), 4));
         }
         else
         {
@@ -610,17 +610,17 @@ internal sealed class ButtonBoxView : UserControl
         s.Children.Add(Ui.Header(T("Screen")));
         if (p.IsSystem && touchPage > 0)
         {
-            var sys = Ui.Choice(TouchPage.PageNames(p).Select((x, i) => (F("Button {0}: {1}", i + 1, x), i)), Math.Min(touchPage, BoxProfile.PageCount - 1),
+            var sys = Ui.Choice(TouchPage.PageNames(p).Select((x, i) => (PageLabel(i, x), i)), Math.Min(touchPage, BoxProfile.PageCount - 1),
                 v => { touchPage = v; touchCell = -1; touch.Show(v); Render(); }, 240);
             AutomationProperties.SetName(sys, T("Page"));
             s.Children.Add(sys);
-            s.Children.Add(Ui.Note(T("In the System profile, Buttons 2–4 show the box's inputs, lit while they're used: all of them (Button 2), the switches (Button 3), the knobs (Button 4). On the switches' or knobs' page, move a switch or turn a knob, then press knob 8: it's inverted in the box itself, so it stays right without the app too."), 10));
+            s.Children.Add(Ui.Note(T("In the System profile, pages 2–4 show the box's inputs, lit while they're used: all of them (page 2), the switches (page 3), the knobs (page 4). On the switches' or knobs' page, move a switch or turn a knob, then press knob 8: it's inverted in the box itself, so it stays right without the app too."), 10));
             details.Child = s;
             return;
         }
         p.Normalize();
         var names = TouchPage.PageNames(p);
-        var page = Ui.Choice(names.Select((x, i) => (F("Button {0}: {1}", i + 1, x), i)), Math.Min(touchPage, BoxProfile.PageCount - 1), v => { touchPage = v; touchCell = -1; touch.Show(v); Render(); }, 240);
+        var page = Ui.Choice(names.Select((x, i) => (PageLabel(i, x), i)), Math.Min(touchPage, BoxProfile.PageCount - 1), v => { touchPage = v; touchCell = -1; touch.Show(v); Render(); }, 240);
         page.ToolTip = T("The page to change (shown on the box too). On the box, the push button under the screen shows its page.");
         AutomationProperties.SetName(page, T("Page"));
         s.Children.Add(page);
@@ -667,6 +667,7 @@ internal sealed class ButtonBoxView : UserControl
                         Render();
                     }, F("{0} × {1}", kind.W, kind.H));
                     add.Margin = new Thickness(0, 0, 6, 6);
+                    AutomationProperties.SetName(add, kind.Name);
                     list.Children.Add(add);
                 }
                 box.Children.Add(list);
@@ -720,6 +721,9 @@ internal sealed class ButtonBoxView : UserControl
         s.Children.Add(box);
         details.Child = s;
     }
+
+    /// <summary>"Page 2", or "Page 2: Race" when it has a name of its own.</summary>
+    private static string PageLabel(int i, string name) => name == F("Page {0}", i + 1) ? name : F("Page {0}: {1}", i + 1, name);
 
     private static bool Overlap(PlacedWidget a, PlacedWidget b) =>
         a.Col < b.Col + b.W && b.Col < a.Col + a.W && a.Row < b.Row + b.H && b.Row < a.Row + a.H;
@@ -820,6 +824,15 @@ internal sealed class ButtonBoxView : UserControl
         cell.MouseLeftButtonDown += (_, e) =>
         {
             if (e.ClickCount == 2) Edit(p, c.Inputs[0]);
+            else if (c.Kind == ControlKind.Button)
+            {
+                // a page's push button: the screen shows that page (to edit it), as the button does on the box
+                selected = c.Id;
+                touchPage = c.Number - 1;
+                touchCell = -1;
+                touch.Show(touchPage);
+                Render();
+            }
             else if (selected != c.Id) { selected = c.Id; DrawFace(); ShowDetails(); }
         };
         return cell;
@@ -837,7 +850,7 @@ internal sealed class ButtonBoxView : UserControl
         var c = BoxLayout.Controls.First(x => x.Id == selected);
         var s = new StackPanel();
         s.Children.Add(Ui.Header(c.Name));
-        if (p.IsSystem && c.Kind != ControlKind.Button) s.Children.Add(Ui.Note(T("In the System profile these work on its Tools page (Button 1) only."), 4));
+        if (p.IsSystem && c.Kind != ControlKind.Button) s.Children.Add(Ui.Note(T("In the System profile these work on its Tools page (page 1) only."), 4));
         bool pageButton = c.Kind == ControlKind.Button;
         foreach (var i in pageButton ? Array.Empty<BoxInput>() : c.Inputs)
         {
@@ -883,7 +896,7 @@ internal sealed class ButtonBoxView : UserControl
         {
             p.Normalize();
             var screen = p.Screens[c.Number - 1];
-            s.Children.Add(Ui.Note(F("Shows page {0} of the screen.", c.Number), 4));
+            s.Children.Add(Ui.Note(F("Its push button under the screen shows page {0}; the screen above shows it now: click a cell to add a widget.", c.Number), 4));
             var labelRow = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
             var label = new TextBlock { Text = T("Page name:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
             DockPanel.SetDock(label, Dock.Left);
