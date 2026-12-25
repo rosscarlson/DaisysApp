@@ -305,6 +305,8 @@ internal sealed class ScReading
     public float Health = float.NaN, HealthMax = float.NaN, Oxygen = float.NaN, OxygenMax = float.NaN, Hunger = float.NaN, HungerMax = float.NaN,
         Thirst = float.NaN, ThirstMax = float.NaN, BodyTemp = float.NaN, HeartRate = float.NaN, Gravity = float.NaN, Pressure = float.NaN;
     public int Locomotion, CrewRole, OperatorMode; // locomotion 1 on foot, 2 EVA, 3 seated
+    /// <summary>(4.33.0i) Drugs: 0 sober, 1 mildly intoxicated, 2 intoxicated, 3 overdosed.</summary>
+    public int Intoxication;
     public string Seat = "", Player = "", Jurisdiction = "";
     public long Uec;
     public List<string> Location = new();
@@ -584,6 +586,7 @@ internal sealed class ScReading
                         case 7: HeartRate = v.Float(); break;
                         case 8: Gravity = v.Float(); break;
                         case 9: Pressure = v.Float(); break;
+                        case 10: Intoxication = (int)v.Varint(); break;
                         default: v.Skip(w); break;
                     }
                 }

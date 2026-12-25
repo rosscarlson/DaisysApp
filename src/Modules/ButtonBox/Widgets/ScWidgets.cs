@@ -455,6 +455,71 @@ internal sealed class ScPilotDash : ScWidget
     public static string Money(long v) => v >= 10_000_000 ? F("{0:0.0}M", v / 1e6) : v >= 100_000 ? F("{0:0}K", v / 1e3) : v.ToString("N0", CultureInfo.CurrentCulture);
 }
 
+/// <summary>(4.33.0i) On foot: four rings for health, oxygen, food and water across the top (where you are at the
+/// title's right), then body temperature, heart rate, the air outside and whether it's breathable, then gravity,
+/// pressure, radiation and what you're doing (on foot, EVA, seated; drugs when there are any).</summary>
+internal sealed class ScOnFootDash : ScWidget
+{
+    protected override bool NeedsShip => false;
+    protected override int LiveFps => 4;
+
+    public override void Draw(DrawingContext d, Rect r, LiveData data)
+    {
+        if (Begin(d, r, data, T("On foot"), out double top) is not { } s) return;
+        double u = Unit(r), pad = 8, small = Math.Clamp(u * 0.05, 8, 14);
+        double tw = TitleWidth(r, T("On foot"));
+        string place = s.Location.Count > 0 ? s.Location[^1] + (s.Armistice ? " · " + T("ARMISTICE") : "") : "";
+        if (place.Length > 0) Put(d, place, r.Right - pad - 2, r.Y + small * 0.7, small, Bold, s.Armistice ? Green : Grey, 2, r.Width - tw - pad * 2);
+        // the rings
+        double chipH = r.Height * 0.2, ringsH = r.Bottom - top - chipH * 2 - 16;
+        var rings = new (string Label, float V, Color C)[]
+        {
+            (T("HEALTH"), ScPilotDash.Ratio(s.Health, s.HealthMax), Level(ScPilotDash.Ratio(s.Health, s.HealthMax))),
+            (T("OXYGEN"), ScPilotDash.Ratio(s.Oxygen, s.OxygenMax), Low(ScPilotDash.Ratio(s.Oxygen, s.OxygenMax), Cyan)),
+            (T("FOOD"), ScPilotDash.Ratio(s.Hunger, s.HungerMax), Low(ScPilotDash.Ratio(s.Hunger, s.HungerMax), Green)),
+            (T("WATER"), ScPilotDash.Ratio(s.Thirst, s.ThirstMax), Low(ScPilotDash.Ratio(s.Thirst, s.ThirstMax), Blue)),
+        };
+        double cw = (r.Width - pad * 2) / rings.Length;
+        double radius = Math.Min(cw * 0.4, (ringsH - small * 1.6) * 0.46), w = Math.Max(5, radius * 0.2);
+        for (int i = 0; i < rings.Length; i++)
+        {
+            double cx = r.X + pad + cw * (i + 0.5), cy = top + 2 + radius + w / 2;
+            Ring(d, cx, cy, radius, rings[i].V, rings[i].C, w);
+            string pct = float.IsNaN(rings[i].V) ? "—" : F("{0:0}", Math.Clamp(rings[i].V, 0, 1) * 100);
+            Centred(d, pct, cx, cy, Fit(pct, radius * 0.7, Black, radius * 1.3), Black, White);
+            Centred(d, rings[i].Label, cx, cy + radius + w / 2 + small * 0.9, small, Bold, Grey);
+        }
+        bool air = s.Breathable;
+        double y1 = r.Bottom - chipH * 2 - 6;
+        Chips(d, new Rect(r.X + pad, y1, r.Width - pad * 2, chipH - 2), u,
+            (T("BODY"), Temp(s.BodyTemp), s.BodyTemp > 38.5 || s.BodyTemp < 35 ? Red : s.BodyTemp > 37.8 || s.BodyTemp < 36 ? Yellow : White),
+            (T("HEART"), float.IsNaN(s.HeartRate) ? "—" : s.HeartRate.ToString("0", CultureInfo.CurrentCulture), s.HeartRate > 160 ? Red : s.HeartRate > 120 ? Yellow : White),
+            (T("OUTSIDE"), float.IsNaN(s.OutsideTemp) ? "—" : Temp(s.OutsideTemp), s.OutsideTemp > 45 || s.OutsideTemp < -20 ? Red : White),
+            (T("AIR"), air ? T("BREATHABLE") : T("HELMET"), air ? Green : Red));
+        string doing = s.Intoxication switch
+        {
+            1 => T("TIPSY"), 2 => T("DRUGGED"), 3 => T("OVERDOSE"),
+            _ => s.Locomotion switch { 1 => T("ON FOOT"), 2 => T("EVA"), 3 => T("SEATED"), _ => "—" },
+        };
+        Chips(d, new Rect(r.X + pad, r.Bottom - chipH - 4, r.Width - pad * 2, chipH - 2), u,
+            (T("GRAVITY"), float.IsNaN(s.Gravity) ? "—" : F("{0:0.00} G", s.Gravity), White),
+            (T("PRESSURE"), float.IsNaN(s.Pressure) ? "—" : F("{0:0.00} atm", s.Pressure), s.Pressure < 0.3 ? Yellow : White),
+            (T("RADIATION"), float.IsNaN(s.Radiation) ? "—" : F("{0:0.##}", s.Radiation), s.Radiation > 0.001 ? Yellow : Green),
+            (T("STATUS"), doing, s.Intoxication >= 3 ? Red : s.Intoxication > 0 ? Yellow : s.Locomotion == 2 ? Cyan : White));
+    }
+
+    /// <summary>A colour that turns yellow under a quarter and red under a tenth.</summary>
+    public static Color Low(float v, Color c) => float.IsNaN(v) ? Grey : v < 0.1 ? Red : v < 0.25 ? Yellow : c;
+
+    /// <summary>A ring filled clockwise from the bottom left (270° of it) to <paramref name="v"/>.</summary>
+    public static void Ring(DrawingContext d, double cx, double cy, double radius, float v, Color c, double w)
+    {
+        Arc(d, cx, cy, radius, 225, 495, P(Dim, w));
+        if (float.IsNaN(v) || v <= 0.005) return;
+        Arc(d, cx, cy, radius, 225, 225 + 270 * Math.Clamp(v, 0, 1), P(c, w));
+    }
+}
+
 // ================================================================ single readings (1 × 1)
 
 /// <summary>A figure large in the middle, a line under it, and a bar along the bottom (NaN: none).</summary>
@@ -580,6 +645,27 @@ internal static class ScWidgets
         float v = ScPilotDash.Ratio(s.Oxygen, s.OxygenMax);
         return new(ScWidget.Pct(v), v < 0.25 ? Red : White, s.Breathable ? T("Breathable air") : "", float.IsNaN(v) ? double.NaN : v, v < 0.25 ? Red : Cyan);
     }, needsShip: false);
+
+    // (4.33.0i) on foot
+    public static LiveWidget Food() => Vital(T("Food"), s => ScPilotDash.Ratio(s.Hunger, s.HungerMax), Green);
+    public static LiveWidget Water() => Vital(T("Water"), s => ScPilotDash.Ratio(s.Thirst, s.ThirstMax), Blue);
+
+    private static LiveWidget Vital(string title, Func<ScReading, float> of, Color c) => new ScValueWidget(title, s =>
+    {
+        float v = of(s);
+        var colour = ScOnFootDash.Low(v, c);
+        return new(ScWidget.Pct(v), v < 0.25 ? colour : White, "", float.IsNaN(v) ? double.NaN : v, colour);
+    }, needsShip: false);
+
+    public static LiveWidget BodyTemp() => new ScValueWidget(T("Body temperature"), s => new(Temp(s.BodyTemp),
+        s.BodyTemp > 38.5 || s.BodyTemp < 35 ? Red : s.BodyTemp > 37.8 || s.BodyTemp < 36 ? Yellow : White,
+        float.IsNaN(s.HeartRate) ? "" : F("♥ {0:0} bpm", s.HeartRate)), needsShip: false);
+
+    public static LiveWidget Air() => new ScValueWidget(T("Air"), s => new(s.Breathable ? T("BREATHABLE") : T("HELMET ON"), s.Breathable ? Green : Red,
+        (float.IsNaN(s.OutsideTemp) ? "" : Temp(s.OutsideTemp)) + (float.IsNaN(s.Pressure) ? "" : F("  {0:0.00} atm", s.Pressure))), needsShip: false);
+
+    public static LiveWidget Radiation() => new ScValueWidget(T("Radiation"), s => new(float.IsNaN(s.Radiation) ? "—" : F("{0:0.##}", s.Radiation),
+        s.Radiation > 0.001 ? Yellow : Green, float.IsNaN(s.Gravity) ? "" : F("gravity {0:0.00} G", s.Gravity)), needsShip: false);
 
     public static LiveWidget CrimeStat() => new ScValueWidget(T("CrimeStat"), s => new(s.CrimeStat.ToString(CultureInfo.CurrentCulture), s.CrimeStat > 0 ? Red : Green,
         s.Armistice ? T("Armistice zone") : s.Jurisdiction), needsShip: false);

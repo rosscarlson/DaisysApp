@@ -113,7 +113,8 @@ right what's being pressed for 2 s (the binding's **Description**, or a linked s
 | Star Citizen: Quantum | 2 × 2 | the drive's state (ready, spooling, travelling, cooldown), destination, spool, calibration and quantum fuel bars, distance, ETA |
 | Star Citizen: Combat | 2 × 2 | the weapons (green ready, yellow not yet, dim unpowered), shields, hull, the preset, master mode, gimbals, decoys, noise |
 | Star Citizen: Pilot | 2 × 2 | health, oxygen, food, water, where you are and whose law, the tracked contract, body temperature, heart rate, CrimeStat, aUEC (on foot too) |
-| Star Citizen: single readings | 1 × 1 | Speed, Altitude, Heading, Landing gear, Master mode, Flight mode (coupled, cruise, G-safe…), Shields (round the ship), Hull, Ship power, Warnings, Hydrogen, Quantum fuel, Quantum drive, Doors, Lights, Countermeasures, G-force, Health, Oxygen, CrimeStat, Location, aUEC, Contract |
+| Star Citizen: On foot | 2 × 2 | rings for health, oxygen, food, water; body temperature, heart rate, outside temperature, breathable air (HELMET in red when not); gravity, pressure, radiation, on foot / EVA / seated (or drugged); where you are (4.33.0i) |
+| Star Citizen: single readings | 1 × 1 | Speed, Altitude, Heading, Landing gear, Master mode, Flight mode (coupled, cruise, G-safe…), Shields (round the ship), Hull, Ship power, Warnings, Hydrogen, Quantum fuel, Quantum drive, Doors, Lights, Countermeasures, G-force, Health, Oxygen, Food, Water, Body temperature, Air, Radiation (4.33.0i), CrimeStat, Location, aUEC, Contract |
 | Bindings | 2 × 2 | the switches and knobs where they sit on the face, each with its **Name** in the profile (dim: not named yet); best on a 2 × 2 page with Show Name off (Tools; 4.33.0g) |
 
 The hardware widgets take Hardware → Performance's figures (it measures once a second anyway; nothing is measured

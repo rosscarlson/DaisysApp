@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0i** (local)
+- **Gaming → ButtonBox: a Star Citizen On foot dashboard** (2 × 2) for when you're out of the ship: rings for health,
+  oxygen, food and water, then body temperature, heart rate, the temperature outside and whether the air is
+  breathable, then gravity, pressure, radiation and what you're doing (on foot, EVA, seated, or drugged); where you
+  are at the top right. New single readings: Food, Water, Body temperature, Air, Radiation.
+
 **4.33.0h** (local)
 - **Gaming → ButtonBox: Star Citizen widgets.** The screen's widgets read Star Citizen's own telemetry (the game's
   local service that RSI's tools use; turn on **Game Telemetry** in the game's Options → Comms, FOIP, VR & Head
