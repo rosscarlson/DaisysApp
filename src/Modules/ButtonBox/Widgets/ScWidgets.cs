@@ -60,6 +60,10 @@ internal abstract class ScWidget : LiveWidget
 
     /// <summary>Cyan when full, yellow under two thirds, red under a third, grey when gone.</summary>
     public static Color Level(float v) => float.IsNaN(v) ? Grey : v <= 0.001 ? Dim : v < 0.33 ? Red : v < 0.66 ? Yellow : Cyan;
+    /// <summary>(4.33.0j) A tank's colour: <paramref name="c"/>, yellow under 30%, red under 15%.</summary>
+    public static Color Tank(float v, Color c) => float.IsNaN(v) ? Grey : v < 0.15 ? Red : v < 0.3 ? Yellow : c;
+    /// <summary>(4.33.0j) Text in a warning colour (red or yellow) keeps it; anything else is white.</summary>
+    public static Color Alert(Color c) => c == Red || c == Yellow ? c : White;
 
     public static string GearText(int g) => g switch { 1 => T("UP"), 2 => T("LOWERING"), 3 => T("DOWN"), 4 => T("RAISING"), _ => "—" };
     public static Color GearColour(int g) => g switch { 3 => Green, 2 or 4 => Yellow, 1 => Grey, _ => Dim };
@@ -234,8 +238,8 @@ internal sealed class ScFlightDash : ScWidget
         double bottomH = r.Height * 0.24, midTop = top + 6, midBottom = r.Bottom - bottomH - 6, midH = midBottom - midTop;
         // fuel at the edges: hydrogen left, quantum right
         double fw = Math.Max(8, r.Width * 0.025);
-        Bar(d, new Rect(r.X + pad, midTop, fw, midH), s.Fuel, s.Fuel < 0.15 ? Red : Cyan, up: true);
-        Bar(d, new Rect(r.Right - pad - fw, midTop, fw, midH), s.QuantumFuel, s.QuantumFuel < 0.15 ? Red : Purple, up: true);
+        Bar(d, new Rect(r.X + pad, midTop, fw, midH), s.Fuel, Tank(s.Fuel, Cyan), up: true);
+        Bar(d, new Rect(r.Right - pad - fw, midTop, fw, midH), s.QuantumFuel, Tank(s.QuantumFuel, Purple), up: true);
         double small = Math.Clamp(u * 0.05, 8, 13);
         Put(d, "H", r.X + pad + fw + 3, midBottom - small * 1.3, small, Bold, Cyan);
         Put(d, "Q", r.Right - pad - fw - 3, midBottom - small * 1.3, small, Bold, Purple, 2);
@@ -319,8 +323,8 @@ internal sealed class ScSystemsDash : ScWidget
         Chips(d, new Rect(r.X + pad, r.Bottom - bottomH - 2, r.Width - pad * 2, bottomH - 6), u,
             (T("DOORS"), s.DoorOpen == 0 ? "—" : s.DoorOpen == 1 ? T("OPEN") : s.DoorLock == 2 ? T("LOCKED") : T("SHUT"), s.DoorOpen == 1 ? Yellow : s.DoorLock == 2 ? Green : White),
             (T("LIGHTS"), s.Lights ? T("ON") : T("OFF"), s.Lights ? Yellow : Grey),
-            (T("FUEL"), Pct(s.Fuel), s.Fuel < 0.15 ? Red : White),
-            (T("QT FUEL"), Pct(s.QuantumFuel), s.QuantumFuel < 0.15 ? Red : White));
+            (T("FUEL"), Pct(s.Fuel), Alert(Tank(s.Fuel, White))),
+            (T("QT FUEL"), Pct(s.QuantumFuel), Alert(Tank(s.QuantumFuel, White))));
     }
 }
 
@@ -345,7 +349,7 @@ internal sealed class ScQuantumDash : ScWidget
         double third = (bars.Height - 8) / 3;
         LabelBar(d, new Rect(bars.X, bars.Y, bars.Width, third), T("SPOOL"), s.QuantumSpool, s.QuantumSpool >= 0.999 ? Green : Yellow, u);
         LabelBar(d, new Rect(bars.X, bars.Y + third + 4, bars.Width, third), T("CALIBRATION"), s.QuantumCalibration, s.QuantumCalibration >= 0.999 ? Green : Cyan, u);
-        LabelBar(d, new Rect(bars.X, bars.Y + (third + 4) * 2, bars.Width, third), T("QUANTUM FUEL"), s.QuantumFuel, s.QuantumFuel < 0.15 ? Red : Purple, u);
+        LabelBar(d, new Rect(bars.X, bars.Y + (third + 4) * 2, bars.Width, third), T("QUANTUM FUEL"), s.QuantumFuel, Tank(s.QuantumFuel, Purple), u);
         double bottomH = r.Bottom - bars.Bottom - 10;
         if (bottomH > 20)
             Chips(d, new Rect(r.X + 8, bars.Bottom + 6, r.Width - 16, bottomH), u,
@@ -413,9 +417,9 @@ internal sealed class ScPilotDash : ScWidget
         var left = new Rect(r.X + pad, top + 2, r.Width * 0.46, r.Height * 0.52);
         double q = (left.Height - 12) / 4;
         LabelBar(d, new Rect(left.X, left.Y, left.Width, q), T("HEALTH"), Ratio(s.Health, s.HealthMax), Level(Ratio(s.Health, s.HealthMax)), u);
-        LabelBar(d, new Rect(left.X, left.Y + (q + 4), left.Width, q), T("OXYGEN"), Ratio(s.Oxygen, s.OxygenMax), Ratio(s.Oxygen, s.OxygenMax) < 0.25 ? Red : Cyan, u);
-        LabelBar(d, new Rect(left.X, left.Y + (q + 4) * 2, left.Width, q), T("FOOD"), Ratio(s.Hunger, s.HungerMax), Green, u);
-        LabelBar(d, new Rect(left.X, left.Y + (q + 4) * 3, left.Width, q), T("WATER"), Ratio(s.Thirst, s.ThirstMax), Blue, u);
+        LabelBar(d, new Rect(left.X, left.Y + (q + 4), left.Width, q), T("OXYGEN"), Ratio(s.Oxygen, s.OxygenMax), ScOnFootDash.Low(Ratio(s.Oxygen, s.OxygenMax), Cyan), u);
+        LabelBar(d, new Rect(left.X, left.Y + (q + 4) * 2, left.Width, q), T("FOOD"), Ratio(s.Hunger, s.HungerMax), ScOnFootDash.Low(Ratio(s.Hunger, s.HungerMax), Green), u);
+        LabelBar(d, new Rect(left.X, left.Y + (q + 4) * 3, left.Width, q), T("WATER"), Ratio(s.Thirst, s.ThirstMax), ScOnFootDash.Low(Ratio(s.Thirst, s.ThirstMax), Blue), u);
         // where
         var right = new Rect(left.Right + 12, top + 2, r.Right - pad - left.Right - 12, left.Height);
         string place = s.Location.Count > 0 ? s.Location[^1] : "—";
@@ -444,8 +448,8 @@ internal sealed class ScPilotDash : ScWidget
             }
         }
         Chips(d, new Rect(r.X + pad, r.Bottom - bottomH - 2, r.Width - pad * 2, bottomH - 6), u,
-            (T("TEMP"), Temp(s.BodyTemp), s.BodyTemp > 38.5 || s.BodyTemp < 35 ? Red : White),
-            (T("HEART"), float.IsNaN(s.HeartRate) ? "—" : s.HeartRate.ToString("0", CultureInfo.CurrentCulture), s.HeartRate > 150 ? Red : White),
+            (T("TEMP"), Temp(s.BodyTemp), s.BodyTemp > 38.5 || s.BodyTemp < 35 ? Red : s.BodyTemp > 37.8 || s.BodyTemp < 36 ? Yellow : White),
+            (T("HEART"), float.IsNaN(s.HeartRate) ? "—" : s.HeartRate.ToString("0", CultureInfo.CurrentCulture), s.HeartRate > 160 ? Red : s.HeartRate > 120 ? Yellow : White),
             (T("CRIMESTAT"), s.CrimeStat.ToString(CultureInfo.CurrentCulture), s.CrimeStat > 0 ? Red : Green),
             (T("aUEC"), Money(s.Uec), White));
     }
@@ -486,7 +490,7 @@ internal sealed class ScOnFootDash : ScWidget
             double cx = r.X + pad + cw * (i + 0.5), cy = top + 2 + radius + w / 2;
             Ring(d, cx, cy, radius, rings[i].V, rings[i].C, w);
             string pct = float.IsNaN(rings[i].V) ? "—" : F("{0:0}", Math.Clamp(rings[i].V, 0, 1) * 100);
-            Centred(d, pct, cx, cy, Fit(pct, radius * 0.7, Black, radius * 1.3), Black, White);
+            Centred(d, pct, cx, cy, Fit(pct, radius * 0.7, Black, radius * 1.3), Black, Alert(rings[i].C));
             Centred(d, rings[i].Label, cx, cy + radius + w / 2 + small * 0.9, small, Bold, Grey);
         }
         bool air = s.Breathable;
@@ -494,7 +498,7 @@ internal sealed class ScOnFootDash : ScWidget
         Chips(d, new Rect(r.X + pad, y1, r.Width - pad * 2, chipH - 2), u,
             (T("BODY"), Temp(s.BodyTemp), s.BodyTemp > 38.5 || s.BodyTemp < 35 ? Red : s.BodyTemp > 37.8 || s.BodyTemp < 36 ? Yellow : White),
             (T("HEART"), float.IsNaN(s.HeartRate) ? "—" : s.HeartRate.ToString("0", CultureInfo.CurrentCulture), s.HeartRate > 160 ? Red : s.HeartRate > 120 ? Yellow : White),
-            (T("OUTSIDE"), float.IsNaN(s.OutsideTemp) ? "—" : Temp(s.OutsideTemp), s.OutsideTemp > 45 || s.OutsideTemp < -20 ? Red : White),
+            (T("OUTSIDE"), float.IsNaN(s.OutsideTemp) ? "—" : Temp(s.OutsideTemp), s.OutsideTemp > 45 || s.OutsideTemp < -20 ? Red : s.OutsideTemp > 35 || s.OutsideTemp < 0 ? Yellow : White),
             (T("AIR"), air ? T("BREATHABLE") : T("HELMET"), air ? Green : Red));
         string doing = s.Intoxication switch
         {
@@ -503,7 +507,7 @@ internal sealed class ScOnFootDash : ScWidget
         };
         Chips(d, new Rect(r.X + pad, r.Bottom - chipH - 4, r.Width - pad * 2, chipH - 2), u,
             (T("GRAVITY"), float.IsNaN(s.Gravity) ? "—" : F("{0:0.00} G", s.Gravity), White),
-            (T("PRESSURE"), float.IsNaN(s.Pressure) ? "—" : F("{0:0.00} atm", s.Pressure), s.Pressure < 0.3 ? Yellow : White),
+            (T("PRESSURE"), float.IsNaN(s.Pressure) ? "—" : F("{0:0.00} atm", s.Pressure), s.Pressure < 0.3 ? Red : s.Pressure < 0.7 ? Yellow : White),
             (T("RADIATION"), float.IsNaN(s.Radiation) ? "—" : F("{0:0.##}", s.Radiation), s.Radiation > 0.001 ? Yellow : Green),
             (T("STATUS"), doing, s.Intoxication >= 3 ? Red : s.Intoxication > 0 ? Yellow : s.Locomotion == 2 ? Cyan : White));
     }
@@ -613,10 +617,10 @@ internal static class ScWidgets
 
     public static LiveWidget Hull() => new ScValueWidget(T("Hull"), s => new(ScWidget.Pct(s.Hull), ScWidget.Level(s.Hull), "", float.IsNaN(s.Hull) ? double.NaN : s.Hull, ScWidget.Level(s.Hull)));
 
-    public static LiveWidget Fuel() => new ScValueWidget(T("Hydrogen"), s => new(ScWidget.Pct(s.Fuel), s.Fuel < 0.15 ? Red : White, T("fuel"), float.IsNaN(s.Fuel) ? double.NaN : s.Fuel, s.Fuel < 0.15 ? Red : Cyan));
+    public static LiveWidget Fuel() => new ScValueWidget(T("Hydrogen"), s => new(ScWidget.Pct(s.Fuel), ScWidget.Alert(ScWidget.Tank(s.Fuel, White)), T("fuel"), float.IsNaN(s.Fuel) ? double.NaN : s.Fuel, ScWidget.Tank(s.Fuel, Cyan)));
 
-    public static LiveWidget QuantumFuel() => new ScValueWidget(T("Quantum fuel"), s => new(ScWidget.Pct(s.QuantumFuel), s.QuantumFuel < 0.15 ? Red : White, "",
-        float.IsNaN(s.QuantumFuel) ? double.NaN : s.QuantumFuel, s.QuantumFuel < 0.15 ? Red : Purple));
+    public static LiveWidget QuantumFuel() => new ScValueWidget(T("Quantum fuel"), s => new(ScWidget.Pct(s.QuantumFuel), ScWidget.Alert(ScWidget.Tank(s.QuantumFuel, White)), "",
+        float.IsNaN(s.QuantumFuel) ? double.NaN : s.QuantumFuel, ScWidget.Tank(s.QuantumFuel, Purple)));
 
     public static LiveWidget Quantum() => new ScValueWidget(T("Quantum"), s => new(ScWidget.QuantumText(s.Quantum), ScWidget.QuantumColour(s.Quantum),
         s.Quantum == 4 ? ScWidget.Dist(s.QuantumDistance) + "  " + ScWidget.Clock(s.QuantumEta) : s.QuantumTo,
@@ -643,7 +647,8 @@ internal static class ScWidgets
     public static LiveWidget Oxygen() => new ScValueWidget(T("Oxygen"), s =>
     {
         float v = ScPilotDash.Ratio(s.Oxygen, s.OxygenMax);
-        return new(ScWidget.Pct(v), v < 0.25 ? Red : White, s.Breathable ? T("Breathable air") : "", float.IsNaN(v) ? double.NaN : v, v < 0.25 ? Red : Cyan);
+        var colour = ScOnFootDash.Low(v, Cyan);
+        return new(ScWidget.Pct(v), ScWidget.Alert(colour), s.Breathable ? T("Breathable air") : "", float.IsNaN(v) ? double.NaN : v, colour);
     }, needsShip: false);
 
     // (4.33.0i) on foot
@@ -654,7 +659,7 @@ internal static class ScWidgets
     {
         float v = of(s);
         var colour = ScOnFootDash.Low(v, c);
-        return new(ScWidget.Pct(v), v < 0.25 ? colour : White, "", float.IsNaN(v) ? double.NaN : v, colour);
+        return new(ScWidget.Pct(v), ScWidget.Alert(colour), "", float.IsNaN(v) ? double.NaN : v, colour);
     }, needsShip: false);
 
     public static LiveWidget BodyTemp() => new ScValueWidget(T("Body temperature"), s => new(Temp(s.BodyTemp),

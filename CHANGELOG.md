@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0j** (local)
+- **Gaming → ButtonBox: Star Citizen colours follow the readings everywhere.** Fuel and quantum fuel turn yellow
+  under 30% and red under 15% (bars, chips and single readings); the Pilot dashboard's oxygen, food and water bars
+  turn yellow under 25% and red under 10% like the On foot rings; the On foot rings' numbers take the warning colour
+  too; body temperature, heart rate, outside temperature and pressure have a yellow step before red.
+
 **4.33.0i** (local)
 - **Gaming → ButtonBox: a Star Citizen On foot dashboard** (2 × 2) for when you're out of the ship: rings for health,
   oxygen, food and water, then body temperature, heart rate, the temperature outside and whether the air is

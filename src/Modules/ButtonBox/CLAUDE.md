@@ -59,7 +59,7 @@ Read only when working in this folder. Keep it short.
   SimFeed (LiveScreen's `UsesSc`), `Fresh` = a frame in the last 2 s; "Connected" only after the first frame (the game
   opens the stream, then refuses a wrong passphrase). Passphrase: setting `ScPassphrase`, else `FindPassphrase`
   (user.cfg, attributes.xml `GameTelemetryPassphrase`: the attributes format is from community notes, unverified).
-  `Widgets/ScWidgets.cs`: 7 dashboards (4.33.0i: `ScOnFootDash`, `Intoxication` parsed) + 28 1 × 1 (`ScValueWidget` with a `ScFigure`), group "Star Citizen", ids
+  `Widgets/ScWidgets.cs`: 7 dashboards (4.33.0i: `ScOnFootDash`, `Intoxication` parsed) + 28 1 × 1; 4.33.0j: `Level` (shields, hull, health: red < 33 %, yellow < 66 %), `Tank` (fuel: yellow < 30 %, red < 15 %), `ScOnFootDash.Low` (oxygen, food, water: yellow < 25 %, red < 10 %), `Alert` (text keeps only red/yellow) (`ScValueWidget` with a `ScFigure`), group "Star Citizen", ids
   `sc*`. Display only (RSI's developer terms: a display must never trigger a game action). Tested against the SDK's
   `sc-telemetry-mock` (`%TEMP%\bbtest\scmock`: Rust, `PROTOC=%TEMP%\protoc\bin\protoc.exe cargo run`; prints its port:
   set `ScPort` and `ScPassphrase` "bb-test-pass" in DaisysDev's ButtonBox.json). Not tried with the real game.

@@ -14,6 +14,8 @@ The full list of what is waiting on the user to try or report, newest first, mov
   Beat Twice as fast: its waltz rhythm shows). Sheets drawn to PNGs and looked at (alto in D minor for F minor, piano
   on two staves, triplets, swing). Not tried: the tab in DaisysDev (♪, clicks and drags, Try again, Save… into
   MuseScore), whether the notes are the ones played (by ear / by the user reading along).
+- **4.33.0j (Star Citizen colours):** On foot checked in DaisysDev with low mock values (red, yellow, normal). Fuel
+  and Pilot colours not looked at on screen.
 - **4.33.0i (Star Citizen On foot):** tried in DaisysDev against RSI's mock server: the dashboard and the five new
   single readings. Not tried: the real game (EVA, drugs, radiation never shown with real values).
 - **4.33.0h (Star Citizen widgets):** tried in DaisysDev against RSI's own mock telemetry server (SDK 5.0.4's
