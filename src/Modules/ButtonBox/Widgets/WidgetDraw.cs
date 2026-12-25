@@ -71,7 +71,7 @@ internal abstract class LiveWidget
 /// Segoe UI Black / Bold), flat colours (they pack small for the box).</summary>
 internal static class WDraw
 {
-    public static readonly Color Tile = Color.FromRgb(0, 0, 0), Edge = Color.FromRgb(36, 40, 48), Navy = Color.FromRgb(12, 70, 160), Cyan = Color.FromRgb(30, 178, 230),
+    public static readonly Color Tile = Color.FromRgb(0, 0, 0), Edge = Color.FromRgb(36, 40, 48), Track = Color.FromRgb(16, 34, 66), Navy = Color.FromRgb(12, 70, 160), Cyan = Color.FromRgb(30, 178, 230),
         Red = Color.FromRgb(255, 48, 32), White = Color.FromRgb(240, 240, 240), Grey = Color.FromRgb(120, 128, 140),
         Dim = Color.FromRgb(40, 52, 72), Green = Color.FromRgb(60, 210, 90), Yellow = Color.FromRgb(245, 200, 40),
         Orange = Color.FromRgb(255, 140, 30), Blue = Color.FromRgb(70, 130, 255), Purple = Color.FromRgb(170, 90, 255);
@@ -124,6 +124,27 @@ internal static class WDraw
     {
         var t = Text(s, size, face, c);
         d.DrawText(t, new Point(x - t.Width / 2, y - t.Baseline + size * 0.36));
+    }
+
+    // The look (4.33.0m), the knob's: black everywhere; boxes are a black inside with a thin outline (navy, or the
+    // state's colour), never a solid fill; gauges are thin lines on a dark navy track, the part filled only a dark
+    // tint of its colour with the colour as its outline; cyan letter-spaced capitals for labels, white for figures,
+    // grey for what's less important, red/yellow only for warnings. New widgets use Panel, Bar, Track and these.
+
+    /// <summary>A box inside a widget: black with a thin outline (navy unless a colour is given).</summary>
+    public static void Panel(DrawingContext d, Rect r, double radius = 6, Color? edge = null, double width = 1.2)
+    {
+        if (r.Width <= 2 || r.Height <= 2) return;
+        var i = new Rect(r.X + width / 2, r.Y + width / 2, r.Width - width, r.Height - width);
+        d.DrawRoundedRectangle(Brushes.Black, P(edge ?? Navy, width), i, radius, radius);
+    }
+
+    /// <summary>A lit box: a dark tint of its colour inside, the colour as its outline.</summary>
+    public static void Lit(DrawingContext d, Rect r, Color c, double radius = 5, double tint = 0.22)
+    {
+        if (r.Width <= 2 || r.Height <= 2) return;
+        var i = new Rect(r.X + 0.6, r.Y + 0.6, r.Width - 1.2, r.Height - 1.2);
+        d.DrawRoundedRectangle(B(Over(c, tint)), P(c, 1.2), i, radius, radius);
     }
 
     public static void Card(DrawingContext d, Rect r)
@@ -210,7 +231,7 @@ internal static class WDraw
         if (under != null)
         {
             under.Freeze();
-            d.DrawGeometry(B(Over(c, 0.28)), null, under);
+            d.DrawGeometry(B(Over(c, 0.16)), null, under);
         }
         d.DrawGeometry(null, P(c, width), line);
         d.Pop();
@@ -223,11 +244,12 @@ internal static class WDraw
     public static void Bar(DrawingContext d, Rect r, double v, Color c, bool up = false, Color? back = null)
     {
         if (r.Width <= 0 || r.Height <= 0) return;
-        d.DrawRoundedRectangle(B(back ?? Dim), null, r, 3, 3);
+        var o = new Rect(r.X + 0.5, r.Y + 0.5, Math.Max(0, r.Width - 1), Math.Max(0, r.Height - 1));
+        d.DrawRoundedRectangle(Brushes.Black, P(back ?? Track, 1), o, 3, 3);
         v = double.IsNaN(v) ? 0 : Math.Clamp(v, 0, 1);
         if (v <= 0) return;
-        var f = up ? new Rect(r.X, r.Bottom - r.Height * v, r.Width, r.Height * v) : new Rect(r.X, r.Y, r.Width * v, r.Height);
-        d.DrawRoundedRectangle(B(c), null, f, 3, 3);
+        var f = up ? new Rect(o.X, o.Bottom - o.Height * v, o.Width, o.Height * v) : new Rect(o.X, o.Y, o.Width * v, o.Height);
+        d.DrawRoundedRectangle(B(Over(c, 0.3)), P(c, 1.2), f, 3, 3);
     }
 
     /// <summary>A lap time: 1:23.456 (— when there's none).</summary>

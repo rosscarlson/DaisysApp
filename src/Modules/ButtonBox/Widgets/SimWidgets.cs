@@ -62,7 +62,7 @@ internal sealed class DashboardWidget : SimWidget
             var c = i < lights * 0.5 ? Green : i < lights * 0.8 ? Yellow : Red;
             if (s.Rpm >= blink) c = flash ? Blue : Red;
             var cell = new Rect(r.X + 8 + i * (lw + gap), r.Y + 8, lw, lh);
-            d.DrawRoundedRectangle(B(on || s.Rpm >= blink ? c : Dim), null, cell, 4, 4);
+            if (on || s.Rpm >= blink) Lit(d, cell, c, 4, 0.5); else Panel(d, cell, 4, Track);
         }
         double midTop = r.Y + 8 + lh + 8, bottomH = r.Height * 0.24;
         double midBottom = r.Bottom - bottomH - 6, midH = midBottom - midTop, cx = r.X + r.Width / 2;
@@ -96,7 +96,7 @@ internal sealed class DashboardWidget : SimWidget
         for (int i = 0; i < cells.Length; i++)
         {
             var cell = new Rect(r.X + 8 + i * (cw + gap), by, cw, bottomH - 6);
-            d.DrawRoundedRectangle(B(Over(Navy, 0.45)), null, cell, 6, 6);
+            Panel(d, cell);
             Centred(d, cells[i].Label, cell.X + cell.Width / 2, cell.Y + cell.Height * 0.24, u * 0.05, Bold, Cyan);
             double size = Math.Min(cell.Height * 0.42, cell.Width / Math.Max(4, cells[i].Value.Length) * 1.6);
             Centred(d, cells[i].Value, cell.X + cell.Width / 2, cell.Y + cell.Height * 0.64, size, Black, cells[i].Colour);
@@ -139,12 +139,12 @@ internal sealed class RelativeWidget : SimWidget
         {
             var c = shown[i];
             var row = new Rect(r.X + 6, y, r.Width - 12, rowH - 3);
-            if (c.Me) d.DrawRoundedRectangle(B(Navy), null, row, 5, 5);
+            if (c.Me) Panel(d, row, 5, Cyan);
             else if (i == pinned - 1 && start > pinned) d.DrawLine(P(Dim, 1), new Point(row.X, row.Bottom + 1), new Point(row.Right, row.Bottom + 1));
             var text = c.InPits ? Grey : c.Me ? White : colour(c);
             double cy = row.Y + (row.Height - size * 1.33) / 2;
             var tag = new Rect(row.X + 3, row.Y + 3, placeW, row.Height - 6);
-            d.DrawRoundedRectangle(B(c.Me ? Cyan : Dim), null, tag, 4, 4);
+            if (c.Me) d.DrawRoundedRectangle(B(Cyan), null, tag, 4, 4); else Panel(d, tag, 4, Track);
             Put(d, c.Place.ToString(CultureInfo.CurrentCulture), tag.X + tag.Width / 2, cy, size, Black, c.Me ? Tile : White, 1);
             string gap = right(c);
             double gw = Text(gap, size, Bold, text).Width;
@@ -220,7 +220,7 @@ internal sealed class InputsWidget : SimWidget
             Bar(d, new Rect(area.Right + 8 + i * (bw + 4), top, bw, area.Height), values[i], colours[i], up: true);
         // the steering: a mark from the middle
         var steer = new Rect(r.X + 8, r.Bottom - 8 - steerH, r.Width - 16, steerH);
-        d.DrawRoundedRectangle(B(Dim), null, steer, 3, 3);
+        Panel(d, steer, 3, Track, 1);
         double mid = steer.X + steer.Width / 2, at = steer.X + steer.Width * Math.Clamp(s.Steer, 0, 1);
         d.DrawRoundedRectangle(B(White), null, new Rect(Math.Min(mid, at), steer.Y, Math.Max(3, Math.Abs(at - mid)), steer.Height), 3, 3);
     }
@@ -303,12 +303,12 @@ internal sealed class TiresWidget : SimWidget
         {
             float c = s.Tires[w];
             var tyre = new Rect(area.X + (w % 2 == 0 ? 0 : tw + gx), area.Y + (w < 2 ? 0 : area.Height - th), tw, th);
-            d.DrawRoundedRectangle(B(Over(Tyre(c), 0.85)), null, tyre, 8, 8);
-            Centred(d, Temp(c), tyre.X + tyre.Width / 2, tyre.Y + tyre.Height / 2, size, Black, Tile);
+            Lit(d, tyre, Tyre(c), 8, 0.25);
+            Centred(d, Temp(c), tyre.X + tyre.Width / 2, tyre.Y + tyre.Height / 2, size, Black, White);
         }
         // the car between them
         var body = new Rect(area.X + tw + gx * 0.25, area.Y + area.Height * 0.08, gx * 0.5, area.Height * 0.84);
-        d.DrawRoundedRectangle(B(Dim), null, body, 10, 10);
+        Panel(d, body, 10, Track, 1.5);
         _ = u;
     }
 
@@ -406,6 +406,6 @@ internal sealed class PowerWidget : SimWidget
             o.LineTo(new Point(area.Right, area.Bottom), false, false);
         }
         g.Freeze();
-        d.DrawGeometry(B(Over(Orange, 0.3)), P(Orange, 2), g);
+        d.DrawGeometry(B(Over(Orange, 0.18)), P(Orange, 1.5), g);
     }
 }

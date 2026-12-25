@@ -283,7 +283,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | `TouchSync.cs` | The screen's pages kept as the profile in use is: the System pages drawn and sent when they change; the page showing; the widget page to `LiveScreen`; what's pressed (Description, link, a box command done) to its header |
 | `Widgets/LiveScreen.cs` | The widget page showing, live: each widget drawn on its own thread at its frame rate, only what changed packed and sent (`tblit`), a frame only once the box took the last; the tab's picture |
 | `Widgets/WidgetCatalog.cs` | Every widget (id, group, name, size) and a widget's place on the screen |
-| `Widgets/WidgetDraw.cs` | `LiveData` (the frame's figures), `LiveWidget`, and the look (`WDraw`: tile, title, graph, bars, times) |
+| `Widgets/WidgetDraw.cs` | `LiveData` (the frame's figures), `LiveWidget`, and the look (`WDraw`: the knob's, dark: tile, title, `Panel`/`Lit` boxes, graph, bars, times) |
 | `Widgets/ScFeed.cs`, `Widgets/ScWidgets.cs` | Star Citizen's telemetry (HTTP/2 gRPC by hand, the frame decoded with a small protobuf reader; the passphrase found in the game's files) and its widgets (4.33.0h) |
 | `Widgets/HardwareWidgets.cs`, `Widgets/SimWidgets.cs` | The widgets, from Core's `HardwareFeed` (Performance's samples) and `SimFeed` (SimEffects' telemetry: `Telemetry/LiveBridge.cs` there) |
 | `IconLibrary.cs`, `IconPickerWindow.cs` (`DaisysApp.Controllers/Icons/`) | The icon library (Button2Key Remote's until 4.29.1b) |

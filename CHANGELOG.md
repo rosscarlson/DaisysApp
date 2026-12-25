@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0m** (local)
+- **Gaming → ButtonBox: the widgets in the knob's look, much darker.** The boxes (Body, Heart, Outside, the lap and
+  position cells, the contract…) are black with a thin blue outline instead of solid blue; bars, rings and dials are
+  thin outlines on a dark track, the filled part only a dark shade of its colour; warning and power lights are dark
+  until lit, and lit ones are outlined in their colour.
+
 **4.33.0l** (local)
 - **Gaming → ButtonBox: every widget on a black background** (dark mode), each with a faint grey outline so they
   stay apart; the dark blue tiles are gone.

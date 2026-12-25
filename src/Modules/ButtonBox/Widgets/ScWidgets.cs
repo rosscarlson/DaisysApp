@@ -77,21 +77,30 @@ internal abstract class ScWidget : LiveWidget
     public static readonly string[] WarningNames = { "PWR", "WPN", "THR", "SHLD", "COOL", "QDRV", "RADR", "PROX", "HIT", "MISL" };
     public static readonly string[] PowerNames = { "PLANT", "ENGINES", "WEAPONS", "COOLERS", "LIFE", "GRAVITY", "SENSORS", "SHLD GEN", "SHLD EMIT" };
 
-    /// <summary>A warning light's colours (back, text) in its state; flashing ones blink.</summary>
-    public static (Color Back, Color Text) Warning(int state, bool flashOn) => state switch
+    /// <summary>A warning light's colour and how lit it is (0: off) in its state; flashing ones blink.</summary>
+    public static (Color Colour, double Tint) Warning(int state, bool flashOn) => state switch
     {
-        1 => (Over(Green, 0.22), Green),
-        3 => flashOn ? (Yellow, Color.FromRgb(20, 20, 20)) : (Over(Yellow, 0.2), Yellow),
-        4 => (Yellow, Color.FromRgb(20, 20, 20)),
-        5 => flashOn ? (Red, White) : (Over(Red, 0.2), Red),
-        6 => (Red, White),
-        _ => (Dim, Grey),
+        1 => (Green, 0.18),
+        3 => (Yellow, flashOn ? 0.45 : 0.15),
+        4 => (Yellow, 0.4),
+        5 => (Red, flashOn ? 0.5 : 0.15),
+        6 => (Red, 0.45),
+        _ => (Grey, 0),
     };
+
+    /// <summary>A warning light: off, a black box with a dim outline; on, lit in its colour.</summary>
+    public static Color WarningLight(DrawingContext d, Rect cell, int state, bool flashOn)
+    {
+        var (c, tint) = Warning(state, flashOn);
+        if (tint <= 0) { Panel(d, cell, 4, Track); return Grey; }
+        Lit(d, cell, c, 4, tint);
+        return tint >= 0.4 ? White : c;
+    }
 
     /// <summary>A small labelled cell: the label at its top in cyan, the value large under it.</summary>
     public static void Chip(DrawingContext d, Rect c, string label, string value, Color colour, double u)
     {
-        d.DrawRoundedRectangle(B(Over(Navy, 0.45)), null, c, 6, 6);
+        Panel(d, c);
         Centred(d, label, c.X + c.Width / 2, c.Y + c.Height * 0.26, Math.Clamp(u * 0.045, 8, 13), Bold, Cyan);
         double size = Fit(value, c.Height * 0.4, Black, c.Width - 8);
         Centred(d, value, c.X + c.Width / 2, c.Y + c.Height * 0.66, size, Black, colour);
@@ -125,8 +134,7 @@ internal abstract class ScWidget : LiveWidget
         for (int i = 0; i < WarningNames.Length; i++)
         {
             var cell = new Rect(a.X + i % cols * (w + gap), a.Y + i / cols * (h + gap), w, h);
-            var (back, text) = Warning(s.HasWarnings ? s.Warnings[i] : 0, flashOn);
-            d.DrawRoundedRectangle(B(back), null, cell, 4, 4);
+            var text = WarningLight(d, cell, s.HasWarnings ? s.Warnings[i] : 0, flashOn);
             double size = Fit(WarningNames[i], Math.Min(h * 0.45, 16), Black, w - 6);
             Centred(d, WarningNames[i], cell.X + w / 2, cell.Y + h / 2, size, Black, text);
         }
@@ -142,7 +150,7 @@ internal abstract class ScWidget : LiveWidget
         {
             var cell = new Rect(a.X + i % cols * (w + gap), a.Y + i / cols * (h + gap), w, h);
             bool on = s.HasPower && s.Power[i];
-            d.DrawRoundedRectangle(B(on ? Over(Green, 0.3) : Dim), on ? P(Green, 1.5) : null, cell, 5, 5);
+            if (on) Lit(d, cell, Green, 5, 0.18); else Panel(d, cell, 5, Track);
             double size = Fit(PowerNames[i], Math.Min(h * 0.36, 15), Bold, w - 8);
             Centred(d, PowerNames[i], cell.X + w / 2, cell.Y + h / 2, size, Bold, on ? White : Grey);
         }
@@ -176,12 +184,13 @@ internal abstract class ScWidget : LiveWidget
             c.LineTo(new Point(cx - k * 0.72, cy + k * 0.8), true, true);
         }
         ship.Freeze();
-        d.DrawGeometry(B(Over(Level(hull), 0.55)), P(Level(hull), 2), ship);
-        double w = Math.Max(4, radius * 0.16);
+        d.DrawGeometry(B(Over(Level(hull), 0.25)), P(Level(hull), 1.5), ship);
+        double w = Math.Max(3, radius * 0.08);
+        Arc(d, cx, cy, radius, 0, 359.9, P(Track, w));
         var f = s.Faces;
         if (f.Length == 0)
         {
-            Arc(d, cx, cy, radius, 0, 359.9, P(float.IsNaN(s.Shields) ? Dim : Level(s.Shields), w));
+            if (!float.IsNaN(s.Shields)) Arc(d, cx, cy, radius, 0, 359.9, P(Level(s.Shields), w));
             return;
         }
         (double From, double To)[] spans = f.Length switch
@@ -197,7 +206,7 @@ internal abstract class ScWidget : LiveWidget
     /// <summary>A compass tape across an area: 90° of it, the heading in a box in the middle.</summary>
     public static void Compass(DrawingContext d, Rect a, float heading, double u)
     {
-        d.DrawRoundedRectangle(B(Over(Navy, 0.3)), null, a, 5, 5);
+        Panel(d, a, 5);
         if (float.IsNaN(heading)) return;
         d.PushClip(new RectangleGeometry(a));
         double cx = a.X + a.Width / 2, per = a.Width / 90.0, size = Math.Clamp(a.Height * 0.36, 8, 14);
@@ -218,7 +227,7 @@ internal abstract class ScWidget : LiveWidget
         string h = (((int)Math.Round(heading) % 360 + 360) % 360).ToString("000", CultureInfo.InvariantCulture);
         double bw = size * 2.6;
         var box = new Rect(cx - bw / 2, a.Y, bw, a.Height);
-        d.DrawRoundedRectangle(B(Tile), P(Cyan, 1.5), box, 4, 4);
+        d.DrawRoundedRectangle(Brushes.Black, P(Cyan, 1.2), box, 4, 4);
         Centred(d, h, cx, a.Y + a.Height / 2, Math.Min(a.Height * 0.55, 18), Black, White);
     }
 }
@@ -298,8 +307,7 @@ internal sealed class ScShieldsDash : ScWidget
         for (int i = 0; i < which.Length; i++)
         {
             var cell = new Rect(bottom.X + i * (w + gap), bottom.Y, w, bottom.Height);
-            var (back, text) = Warning(s.HasWarnings ? s.Warnings[which[i]] : 0, flash);
-            d.DrawRoundedRectangle(B(back), null, cell, 5, 5);
+            var text = WarningLight(d, cell, s.HasWarnings ? s.Warnings[which[i]] : 0, flash);
             Centred(d, WarningNames[which[i]], cell.X + w / 2, cell.Y + cell.Height / 2, Fit(WarningNames[which[i]], cell.Height * 0.36, Black, w - 6), Black, text);
         }
         Chips(d, new Rect(bottom.X + half + gap, bottom.Y, bottom.Width - half - gap, bottom.Height), u,
@@ -438,7 +446,7 @@ internal sealed class ScPilotDash : ScWidget
         var contract = new Rect(r.X + pad, cy, r.Width - pad * 2, r.Bottom - bottomH - 8 - cy);
         if (contract.Height > 16)
         {
-            d.DrawRoundedRectangle(B(Over(Navy, 0.3)), null, contract, 6, 6);
+            Panel(d, contract);
             if (c == null) Put(d, T("No tracked contract"), contract.X + 8, contract.Y + 4, small, Semi, Grey);
             else
             {
@@ -484,7 +492,7 @@ internal sealed class ScOnFootDash : ScWidget
             (T("WATER"), ScPilotDash.Ratio(s.Thirst, s.ThirstMax), Low(ScPilotDash.Ratio(s.Thirst, s.ThirstMax), Blue)),
         };
         double cw = (r.Width - pad * 2) / rings.Length;
-        double radius = Math.Min(cw * 0.4, (ringsH - small * 1.6) * 0.46), w = Math.Max(5, radius * 0.2);
+        double radius = Math.Min(cw * 0.4, (ringsH - small * 1.6) * 0.46), w = Math.Max(3, radius * 0.1);
         for (int i = 0; i < rings.Length; i++)
         {
             double cx = r.X + pad + cw * (i + 0.5), cy = top + 2 + radius + w / 2;
@@ -518,7 +526,7 @@ internal sealed class ScOnFootDash : ScWidget
     /// <summary>A ring filled clockwise from the bottom left (270° of it) to <paramref name="v"/>.</summary>
     public static void Ring(DrawingContext d, double cx, double cy, double radius, float v, Color c, double w)
     {
-        Arc(d, cx, cy, radius, 225, 495, P(Dim, w));
+        Arc(d, cx, cy, radius, 225, 495, P(Track, w));
         if (float.IsNaN(v) || v <= 0.005) return;
         Arc(d, cx, cy, radius, 225, 225 + 270 * Math.Clamp(v, 0, 1), P(c, w));
     }
