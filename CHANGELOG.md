@@ -3,6 +3,20 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0n** (local)
+- **Gaming → ButtonBox: a red error icon when a widget has nothing to show.** A widget without its data (the game
+  not running, SimEffects off…) is only a round red icon in its middle on the box, or one in the middle of the screen
+  when nothing on the page has data; why is written in red under the screen in the tab, not on the box.
+- **Gaming → ButtonBox: picking a widget is two drop-downs** (its group, then the widget) instead of a button for
+  every widget; picking another one replaces the widget in that cell.
+- **Gaming → ButtonBox: iRacing widgets** (a new group): iRacing's dash (gear, speed, the time against your best lap
+  and its bar, place, laps or time left, fuel laps, incidents, brake bias), and one 2 × 2 widget for each of iRacing's
+  black boxes: Lap timing (F1), Standings (F2), Relative (F3), Fuel (F4: in the tank, a lap's use, laps left, what's
+  needed to the end, what's set to go in, fast repair), Tyres (F5: which are changed at the stop, the pressures set and
+  now, sets left), Tyre info (F6: temperatures across each tyre and tread left), Pit-stop adjustments (F7) and In-car
+  adjustments (F8: brake bias, traction control, ABS… whatever the car has). Display only: nothing is sent to iRacing.
+  (SimEffects now passes iRacing's own figures on; Core 0.77.)
+
 **4.33.0m** (local)
 - **Gaming → ButtonBox: the widgets in the knob's look, much darker.** The boxes (Body, Heart, Outside, the lap and
   position cells, the contract…) are black with a thin blue outline instead of solid blue; bars, rings and dials are

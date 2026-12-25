@@ -21,7 +21,25 @@ internal sealed partial class IRacingSource : ITelemetrySource
     private MemoryMappedViewAccessor? view;
     private DateTime nextOpen;
     // where each variable is in a buffer, and how many values it has
-    private readonly Dictionary<string, int> offsets = new(), counts = new();
+    private readonly Dictionary<string, int> offsets = new(), counts = new(), types = new();
+    // (4.33.0n) the variables the ButtonBox's iRacing widgets show (with every dc… and dp… adjustment), and from the
+    // session the incident limit and the tank's size
+    private static readonly string[] Wanted =
+    {
+        "FuelLevel", "FuelLevelPct", "FuelUsePerHour", "PitSvFuel", "PitSvFlags", "PitSvLFP", "PitSvRFP", "PitSvLRP", "PitSvRRP",
+        "PitSvTireCompound", "PlayerTireCompound", "FastRepairAvailable", "FastRepairUsed", "PitRepairLeft", "PitOptRepairLeft",
+        "PlayerCarMyIncidentCount", "PlayerCarTeamIncidentCount", "PlayerCarDriverIncidentCount", "PlayerCarClassPosition",
+        "LapDeltaToBestLap", "LapDeltaToBestLap_OK", "LapDeltaToSessionBestLap", "LapDeltaToSessionBestLap_OK",
+        "LapDeltaToOptimalLap", "LapDeltaToOptimalLap_OK", "SessionTimeRemain", "SessionTimeOfDay", "SessionLapsRemainEx",
+        "SessionTime", "SessionFlags", "OnPitRoad", "PitstopActive", "PlayerCarPitSvStatus", "WaterTemp", "OilTemp",
+        "TireSetsAvailable", "TireSetsUsed", "LapBestLap", "Lap",
+        "LFtempCL", "LFtempCM", "LFtempCR", "RFtempCL", "RFtempCM", "RFtempCR", "LRtempCL", "LRtempCM", "LRtempCR", "RRtempCL", "RRtempCM", "RRtempCR",
+        "LFtempL", "LFtempM", "LFtempR", "RFtempL", "RFtempM", "RFtempR", "LRtempL", "LRtempM", "LRtempR", "RRtempL", "RRtempM", "RRtempR",
+        "LFwearL", "LFwearM", "LFwearR", "RFwearL", "RFwearM", "RFwearR", "LRwearL", "LRwearM", "LRwearR", "RRwearL", "RRwearM", "RRwearR",
+        "LFcoldPressure", "RFcoldPressure", "LRcoldPressure", "RRcoldPressure",
+    };
+    private string[] vars = Array.Empty<string>();
+    private float incidentLimit, fuelMax;
     private int lastTick = -1, sessionUpdate = -1, tickRate = 60;
     private float redline = 8000, idle = 800, first, shift, blink;
     private string carId = "", car = "", carClass = "";
@@ -112,7 +130,32 @@ internal sealed partial class IRacingSource : ITelemetrySource
             string key = Encoding.ASCII.GetString(name, 0, len < 0 ? 32 : len);
             offsets[key] = view.ReadInt32(h + 4);
             counts[key] = view.ReadInt32(h + 8);
+            types[key] = view.ReadInt32(h);
         }
+        vars = Wanted.Where(offsets.ContainsKey)
+            .Concat(offsets.Keys.Where(k => (k.StartsWith("dc", StringComparison.Ordinal) || k.StartsWith("dp", StringComparison.Ordinal))
+                && k.Length > 2 && char.IsUpper(k[2]) && counts.GetValueOrDefault(k) == 1))
+            .Distinct().ToArray();
+    }
+
+    /// <summary>(4.33.0n) The wanted variables as numbers (irsdk types: 1 bool, 2 int, 3 bit field, 4 float, 5 double).</summary>
+    private Dictionary<string, float> Vars(MemoryMappedViewAccessor v, int buf)
+    {
+        var d = new Dictionary<string, float>(vars.Length + 2);
+        foreach (var k in vars)
+        {
+            int o = buf + offsets[k];
+            d[k] = types.GetValueOrDefault(k) switch
+            {
+                0 or 1 => v.ReadByte(o),
+                2 or 3 => v.ReadInt32(o),
+                5 => (float)v.ReadDouble(o),
+                _ => v.ReadSingle(o),
+            };
+        }
+        d["IncidentLimit"] = incidentLimit;
+        d["DriverCarFuelMaxLtr"] = fuelMax;
+        return d;
     }
 
     private bool Latest(out int tick, out int buf)
@@ -184,6 +227,7 @@ internal sealed partial class IRacingSource : ITelemetrySource
         }
         f.Field = field;
         f.Nearby = Near(v, buf, f.Live, dt);
+        f.Vars = DaisysApp.Shared.Live.SimFeed.Wanted ? Vars(v, buf) : null;
     }
 
     /// <summary>
@@ -304,7 +348,7 @@ internal sealed partial class IRacingSource : ITelemetrySource
             Array.Fill(lastLap, int.MinValue);
         }
         int me = offsets.ContainsKey("PlayerCarIdx") ? Int("PlayerCarIdx") : playerIdx;
-        var cars = new List<(int Idx, Driver D, int Pos, int Lap, float Pct, float Est, float Best, bool Pits)>();
+        var cars = new List<(int Idx, Driver D, int Pos, int Lap, float Pct, float Est, float Best, bool Pits, float Last)>();
         foreach (var (idx, d) in drivers)
         {
             if (idx is < 0 or >= Cars) continue;
@@ -324,7 +368,7 @@ internal sealed partial class IRacingSource : ITelemetrySource
                 lastLap[idx] = seen;
                 lastPct[idx] = pct;
             }
-            cars.Add((idx, d, pos, lap, pct, Floats("CarIdxEstTime", idx), Floats("CarIdxBestLapTime", idx), Bools("CarIdxOnPitRoad", idx)));
+            cars.Add((idx, d, pos, lap, pct, Floats("CarIdxEstTime", idx), Floats("CarIdxBestLapTime", idx), Bools("CarIdxOnPitRoad", idx), Floats("CarIdxLastLapTime", idx)));
         }
         if (cars.Count == 0) return null;
         // (a car with no place, or not on track, after the rest)
@@ -351,7 +395,7 @@ internal sealed partial class IRacingSource : ITelemetrySource
                 else if (!race && a.Best > 0 && c.Best > 0) gap = Math.Max(0, c.Best - a.Best);
             }
             racers.Add(new Racer(i + 1, c.D.Number, c.D.Name, gap, down, c.Idx == me, c.Pits)
-                { Distance = c.Pct >= 0 ? c.Lap + c.Pct : -1, Est = c.Est, EstLap = c.D.EstLap > 0 ? c.D.EstLap : myLap });
+                { Distance = c.Pct >= 0 ? c.Lap + c.Pct : -1, Est = c.Est, EstLap = c.D.EstLap > 0 ? c.D.EstLap : myLap, Best = Math.Max(0, c.Best), Last = Math.Max(0, c.Last) });
         }
         return new Standings(racers, race);
     }
@@ -371,6 +415,10 @@ internal sealed partial class IRacingSource : ITelemetrySource
             first = Number(yaml, "DriverCarSLFirstRPM");
             shift = Number(yaml, "DriverCarSLShiftRPM");
             blink = Number(yaml, "DriverCarSLBlinkRPM");
+            // (4.33.0n) the incident limit ("unlimited": none) and the tank's size, litres
+            incidentLimit = Regex.Match(yaml, @"IncidentLimit:\s*(\d+)") is { Success: true } il && float.TryParse(il.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture, out float lim) ? lim : 0;
+            fuelMax = Regex.Match(yaml, @"DriverCarFuelMaxLtr:\s*([0-9.]+)") is { Success: true } fm && float.TryParse(fm.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture, out float fl) ? fl : 0;
+            if (Regex.Match(yaml, @"DriverCarMaxFuelPct:\s*([0-9.]+)") is { Success: true } mp && float.TryParse(mp.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture, out float pctMax) && pctMax is > 0 and < 1) fuelMax *= pctMax;
             ReadField(yaml);
             ReadTrack(yaml);
             // the player's car: its entry in Drivers, by DriverCarIdx

@@ -380,7 +380,7 @@ internal sealed class ScCombatDash : ScWidget
         // the weapons, a line each
         var list = new Rect(mid.X, mid.Y, split - 6, mid.Height);
         var weapons = s.Weapons;
-        if (!s.HasWeapons || weapons.Count == 0) Note(d, list, T("No weapons"));
+        if (!s.HasWeapons || weapons.Count == 0) Quiet(d, list, T("No weapons"));
         else
         {
             int rows = Math.Max(4, Math.Min(weapons.Count, 8));

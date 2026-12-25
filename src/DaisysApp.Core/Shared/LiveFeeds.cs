@@ -51,7 +51,12 @@ public static class HardwareFeed
 /// and driver; <see cref="Gap"/> seconds (Field: behind the car ahead of it, NaN for the leader or not known; Relative:
 /// + ahead of you on track, − behind); <see cref="Laps"/> its laps down in the field, or in Relative +1 a lap or more
 /// ahead of you in the race, −1 a lap or more behind.</summary>
-public sealed record SimCar(int Place, string Number, string Name, float Gap, int Laps, bool Me, bool InPits, string CarClass = "");
+public sealed record SimCar(int Place, string Number, string Name, float Gap, int Laps, bool Me, bool InPits, string CarClass = "")
+{
+    /// <summary>(Core 0.77) Its best and last laps, seconds (0: none yet; iRacing's).</summary>
+    public float BestLap { get; init; }
+    public float LastLap { get; init; }
+}
 
 /// <summary>(Core 0.73) The game's telemetry as SimEffects reads it, for other modules: speed m/s, revs, the gear
 /// (-1 reverse, 0 neutral), pedals 0..1, steering 0 left … 1 right, accelerations in g (X right, Z forward), power W,
@@ -78,6 +83,10 @@ public sealed class SimReading
     public IReadOnlyList<SimCar>? Field;
     /// <summary>The cars around you on track, nearest first ahead then behind, by time (iRacing's), or null.</summary>
     public IReadOnlyList<SimCar>? Relative;
+    /// <summary>(Core 0.77) iRacing's own variables by their irsdk names (FuelLevel, PitSvFlags, LFtempCL, LFwearM,
+    /// LapDeltaToBestLap, PlayerCarMyIncidentCount…, every dc… in-car and dp… pit-stop adjustment), as numbers (true 1);
+    /// and from the session: IncidentLimit (0: none), DriverCarFuelMaxLtr. Null for other games.</summary>
+    public IReadOnlyDictionary<string, float>? Vars;
 }
 
 /// <summary>

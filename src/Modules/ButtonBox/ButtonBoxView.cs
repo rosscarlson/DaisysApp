@@ -25,6 +25,14 @@ internal sealed class ButtonBoxView : UserControl
     private readonly TouchSync touch;
     // (since 4.33.0a) the widget page showing, as the box shows it (drawn live)
     private readonly System.Windows.Media.Imaging.WriteableBitmap preview = new(TouchPage.W, TouchPage.H, 96, 96, PixelFormats.Bgra32, null);
+    // (4.33.0n) why widgets on the page showing have nothing to show (the box shows only the red error icon)
+    private readonly TextBlock problemsText = new()
+    {
+        TextWrapping = TextWrapping.Wrap, MaxWidth = 376, Margin = new Thickness(0, -8, 0, 12), HorizontalAlignment = HorizontalAlignment.Center,
+        TextAlignment = TextAlignment.Center, Foreground = Ui.Brush("#FF5040"), Visibility = Visibility.Collapsed,
+    };
+    // (4.33.0n) the widget group picked for a cell before its widget is (the cell, the group)
+    private (int Cell, string Group)? pickGroup;
     private List<BoxProfile> profiles;
 
     private readonly ToggleButton onOff = new() { MinWidth = 70, Padding = new Thickness(12, 4, 12, 4) };
@@ -583,6 +591,12 @@ internal sealed class ButtonBoxView : UserControl
         }
         activity.Text = engine.LastSent is { } sent ? F("Last sent: {0} at {1:T}", sent, engine.LastSentAt) : "";
         touch.Live.UpdatePreview(preview);
+        string problems = string.Join("\n", touch.Live.Problems.Select(x => "\u26A0 " + x));
+        if (problemsText.Text != problems)
+        {
+            problemsText.Text = problems;
+            problemsText.Visibility = problems.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
     }
 
     /// <summary>An input's line under its control: bold in the accent colour while it's used.</summary>
@@ -690,6 +704,7 @@ internal sealed class ButtonBoxView : UserControl
         var p = Showing;
 
         face.Children.Add(TouchFace());
+        face.Children.Add(problemsText);
 
         foreach (var row in BoxLayout.Controls.Chunk(BoxLayout.Columns))
         {
@@ -842,36 +857,45 @@ internal sealed class ButtonBoxView : UserControl
         int col = touchCell % screen.Columns, row = touchCell / screen.Columns;
         var box = new StackPanel { Margin = new Thickness(0, 16, 0, 0) };
         var placed = screen.At(col, row);
+        var info = placed == null ? null : WidgetCatalog.Find(placed.Kind);
+        box.Children.Add(Ui.Header(placed == null ? T("Add a widget") : info?.Name ?? placed.Kind));
+        // (4.33.0n) the widget: its group, then the widget in it (drop-downs; they were a button for every widget)
+        var groups = WidgetCatalog.All.Select(k => k.Group).Distinct().ToList();
+        string group = pickGroup is { } pg && pg.Cell == touchCell && groups.Contains(pg.Group) ? pg.Group : info?.Group ?? groups[0];
+        var pickRow = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        var groupBox = Ui.Choice(groups.Select(g => (g, g)), group, v => { pickGroup = (touchCell, v); ShowDetails(); }, 130);
+        groupBox.Width = double.NaN;
+        groupBox.ToolTip = T("Where its figures come from");
+        AutomationProperties.SetName(groupBox, T("Widget group"));
+        pickRow.Children.Add(groupBox);
+        var kinds = new List<(string, string)>();
+        if (info?.Group != group) kinds.Add((T("Choose a widget…"), ""));
+        kinds.AddRange(WidgetCatalog.All.Where(k => k.Group == group).Select(k => (F("{0} ({1} × {2})", k.Name, k.W, k.H), k.Id)));
+        var kindBox = Ui.Choice(kinds, info?.Group == group ? placed!.Kind : "", v =>
+        {
+            if (WidgetCatalog.Find(v) is not { } kind || v == placed?.Kind) return;
+            // in this cell, its size (as much of it as fits from here), in place of what was here
+            if (placed != null) screen.Widgets.Remove(placed);
+            var wd = new PlacedWidget { Kind = kind.Id, Col = col, Row = row, W = Math.Min(kind.W, screen.Columns - col), H = Math.Min(kind.H, screen.Rows - row) };
+            screen.Widgets.RemoveAll(o => Overlap(o, wd));
+            screen.Widgets.Add(wd);
+            pickGroup = null;
+            Save(p);
+            Render();
+        }, 230);
+        kindBox.Width = double.NaN;
+        kindBox.Margin = new Thickness(0, 6, 0, 0);
+        kindBox.ToolTip = T("The widget (its size when it's placed: across × down)");
+        AutomationProperties.SetName(kindBox, T("Widget"));
+        pickRow.Children.Add(kindBox);
+        box.Children.Add(pickRow);
+        box.Children.Add(Ui.Note(SourceNote(group), 8));
         if (placed == null)
         {
-            box.Children.Add(Ui.Header(T("Add a widget")));
-            foreach (var group in WidgetCatalog.All.GroupBy(k => k.Group))
-            {
-                box.Children.Add(new TextBlock { Text = group.Key, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
-                var list = new WrapPanel();
-                foreach (var kind in group)
-                {
-                    var add = Small(kind.Name, () =>
-                    {
-                        // its size, as much of it as fits from this cell
-                        var wd = new PlacedWidget { Kind = kind.Id, Col = col, Row = row, W = Math.Min(kind.W, screen.Columns - col), H = Math.Min(kind.H, screen.Rows - row) };
-                        screen.Widgets.RemoveAll(o => Overlap(o, wd));
-                        screen.Widgets.Add(wd);
-                        Save(p);
-                        Render();
-                    }, F("{0} × {1}", kind.W, kind.H));
-                    add.Margin = new Thickness(0, 0, 6, 6);
-                    AutomationProperties.SetName(add, kind.Name);
-                    list.Children.Add(add);
-                }
-                box.Children.Add(list);
-            }
             s.Children.Add(box);
             details.Child = s;
             return;
         }
-        var info = WidgetCatalog.Find(placed.Kind);
-        box.Children.Add(Ui.Header(info?.Name ?? placed.Kind));
         var sizeRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
         sizeRow.Children.Add(new TextBlock { Text = T("Size"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
         var sizes = new List<(string, (int, int))>();
@@ -909,12 +933,17 @@ internal sealed class ButtonBoxView : UserControl
         remove.Margin = new Thickness(12, 0, 0, 0);
         tools.Children.Add(remove);
         box.Children.Add(tools);
-        if (info?.Group == T("SimEffects")) box.Children.Add(Ui.Note(T("From the SimEffects profile in use's game."), 10));
-        else if (info?.Group == T("Tools")) box.Children.Add(Ui.Note(T("The screen's brightness, as DA last set it (Screen brighter / dimmer / off and on: the ButtonBox choice when you set what an input does)."), 10));
-        else box.Children.Add(Ui.Note(T("From Hardware → Performance."), 10));
         s.Children.Add(box);
         details.Child = s;
     }
+
+    /// <summary>Where a group's widgets get their figures.</summary>
+    private static string SourceNote(string group) =>
+        group == T("SimEffects") ? T("From the SimEffects profile in use's game.")
+        : group == T("iRacing") ? T("From iRacing, read by SimEffects (the profile in use's game must be iRacing). Display only.")
+        : group == T("Star Citizen") ? T("From Star Citizen's own telemetry on this PC. Display only.")
+        : group == T("Tools") ? T("The screen's brightness, as DA last set it (Screen brighter / dimmer / off and on: the ButtonBox choice when you set what an input does).")
+        : T("From Hardware → Performance.");
 
     /// <summary>"Page 2", or "Page 2: Race" when it has a name of its own ("Page 2.3: Race": button 2's third page).</summary>
     private static string PageLabel(int i, string name) => PageLabel(i, 0, name);

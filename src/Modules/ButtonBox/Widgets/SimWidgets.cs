@@ -46,24 +46,8 @@ internal sealed class DashboardWidget : SimWidget
         }
         var s = data.Sim;
         double u = Unit(r);
-        // shift lights: green, then yellow from the game's first light, red near the shift point; all flashing at it
-        float max = s.MaxRpm > 100 ? s.MaxRpm : Math.Max(s.Rpm, 8000);
-        float shift = s.ShiftRpm > 0 ? s.ShiftRpm : max * 0.92f, first = s.FirstRpm > 0 ? s.FirstRpm : max * 0.7f;
-        float blink = s.BlinkRpm > 0 ? s.BlinkRpm : max * 0.97f;
-        bool flash = s.Rpm >= blink && data.Ms / 90 % 2 == 0;
-        const int lights = 15;
         double lh = r.Height * 0.13, gap = 4;
-        double lw = (r.Width - 16 - gap * (lights - 1)) / lights;
-        double lo = Math.Min(first, max * 0.5f);
-        for (int i = 0; i < lights; i++)
-        {
-            double at = lo + (shift - lo) * (i + 1) / lights;
-            bool on = s.Rpm >= at;
-            var c = i < lights * 0.5 ? Green : i < lights * 0.8 ? Yellow : Red;
-            if (s.Rpm >= blink) c = flash ? Blue : Red;
-            var cell = new Rect(r.X + 8 + i * (lw + gap), r.Y + 8, lw, lh);
-            if (on || s.Rpm >= blink) Lit(d, cell, c, 4, 0.5); else Panel(d, cell, 4, Track);
-        }
+        float shift = Lights(d, r, s, data.Ms, lh);
         double midTop = r.Y + 8 + lh + 8, bottomH = r.Height * 0.24;
         double midBottom = r.Bottom - bottomH - 6, midH = midBottom - midTop, cx = r.X + r.Width / 2;
         // the pedals: throttle at the right edge, brake at the left
@@ -101,6 +85,30 @@ internal sealed class DashboardWidget : SimWidget
             double size = Math.Min(cell.Height * 0.42, cell.Width / Math.Max(4, cells[i].Value.Length) * 1.6);
             Centred(d, cells[i].Value, cell.X + cell.Width / 2, cell.Y + cell.Height * 0.64, size, Black, cells[i].Colour);
         }
+    }
+
+    /// <summary>The shift lights across the top of <paramref name="r"/>, <paramref name="lh"/> high: green, then yellow
+    /// from the game's first light, red near the shift point, all flashing at it; the shift point.</summary>
+    internal static float Lights(DrawingContext d, Rect r, SimReading s, long ms, double lh)
+    {
+        float max = s.MaxRpm > 100 ? s.MaxRpm : Math.Max(s.Rpm, 8000);
+        float shift = s.ShiftRpm > 0 ? s.ShiftRpm : max * 0.92f, first = s.FirstRpm > 0 ? s.FirstRpm : max * 0.7f;
+        float blink = s.BlinkRpm > 0 ? s.BlinkRpm : max * 0.97f;
+        bool flash = s.Rpm >= blink && ms / 90 % 2 == 0;
+        const int lights = 15;
+        const double gap = 4;
+        double lw = (r.Width - 16 - gap * (lights - 1)) / lights;
+        double lo = Math.Min(first, max * 0.5f);
+        for (int i = 0; i < lights; i++)
+        {
+            double at = lo + (shift - lo) * (i + 1) / lights;
+            bool on = s.Rpm >= at;
+            var c = i < lights * 0.5 ? Green : i < lights * 0.8 ? Yellow : Red;
+            if (s.Rpm >= blink) c = flash ? Blue : Red;
+            var cell = new Rect(r.X + 8 + i * (lw + gap), r.Y + 8, lw, lh);
+            if (on || s.Rpm >= blink) Lit(d, cell, c, 4, 0.5); else Panel(d, cell, 4, Track);
+        }
+        return shift;
     }
 }
 

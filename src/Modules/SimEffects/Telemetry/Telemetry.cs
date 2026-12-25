@@ -67,6 +67,9 @@ public static class Games
 /// </summary>
 public sealed class TelemetryFrame
 {
+    /// <summary>(4.33.0n) iRacing's own variables by name, for the ButtonBox's iRacing widgets (only while other modules
+    /// want the telemetry; null otherwise or for other games). Made new each time it's filled.</summary>
+    public IReadOnlyDictionary<string, float>? Vars;
     /// <summary>Driving (not in a menu, paused or a replay).</summary>
     public bool Live;
     /// <summary>(since 4.20.0) A recording played (Recordings), not the game: nothing is recorded or learned from it.</summary>
@@ -174,6 +177,9 @@ public sealed record Racer(int Place, string Number, string Name, float Interval
     public float Est { get; init; }
     public float EstLap { get; init; }
     public string CarClass { get; init; } = "";
+    /// <summary>(4.33.0n) Its best and last laps, seconds (0: none).</summary>
+    public float Best { get; init; }
+    public float Last { get; init; }
 }
 
 /// <summary>The field in order, made new each time (so a frame can keep it as it is): in a race by where each car is

@@ -61,6 +61,10 @@ internal sealed class LiveScreen : IDisposable
     /// <summary>The tab is showing: draw for its picture even with no box.</summary>
     public volatile bool Previewing;
 
+    /// <summary>(4.33.0n) Why widgets on the page have nothing to show ("Relative: Waiting for the game"), for the tab
+    /// (the box shows only the red error icon).</summary>
+    public IReadOnlyList<string> Problems { get; private set; } = Array.Empty<string>();
+
     /// <summary>How long a frame took to draw last (ms), and the bytes sent in the last second.</summary>
     public double DrawMs { get; private set; }
     public int BytesPerSecond { get; private set; }
@@ -110,6 +114,8 @@ internal sealed class LiveScreen : IDisposable
         public long Next;
         public object? Key;
         public bool Drawn;
+        /// <summary>(4.33.0n) Why it has nothing to show (null: it has).</summary>
+        public string? Problem;
     }
 
     private void Loop()
@@ -122,7 +128,7 @@ internal sealed class LiveScreen : IDisposable
         long hwAt = 0, second = Environment.TickCount64;
         int connection = -1, bytes = 0;
         long fallbackAt = 0;
-        bool repaint = false;
+        bool repaint = false, pageError = false;
         while (!stop)
         {
             try
@@ -132,6 +138,7 @@ internal sealed class LiveScreen : IDisposable
                 bool box = link.Port != null && !ScreenOff;
                 if (j == null || (!box && !Previewing))
                 {
+                    Problems = Array.Empty<string>();
                     simWant?.Dispose();
                     simWant = null;
                     scWant?.Dispose();
@@ -144,6 +151,7 @@ internal sealed class LiveScreen : IDisposable
                 if (!ReferenceEquals(j, built))
                 {
                     items = Build(j.Screen);
+                    pageError = false;
                     lock (bgraGate) Array.Clear(bgra);
                     Array.Clear(frame);
                     built = j;
@@ -203,6 +211,15 @@ internal sealed class LiveScreen : IDisposable
                     drawn.Add(i);
                 }
                 if (drawn.Count == 0 && !full && !repaint) continue;
+                // (4.33.0n) no widget on the page has anything to show: the page is only the error icon, in the middle
+                var widgets = items.Where(i => i.Placed.Kind != "header").ToList();
+                bool allBad = widgets.Count > 0 && widgets.All(i => i.Problem != null);
+                bool whole = false;
+                if (allBad) { ErrorPage(); whole = true; }
+                else if (pageError) { foreach (var i in items) Place(i); whole = true; }
+                pageError = allBad;
+                Problems = widgets.Where(i => i.Problem != null)
+                    .Select(i => (WidgetCatalog.Find(i.Placed.Kind)?.Name ?? i.Placed.Kind) + ": " + i.Problem).Distinct().ToList();
                 DrawMs = System.Diagnostics.Stopwatch.GetElapsedTime(drawStart).TotalMilliseconds;
                 previewDirty = true;
 
@@ -210,7 +227,7 @@ internal sealed class LiveScreen : IDisposable
                 {
                     if (link.Blits)
                     {
-                        var areas = full || repaint ? new List<Int32Rect> { new(0, 0, W, H) } : drawn.Select(i => i.Area).ToList();
+                        var areas = full || repaint || whole ? new List<Int32Rect> { new(0, 0, W, H) } : drawn.Select(i => i.Area).ToList();
                         bytes += Send(j.Page, areas, full);
                     }
                     else if (now - fallbackAt >= 1000 || repaint)
@@ -274,11 +291,46 @@ internal sealed class LiveScreen : IDisposable
         using (var d = visual.RenderOpen())
         {
             d.DrawRectangle(Brushes.Black, null, new Rect(0, 0, a.Width, a.Height));
-            i.Widget.Draw(d, new Rect(0, 0, a.Width, a.Height), data);
+            i.Problem = WDraw.Show(i.Widget, d, new Rect(0, 0, a.Width, a.Height), data);
         }
         i.Bitmap.Clear();
         i.Bitmap.Render(visual);
         i.Bitmap.CopyPixels(i.Pixels, a.Width * 4, 0);
+        Place(i);
+    }
+
+    // (4.33.0n) the whole page as the error icon (BGRA), made once
+    private int[]? errorPage;
+
+    /// <summary>Puts the page-sized error icon on the page (both copies).</summary>
+    private void ErrorPage()
+    {
+        if (errorPage == null)
+        {
+            var v = new DrawingVisual();
+            using (var d = v.RenderOpen())
+            {
+                d.DrawRectangle(Brushes.Black, null, new Rect(0, 0, W, H));
+                WDraw.ErrorIcon(d, new Point(W / 2.0, H / 2.0), 44);
+            }
+            var bmp = new RenderTargetBitmap(W, H, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(v);
+            var px = new int[W * H];
+            bmp.CopyPixels(px, W * 4, 0);
+            errorPage = px;
+        }
+        lock (bgraGate) Array.Copy(errorPage, bgra, W * H);
+        for (int k = 0; k < W * H; k++)
+        {
+            int c = errorPage[k];
+            frame[k] = (ushort)((c >> 8 & 0xF800) | (c >> 5 & 0x07E0) | (c >> 3 & 0x001F));
+        }
+    }
+
+    /// <summary>Puts a widget's last picture on the page (both copies).</summary>
+    private void Place(Item i)
+    {
+        var a = i.Area;
         lock (bgraGate)
             for (int y = 0; y < a.Height; y++)
                 Array.Copy(i.Pixels, y * a.Width, bgra, (a.Y + y) * W + a.X, a.Width);

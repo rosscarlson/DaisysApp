@@ -57,8 +57,9 @@
          0.73 (4.33.0a): Shared/LiveFeeds (HardwareFeed, SimFeed: Performance's samples and SimEffects' telemetry for other modules)
          0.74 (4.33.0b): Shared/Hotkeys/BoxInputs (the button box's inputs as shortcuts, linked directly; ShortcutBox's ButtonBox only);
          0.75 (4.33.0d): Hotkey.Notify, ShortcutBox's bell (a binding's press on the Status overlay only when ticked), ShortcutBox.NotifyHeader, StatusOverlay.ShowsShortcut / ShowShortcut;
-         0.76 (4.33.0g): SerialLink.SetDtr / SetRts (DTR / RTS, for flashing an ESP32) -->
-    <AssemblyVersion>0.76.0.0</AssemblyVersion>
+         0.76 (4.33.0g): SerialLink.SetDtr / SetRts (DTR / RTS, for flashing an ESP32);
+         0.77 (4.33.0n): SimReading.Vars (iRacing's own variables), SimCar.BestLap / LastLap -->
+    <AssemblyVersion>0.77.0.0</AssemblyVersion>
   </PropertyGroup>
 
   <ItemGroup>

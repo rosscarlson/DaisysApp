@@ -82,12 +82,13 @@ internal static class LiveBridge
             Lap = f.LapNumber + 1, Laps = f.SessionLaps, Position = f.RacePosition, FieldSize = f.FieldSize,
             InRace = f.Field?.Race ?? f.RacePosition > 0, LapInvalid = f.LapInvalid,
             Car = f.Car, CarClass = f.CarClassName, Track = f.TrackName,
+            Vars = f.Vars,
         };
         // °F → °C; 0 is "not given" (iRacing clears them)
         for (int w = 0; w < 4; w++) r.Tires[w] = f.TireTemp[w] > 1 ? (f.TireTemp[w] - 32) * 5 / 9 : float.NaN;
         if (f.Field is { Racers.Count: > 0 } field)
         {
-            r.Field = field.Racers.Select(x => new SimCar(x.Place, x.Number, x.Name, x.Interval, x.LapsDown, x.Me, x.InPits, x.CarClass)).ToList();
+            r.Field = field.Racers.Select(x => new SimCar(x.Place, x.Number, x.Name, x.Interval, x.LapsDown, x.Me, x.InPits, x.CarClass) { BestLap = x.Best, LastLap = x.Last }).ToList();
             if (r.FieldSize == 0) r.FieldSize = field.Racers.Count;
             r.Relative = Relative(field.Racers);
         }

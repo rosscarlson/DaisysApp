@@ -27,6 +27,16 @@ internal static class WidgetCatalog
         new("laps", T("SimEffects"), T("Laps"), 1, 1, () => new LapsWidget()),
         new("fuel", T("SimEffects"), T("Fuel"), 1, 1, () => new FuelWidget()),
         new("power", T("SimEffects"), T("Power"), 1, 1, () => new PowerWidget()),
+        // (4.33.0n) iRacing's: its dash, and one for each of its black boxes (F1–F8)
+        new("irdash", T("iRacing"), T("Dash"), 2, 2, () => new IRacingDash()),
+        new("irtiming", T("iRacing"), T("Lap timing (F1)"), 2, 2, () => new IRacingTiming()),
+        new("irstandings", T("iRacing"), T("Standings (F2)"), 2, 2, () => new IRacingStandings()),
+        new("irrelative", T("iRacing"), T("Relative (F3)"), 2, 2, () => new RelativeWidget()),
+        new("irfuel", T("iRacing"), T("Fuel (F4)"), 2, 2, () => new IRacingFuel()),
+        new("irtires", T("iRacing"), T("Tyres (F5)"), 2, 2, () => new IRacingTires()),
+        new("irtireinfo", T("iRacing"), T("Tyre info (F6)"), 2, 2, () => new IRacingTireInfo()),
+        new("irpit", T("iRacing"), T("Pit-stop adjustments (F7)"), 2, 2, () => new IRacingPit()),
+        new("irincar", T("iRacing"), T("In-car adjustments (F8)"), 2, 2, () => new IRacingInCar()),
         // (4.33.0h) Star Citizen's own telemetry (ScFeed): dashboards for the whole screen, and single readings
         new("scflight", T("Star Citizen"), T("Flight"), 2, 2, () => new ScFlightDash()),
         new("scshields", T("Star Citizen"), T("Shields & hull"), 2, 2, () => new ScShieldsDash()),

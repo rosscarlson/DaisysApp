@@ -179,8 +179,43 @@ internal static class WDraw
         return r.Y + size * 2.1;
     }
 
-    /// <summary>A note in the middle of a widget (nothing to show).</summary>
-    public static void Note(DrawingContext d, Rect r, string s)
+    // (4.33.0n) why the widget being drawn has nothing to show (one widget at a time on each thread)
+    [ThreadStatic] private static string? problem;
+
+    /// <summary>The widget has nothing to show (no data): it's drawn as the red error icon only, and
+    /// <paramref name="s"/> (why) is shown in the module's tab, not on the box (4.33.0n; it was text on the widget).</summary>
+    public static void Note(DrawingContext d, Rect r, string s) => problem ??= s;
+
+    /// <summary>(4.33.0n) Draws a widget: as it draws itself, or, when it has nothing to show (<see cref="Note"/>),
+    /// black with the red error icon in its middle; why, or null.</summary>
+    public static string? Show(LiveWidget w, DrawingContext d, Rect r, LiveData data)
+    {
+        problem = null;
+        var g = new DrawingGroup();
+        using (var gd = g.Open()) w.Draw(gd, r, data);
+        string? why = problem;
+        problem = null;
+        if (why == null) d.DrawDrawing(g);
+        else
+        {
+            d.DrawRectangle(Brushes.Black, null, r);
+            ErrorIcon(d, new Point(r.X + r.Width / 2, r.Y + r.Height / 2), Math.Clamp(Math.Min(r.Width, r.Height) * 0.16, 9, 40));
+        }
+        return why;
+    }
+
+    /// <summary>(4.33.0n) The error icon: a red ring on a dark red tint, a red "!" in it.</summary>
+    public static void ErrorIcon(DrawingContext d, Point c, double radius)
+    {
+        double w = Math.Max(1.5, radius * 0.1);
+        d.DrawEllipse(B(Over(Red, 0.22)), P(Red, w), c, radius - w / 2, radius - w / 2);
+        double bar = Math.Max(2, radius * 0.17);
+        d.DrawRoundedRectangle(B(Red), null, new Rect(c.X - bar / 2, c.Y - radius * 0.52, bar, radius * 0.66), bar / 2, bar / 2);
+        d.DrawEllipse(B(Red), null, new Point(c.X, c.Y + radius * 0.42), bar * 0.62, bar * 0.62);
+    }
+
+    /// <summary>A quiet note in an area of a widget that's otherwise showing (an empty list: "No weapons").</summary>
+    public static void Quiet(DrawingContext d, Rect r, string s)
     {
         double size = Math.Clamp(Unit(r) * 0.075, 9, 15);
         var t = Text(s, size, Semi, Grey);

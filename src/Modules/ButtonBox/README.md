@@ -87,9 +87,12 @@ the face for its pages (the panel's title is the page's name, or Page 1, Page 1.
 its grip to move it, the bin to remove it; **Page name:**, **Show Name**, the pencil (edit this page) and **+** (add a
 page after the last). Click the screen on the box's face to set it up: the page (also shown on the box while it's changed), its **Name** (here only: the page is
 all widgets), **Show Name** (off: no name, line or what's pressed across the top, and the widgets have the whole
-screen; since 4.33.0g) and **Grid**. Click an empty cell (dashed) for **Add a widget**, or a widget for its **Size** (across ×
-down from its top left), the arrows to move it, and **Remove**; a widget placed over others replaces them. The face
-shows the page live, as the box does. Across the top of every page (since 4.33.0b): its name on the left, and on the
+screen; since 4.33.0g) and **Grid**. Click an empty cell (dashed) or a widget, then pick the widget with the two
+drop-downs (its group, then the widget; since 4.33.0n): picking one puts it in that cell, in place of what was there.
+A widget also has its **Size** (across × down from its top left), the arrows to move it, and **Remove**; a widget placed
+over others replaces them. The face shows the page live, as the box does. A widget with nothing to show (no game,
+SimEffects off…) is a round red error icon on the box, or one icon in the middle when no widget on the page has data
+(4.33.0n); why is written in red under the screen in the tab. Across the top of every page (since 4.33.0b): its name on the left, and on the
 right what's being pressed for 2 s (the binding's **Description**, or a linked shortcut's name; nothing if it has none).
 
 | Widget | Size | Shows |
@@ -108,6 +111,15 @@ right what's being pressed for 2 s (the binding's **Description**, or a linked s
 | Laps | 1 × 1 | the lap being driven, last and best, last against best |
 | Fuel | 1 × 1 | fuel left and laps left at the last laps' use |
 | Power | 1 × 1 | power (hp, or kW where metric), torque, boost and a 10 s graph (Forza) |
+| iRacing: Dash | 2 × 2 | shift lights, the gear, speed, the time against your best lap and its bar, place, laps or time left, fuel laps, incidents (of the limit), brake bias (4.33.0n) |
+| iRacing: Lap timing (F1) | 2 × 2 | the lap being driven, the time against your best, last and best laps, lap, time or laps left, incidents, place, the time of day |
+| iRacing: Standings (F2) | 2 × 2 | the field in order (the leader first, yours in the middle): place, number, driver, best lap (purple the fastest), gap to the car ahead |
+| iRacing: Relative (F3) | 2 × 2 | the Relative widget, larger |
+| iRacing: Fuel (F4) | 2 × 2 | in the tank and its bar, a lap's use, laps left, what's needed to the end, laps to go, what's set to go in at the stop, fast repair |
+| iRacing: Tyres (F5) | 2 × 2 | which tyres are changed at the stop (lit green), the pressure each is set to and now (cold), sets left |
+| iRacing: Tyre info (F6) | 2 × 2 | each tyre's temperatures across it (left, middle, right) and its tread left |
+| iRacing: Pit-stop adjustments (F7) | 2 × 2 | fuel, tyres, tear-off, fast repair, the repairs (required and optional), the car's own pit adjustments |
+| iRacing: In-car adjustments (F8) | 2 × 2 | the car's settings that change on track (brake bias first, traction control, ABS, anti-roll bars…) |
 | Brightness | 1 × 1 | the screen's brightness (or Off), a bar, and what turns it (Tools; the System profile's Tools page has it) |
 | Knob brightness | 1 × 1 | the same for the round knob's screen (Tools; 4.33.0f) |
 | Star Citizen: Flight | 2 × 2 | a compass across the top, speed (m/s) and boost, altitude (sea level near a planet, else above the ground) and climb, hydrogen (left edge) and quantum fuel (right), master mode, gear, coupled, G |
@@ -285,6 +297,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | `Widgets/WidgetCatalog.cs` | Every widget (id, group, name, size) and a widget's place on the screen |
 | `Widgets/WidgetDraw.cs` | `LiveData` (the frame's figures), `LiveWidget`, and the look (`WDraw`: the knob's, dark: tile, title, `Panel`/`Lit` boxes, graph, bars, times) |
 | `Widgets/ScFeed.cs`, `Widgets/ScWidgets.cs` | Star Citizen's telemetry (HTTP/2 gRPC by hand, the frame decoded with a small protobuf reader; the passphrase found in the game's files) and its widgets (4.33.0h) |
+| `Widgets/IRacingWidgets.cs` | iRacing's dash and a widget for each of its black boxes (F1–F8), from `SimReading.Vars` (iRacing's own variables, passed on by SimEffects; 4.33.0n) |
 | `Widgets/HardwareWidgets.cs`, `Widgets/SimWidgets.cs` | The widgets, from Core's `HardwareFeed` (Performance's samples) and `SimFeed` (SimEffects' telemetry: `Telemetry/LiveBridge.cs` there) |
 | `IconLibrary.cs`, `IconPickerWindow.cs` (`DaisysApp.Controllers/Icons/`) | The icon library (Button2Key Remote's until 4.29.1b) |
 | `BoxLink.cs` | Finding the box and talking to it (Core's `SerialPorts`, moved from SimEffects → Arduino in 4.29.1a) |
