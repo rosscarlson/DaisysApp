@@ -170,18 +170,25 @@ internal sealed class KnobSync : IDisposable
     /// <summary>Sends the module's knob firmware to the knob's /update (its HTTP OTA); it restarts with it.</summary>
     public async Task<string> UpdateFirmware()
     {
-        if (!settings.KnobOnNetwork) return T("The knob is updated over WiFi: it's on USB");
         string file = Path.Combine(Path.GetDirectoryName(typeof(KnobSync).Assembly.Location)!, "Firmware", "knob.bin");
+        return await UpdateFirmware(await File.ReadAllBytesAsync(file), BundledFirmware);
+    }
+
+    /// <summary>(4.33.0g) Sends <paramref name="image"/> (version <paramref name="version"/>) to the knob's /update over
+    /// WiFi; it restarts with it. On USB, ButtonBoxView flashes it with <see cref="EspFlasher"/> instead.</summary>
+    public async Task<string> UpdateFirmware(byte[] image, string version)
+    {
+        if (!settings.KnobOnNetwork) return T("The knob is updated over WiFi: it's on USB");
         try
         {
             using var http = Http.Client(120);
             using var form = new MultipartFormDataContent();
-            form.Add(new ByteArrayContent(await File.ReadAllBytesAsync(file)), "firmware", "firmware.bin");
-            log.Info($"Updating the knob at {settings.KnobHost} to {BundledFirmware}");
+            form.Add(new ByteArrayContent(image), "firmware", "firmware.bin");
+            log.Info($"Updating the knob at {settings.KnobHost} to {version}");
             var r = await http.PostAsync($"http://{settings.KnobHost}/update", form);
             string text = (await r.Content.ReadAsStringAsync()).Trim();
             if (!r.IsSuccessStatusCode) throw new IOException(text);
-            return F("Updated to {0}: the knob restarts", BundledFirmware);
+            return F("Updated to {0}: the knob restarts", version);
         }
         catch (Exception ex)
         {

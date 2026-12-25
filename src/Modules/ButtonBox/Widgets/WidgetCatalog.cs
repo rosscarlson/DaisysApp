@@ -29,6 +29,7 @@ internal static class WidgetCatalog
         new("power", T("SimEffects"), T("Power"), 1, 1, () => new PowerWidget()),
         new("bright", T("Tools"), T("Brightness"), 1, 1, () => new BrightnessWidget()),
         new("knobbright", T("Tools"), T("Knob brightness"), 1, 1, () => new BrightnessWidget(knob: true)),
+        new("bindings", T("Tools"), T("Bindings"), 2, 2, () => new BindingsWidget()),
     };
 
     /// <summary>(4.33.0b) The header across the top of a widget page: its name on the left, what's pressed on the right.</summary>
@@ -36,10 +37,14 @@ internal static class WidgetCatalog
 
     public static WidgetKind? Find(string id) => All.FirstOrDefault(k => k.Id == id);
 
+    /// <summary>(4.33.0g) Where a page's widgets start: under the header, or at the top when its name isn't shown.</summary>
+    public static int Top(TouchScreen s) => s.ShowName ? HeaderH : 0;
+
     /// <summary>A widget's place on the screen (480 × 320, under the header): its cells, with a small gap round each.</summary>
     public static System.Windows.Rect Area(TouchScreen s, PlacedWidget w)
     {
-        const double gap = 4, top = HeaderH;
+        const double gap = 4;
+        double top = Top(s);
         int cols = Math.Clamp(s.Columns, 1, TouchScreen.MaxColumns), rows = Math.Clamp(s.Rows, 1, TouchScreen.MaxRows);
         double cw = (TouchPage.W - gap * (cols + 1)) / cols, ch = (TouchPage.H - top - gap * (rows + 1)) / rows;
         // whole pixels, so a widget's picture lands on the screen's

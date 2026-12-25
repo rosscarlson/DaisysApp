@@ -28,6 +28,8 @@ internal sealed class LiveData
 
     /// <summary>(4.33.0b) The page's name, and what's being pressed (its Description; null: nothing), for the header.</summary>
     public string PageName = "";
+    /// <summary>(4.33.0g) The profile's names for its switches and knobs (by control id), for the Bindings widget.</summary>
+    public IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>();
     public string? Saying;
     public static readonly bool Mph = !RegionInfo.CurrentRegion.IsMetric;
 

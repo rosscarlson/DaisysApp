@@ -31,7 +31,8 @@ internal sealed class ButtonBoxView : UserControl
     private readonly TextBlock connection = new(), knobConnection = new(), activity = Ui.Secondary(wrap: true);
     // the connection settings' window, while it's open: its port lists, the knob's state there, Update the knob
     private TextBlock knobState = Ui.Secondary(wrap: true);
-    private Button update = new();
+    private TextBlock boxFirmware = new(), knobFirmware = new();
+    private bool flashing;
     private ComboBox boxPort = new(), knobVia = new();
     private Button deleteButton = new();
     private bool fillingKnob;
@@ -206,6 +207,146 @@ internal sealed class ButtonBoxView : UserControl
         return row;
     }
 
+    // ---- firmware (4.33.0g) ----
+
+    /// <summary>"Firmware 2.6" and its two buttons: Download (GitHub, else the copy that came with DA) and From a file.</summary>
+    private DockPanel FirmwareRow(bool box)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+        string what = box ? T("the box") : T("the knob");
+        var download = Ui.IconButton("\uE896", "", F("Download {0}'s latest firmware (GitHub; or the copy that came with this version) and flash it", what),
+            () => _ = Flash(box, fromFile: false));
+        var file = Ui.IconButton("\uE8E5", "", F("Flash {0} with a firmware file (.bin) from this PC", what), () => _ = Flash(box, fromFile: true));
+        AutomationProperties.SetName(download, box ? T("Download box firmware") : T("Download knob firmware"));
+        AutomationProperties.SetName(file, box ? T("Box firmware from a file") : T("Knob firmware from a file"));
+        file.Margin = new Thickness(6, 0, 0, 0);
+        DockPanel.SetDock(file, Dock.Right);
+        DockPanel.SetDock(download, Dock.Right);
+        row.Children.Add(file);
+        row.Children.Add(download);
+        var text = box ? boxFirmware : knobFirmware;
+        text.VerticalAlignment = VerticalAlignment.Center;
+        text.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+        row.Children.Add(text);
+        return row;
+    }
+
+    /// <summary>Gets the firmware (downloaded, or a file picked), checks it's for this device, asks, and flashes it: over
+    /// USB (<see cref="EspFlasher"/>, the links let go meanwhile), or the knob on WiFi through its /update.</summary>
+    private async Task Flash(bool box, bool fromFile)
+    {
+        if (flashing) return;
+        var owner = Window.GetWindow(boxPort) ?? Window.GetWindow(this);
+        string device = box ? "box" : "knob", name = box ? T("ButtonBox") : T("Knob");
+        byte[]? image;
+        if (fromFile)
+        {
+            var pick = new Microsoft.Win32.OpenFileDialog { Title = F("{0} firmware", name), Filter = T("Firmware") + " (*.bin)|*.bin|" + T("All files") + "|*.*" };
+            if (pick.ShowDialog(owner) != true) return;
+            try { image = await System.IO.File.ReadAllBytesAsync(pick.FileName); }
+            catch (Exception ex) { Message(owner, ex.Message); return; }
+        }
+        else
+        {
+            image = null;
+            string url = $"{settings.FirmwareSource.TrimEnd('/')}/{device}.bin";
+            try
+            {
+                using var http = Shared.Network.Http.Client(60);
+                image = await http.GetByteArrayAsync(url);
+                if (EspFlasher.Identify(image)?.Device != device) throw new System.IO.IOException(T("that isn't this device's firmware"));
+            }
+            catch (Exception ex)
+            {
+                Logging.Log.For("ButtonBox").Warn($"Firmware download {url}: {ex.Message}");
+                string bundled = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(EspFlasher).Assembly.Location)!, "Firmware", device + ".bin");
+                if (!System.IO.File.Exists(bundled)) { Message(owner, F("Couldn't download it: {0}", ex.Message)); return; }
+                var copy = await System.IO.File.ReadAllBytesAsync(bundled);
+                if (!Ask(owner, F("Couldn't download it ({0}).\n\nFlash the copy that came with this version of Daisy's App ({1}) instead?", ex.Message, EspFlasher.Identify(copy)?.Version ?? "?"))) return;
+                image = copy;
+            }
+        }
+        if (EspFlasher.Identify(image) is not { } id) { Message(owner, T("That isn't firmware for the ButtonBox or its knob (an ESP32-S3 app)")); return; }
+        if (id.Device != device) { Message(owner, F("That's the {0}'s firmware, not the {1}'s", id.Device == "box" ? T("box") : T("knob"), box ? T("box") : T("knob"))); return; }
+        string now = (box ? engine.Link.Firmware : knob.Link.Firmware) ?? T("not connected");
+        bool wifi = !box && settings.KnobOnNetwork;
+        if (!Ask(owner, F("Flash the {0} with firmware {1}? Now: {2}.\n\n{3}", name, id.Version, now,
+            wifi ? T("It's sent over WiFi; the knob restarts with it.") : T("Keep it plugged in until it's done (about a minute); it restarts with it.")))) return;
+
+        flashing = true;
+        try
+        {
+            if (wifi)
+            {
+                knobState.Text = T("Updating the knob…");
+                knobState.Text = await knob.UpdateFirmware(image, id.Version);
+                return;
+            }
+            // its port: the connected one, else the one set, else the only one there
+            string? port = box
+                ? engine.Link.Port ?? (settings.BoxPort is { Length: > 0 } b ? b : Shared.SerialPorts.OfVendor(EspFlasher.Espressif)
+                    .Where(p => !p.HardwareId.Contains("PID_1001", StringComparison.OrdinalIgnoreCase)).Select(p => p.Port).SingleOrDefault())
+                : (knob.Link.Where is { } w && w.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ? w
+                    : settings.KnobPort is { Length: > 0 } k ? k : EspFlasher.JtagPorts() is { Count: 1 } one ? one[0] : null);
+            if (port == null) { Message(owner, F("The {0} isn't connected: plug it in (or set its port above) and try again", box ? T("box") : T("knob"))); return; }
+            await FlashOverUsb(owner, name, port, box, image, id.Version);
+        }
+        finally { flashing = false; }
+    }
+
+    /// <summary>A small window with what's happening and a bar, while <see cref="EspFlasher.Flash"/> runs.</summary>
+    private async Task FlashOverUsb(Window? owner, string name, string port, bool box, byte[] image, string version)
+    {
+        var log = Logging.Log.For("ButtonBox");
+        var text = new TextBlock { Text = T("Starting…"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
+        var bar = new ProgressBar { Height = 8, Maximum = 1 };
+        var done = new Button { Content = T("Close"), MinWidth = 80, Padding = new Thickness(10, 4, 10, 4), HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 14, 0, 0), IsEnabled = false, IsCancel = true };
+        var w = new Window
+        {
+            Title = F("Flashing the {0} ({1})", name, version), Width = 400, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, Owner = owner,
+            Content = new StackPanel { Margin = new Thickness(20), Children = { text, bar, done } },
+        };
+        w.SetResourceReference(BackgroundProperty, "WindowBrush");
+        w.SetResourceReference(ForegroundProperty, "TextBrush");
+        w.SourceInitialized += (_, _) => Theming.ThemeManager.ApplyTitleBar(w);
+        bool running = true;
+        w.Closing += (_, e) => e.Cancel = running;
+        done.Click += (_, _) => w.Close();
+        w.Show();
+
+        // the links let go of the ports meanwhile
+        engine.Link.Off = knob.Link.Off = true;
+        log.Info($"Flashing the {(box ? "box" : "knob")} on {port} with {version} ({image.Length} bytes)");
+        try
+        {
+            await Task.Run(() => EspFlasher.Flash(port, box, image, (what, f) => Dispatcher.BeginInvoke(() => { text.Text = what; bar.Value = f; })));
+            log.Info($"Flashed the {(box ? "box" : "knob")} with {version}");
+            text.Text = F("Done: the {0} restarts with firmware {1}", name, version);
+            bar.Value = 1;
+        }
+        catch (Exception ex)
+        {
+            log.Warn($"Flashing the {(box ? "box" : "knob")} on {port}: {ex.Message}");
+            text.Text = F("It didn't flash: {0}", ex.Message);
+            text.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
+        }
+        finally
+        {
+            running = false;
+            done.IsEnabled = true;
+            engine.Link.Off = knob.Link.Off = !settings.Enabled;
+            ShowStatus();
+        }
+    }
+
+    private static void Message(Window? owner, string text) =>
+        MessageBox.Show(owner!, text, T("ButtonBox firmware"), MessageBoxButton.OK, MessageBoxImage.Warning);
+
+    private static bool Ask(Window? owner, string text) =>
+        MessageBox.Show(owner!, text, T("ButtonBox firmware"), MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
     /// <summary>The games list's Add a running program… as Select App (returned; null: not found).</summary>
     private static Button? RenamePick(DependencyObject list)
     {
@@ -244,6 +385,7 @@ internal sealed class ButtonBoxView : UserControl
         };
         s.Children.Add(new TextBlock { Text = T("Box"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
         s.Children.Add(boxPort);
+        s.Children.Add(FirmwareRow(box: true));
 
         knobVia = new ComboBox { MinWidth = 180, HorizontalAlignment = HorizontalAlignment.Left,
             ToolTip = T("How the knob is connected: its USB cable (Automatic: every Espressif one is asked), or the network") };
@@ -288,16 +430,7 @@ internal sealed class ButtonBoxView : UserControl
         knobState = Ui.Secondary(wrap: true);
         knobState.Margin = new Thickness(0, 6, 0, 0);
         s.Children.Add(knobState);
-        update = new Button { Padding = new Thickness(8, 3, 8, 3), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0),
-            ToolTip = T("Sends the knob the firmware that came with this version, over WiFi; it restarts with it") };
-        ConfirmButton.Arm(update, async () =>
-        {
-            update.IsEnabled = false;
-            knobState.Text = T("Updating the knob…");
-            knobState.Text = await knob.UpdateFirmware();
-            update.IsEnabled = true;
-        });
-        s.Children.Add(update);
+        s.Children.Add(FirmwareRow(box: false));
         // which way turning the round knob goes through its pages (firmware 1.3)
         var reverse = new CheckBox { Content = T("Invert Knob"), IsChecked = settings.KnobReverse, Margin = new Thickness(0, 10, 0, 0),
             ToolTip = T("Which way turning the round knob goes through its pages") };
@@ -375,8 +508,8 @@ internal sealed class ButtonBoxView : UserControl
             : knob.Link.Problem ?? T("Plug its USB-C into this PC");
         foreach (var t in new[] { connection, knobConnection })
             t.SetResourceReference(TextBlock.ForegroundProperty, t.Text == none ? "TextSecondaryBrush" : "TextBrush");
-        update.Content = F("Update the knob to {0}", KnobSync.BundledFirmware);
-        update.Visibility = !settings.KnobOnNetwork || knob.Link.Firmware == null || knob.Link.Firmware == KnobSync.BundledFirmware ? Visibility.Collapsed : Visibility.Visible;
+        boxFirmware.Text = engine.Link.Firmware is { } bf ? F("Firmware {0}", bf) : T("Firmware: not connected");
+        knobFirmware.Text = knob.Link.Firmware is { } kf ? F("Firmware {0}", kf) : T("Firmware: not connected");
         if (knobState.Text.Length == 0 && settings.KnobOnNetwork && knob.Link.Firmware == null) knobState.Text = F("Not at {0}: Search finds it", settings.KnobHost);
     }
 
@@ -604,9 +737,10 @@ internal sealed class ButtonBoxView : UserControl
             else
             {
                 var s = p.Screens[touchPage];
-                if (y < WidgetCatalog.HeaderH) return;
+                int top = WidgetCatalog.Top(s);
+                if (y < top) return;
                 int col = Math.Clamp((int)(x / (TouchPage.W / (double)s.Columns)), 0, s.Columns - 1);
-                int row = Math.Clamp((int)((y - WidgetCatalog.HeaderH) / ((TouchPage.H - WidgetCatalog.HeaderH) / (double)s.Rows)), 0, s.Rows - 1);
+                int row = Math.Clamp((int)((y - top) / ((TouchPage.H - top) / (double)s.Rows)), 0, s.Rows - 1);
                 // a widget: its top left cell
                 if (s.At(col, row) is { } wd) { col = wd.Col; row = wd.Row; }
                 touchCell = row * s.Columns + col;
@@ -641,6 +775,7 @@ internal sealed class ButtonBoxView : UserControl
         s.Children.Add(page);
         var screen = p.Screens[touchPage];
         s.Children.Add(Field(T("Name"), screen.Name, T("Optional: its name here (empty: \"Page 2\")"), v => screen.Name = v.Trim(), p));
+        s.Children.Add(ShowNameBox(p, screen));
         var size = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         size.Children.Add(new TextBlock { Text = T("Grid"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
         var cols = Ui.Choice(Enumerable.Range(1, TouchScreen.MaxColumns).Select(n => (n.ToString(), n)), screen.Columns, v => { screen.Columns = v; touchCell = -1; p.Normalize(); Save(p); Render(); }, 56);
@@ -782,6 +917,15 @@ internal sealed class ButtonBoxView : UserControl
         return s;
     }
 
+    /// <summary>(4.33.0g) A page's Show Name: off, no header (name, line, what's pressed) and the widgets get the whole screen.</summary>
+    private CheckBox ShowNameBox(BoxProfile p, TouchScreen screen)
+    {
+        var box = new CheckBox { Content = T("Show Name"), IsChecked = screen.ShowName, Margin = new Thickness(0, 8, 0, 0),
+            ToolTip = T("Its name and what's pressed across the top of the screen; off: the widgets use the whole screen") };
+        box.Click += (_, _) => { screen.ShowName = box.IsChecked == true; Save(p); Render(); };
+        return box;
+    }
+
     private static TextBlock Centred(string text)
     {
         var t = Ui.Secondary(text);
@@ -798,7 +942,8 @@ internal sealed class ButtonBoxView : UserControl
         hole.SetResourceReference(Shape.StrokeProperty, c.Id == selected ? "AccentBrush" : "CardBorderBrush");
         holes[c.Id] = (hole, c);
 
-        var cell = new StackPanel { Width = Cell - 4, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = c.Name };
+        string shown = p.NameOf(c);
+        var cell = new StackPanel { Width = Cell - 4, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = shown == c.Name ? c.Name : $"{shown} ({c.Name})" };
         var holeBox = new Grid { Height = 48 };
         // the hole, with what's drawn on it
         var disc = new Grid { Width = size, Height = size, Margin = new Thickness(0, 0, 0, 4), VerticalAlignment = VerticalAlignment.Center };
@@ -823,6 +968,13 @@ internal sealed class ButtonBoxView : UserControl
             disc.Children.Add(pointer);
         }
         cell.Children.Add(holeBox);
+        // (4.33.0g) its name in this profile, when it has one
+        if (shown != c.Name)
+        {
+            var label = new TextBlock { Text = shown, FontSize = 10.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+            cell.Children.Add(label);
+        }
         foreach (var i in c.Inputs)
         {
             string prefix = i.Part switch { "Up" => "↑ ", "Down" => "↓ ", "Left" => "↺ ", "Right" => "↻ ", _ => c.Kind == ControlKind.Knob ? "● " : "" };
@@ -865,6 +1017,13 @@ internal sealed class ButtonBoxView : UserControl
         var c = BoxLayout.Controls.First(x => x.Id == selected);
         var s = new StackPanel();
         s.Children.Add(Ui.Header(c.Name));
+        if (c.Kind != ControlKind.Button)
+            s.Children.Add(Field(T("Name"), p.Names.TryGetValue(c.Id, out var named) ? named : "",
+                F("What it's for in this profile (empty: \"{0}\"): on the face here and on the Bindings widget", c.Name), v =>
+                {
+                    if (v.Length > 0) p.Names[c.Id] = v; else p.Names.Remove(c.Id);
+                    touch.Update(profiles);
+                }, p, top: 0));
         if (p.IsSystem && c.Kind != ControlKind.Button) s.Children.Add(Ui.Note(T("In the System profile these work on its Tools page (page 1) only."), 4));
         bool pageButton = c.Kind == ControlKind.Button;
         foreach (var i in pageButton ? Array.Empty<BoxInput>() : c.Inputs)
@@ -929,6 +1088,7 @@ internal sealed class ButtonBoxView : UserControl
             name.TextChanged += (_, _) => { typing.Stop(); typing.Start(); };
             labelRow.Children.Add(name);
             s.Children.Add(labelRow);
+            s.Children.Add(ShowNameBox(p, screen));
             var edit = Small(T("Edit this page"), () => { selected = TouchId; touchPage = c.Number - 1; touchCell = -1; touch.Show(touchPage); Render(); });
             edit.HorizontalAlignment = HorizontalAlignment.Left;
             edit.Margin = new Thickness(0, 10, 0, 0);

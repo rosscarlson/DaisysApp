@@ -177,6 +177,18 @@ public sealed class SerialLink : IDisposable
         PurgeComm(handle, 0x0F);
     }
 
+    /// <summary>(Core 0.76) Sets DTR (an ESP32's boot line, as esptool drives it); each call is a change of its own.</summary>
+    public void SetDtr(bool on)
+    {
+        if (!EscapeCommFunction(handle, on ? 5u /* SETDTR */ : 6u /* CLRDTR */)) throw new IOException(F("{0} stopped answering", Port));
+    }
+
+    /// <summary>(Core 0.76) Sets RTS (an ESP32's reset line).</summary>
+    public void SetRts(bool on)
+    {
+        if (!EscapeCommFunction(handle, on ? 3u /* SETRTS */ : 4u /* CLRRTS */)) throw new IOException(F("{0} stopped answering", Port));
+    }
+
     public void Dispose() => handle.Dispose();
 
     [StructLayout(LayoutKind.Sequential)]
@@ -210,6 +222,8 @@ public sealed class SerialLink : IDisposable
     private static extern bool SetCommTimeouts(SafeFileHandle h, ref COMMTIMEOUTS t);
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool ClearCommError(SafeFileHandle h, out uint errors, out COMSTAT stat);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool EscapeCommFunction(SafeFileHandle h, uint function);
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool PurgeComm(SafeFileHandle h, uint flags);
     [DllImport("kernel32.dll", SetLastError = true)]

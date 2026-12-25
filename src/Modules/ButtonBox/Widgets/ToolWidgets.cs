@@ -62,3 +62,61 @@ internal sealed class HeaderWidget : LiveWidget
         d.DrawRoundedRectangle(B(Red), null, new Rect(left, r.Height - 5, 44, 4), 2, 2);
     }
 }
+
+/// <summary>(4.33.0g) The box's switches and knobs as they sit on the face (two rows of four switches, two rows of four
+/// knobs), each with its name in the profile (its own name, dimmer, until it's given one): what's where, at a glance.
+/// Made for a 2 × 2 page with Show Name off, so it has the whole screen.</summary>
+internal sealed class BindingsWidget : LiveWidget
+{
+    public override int Fps(LiveData data) => 2;
+
+    public override object? Key(LiveData data) => string.Join("\n", data.Names.OrderBy(kv => kv.Key).Select(kv => kv.Key + "=" + kv.Value));
+
+    public override void Draw(DrawingContext d, Rect r, LiveData data)
+    {
+        Card(d, r);
+        var rows = new[] { ControlKind.Toggle, ControlKind.Toggle, ControlKind.Knob, ControlKind.Knob };
+        double pad = Math.Max(4, r.Height * 0.02), rowH = (r.Height - pad * 2) / 4, colW = (r.Width - pad * 2) / 4;
+        for (int row = 0; row < 4; row++)
+        {
+            var kind = rows[row];
+            int first = row % 2 * 4 + 1;
+            // (between the switches and the knobs: a line)
+            if (row == 2) d.DrawRectangle(B(Dim), null, new Rect(r.X + pad * 2, r.Y + pad + rowH * 2 - 0.5, r.Width - pad * 4, 1));
+            for (int col = 0; col < 4; col++)
+            {
+                int number = first + col;
+                var c = BoxLayout.Controls.First(x => x.Kind == kind && x.Number == number);
+                bool named = data.Names.TryGetValue(c.Id, out var name) && !string.IsNullOrWhiteSpace(name);
+                var cell = new Rect(r.X + pad + col * colW, r.Y + pad + row * rowH, colW, rowH);
+                double icon = Math.Clamp(rowH * 0.28, 8, 26), cx = cell.X + cell.Width / 2, cy = cell.Y + rowH * 0.08 + icon / 2;
+                if (kind == ControlKind.Knob)
+                {
+                    d.DrawEllipse(null, P(named ? Cyan : Grey, 2), new Point(cx, cy), icon / 2, icon / 2);
+                    d.DrawLine(P(named ? Cyan : Grey, 2), new Point(cx, cy), new Point(cx, cy - icon / 2 + 2));
+                }
+                else
+                {
+                    d.DrawRoundedRectangle(null, P(named ? Cyan : Grey, 2), new Rect(cx - icon * 0.3, cy - icon / 2, icon * 0.6, icon), icon * 0.3, icon * 0.3);
+                    d.DrawEllipse(B(named ? Cyan : Grey), null, new Point(cx, cy - icon * 0.2), icon * 0.15, icon * 0.15);
+                }
+                // the name under it: as big as fits the cell, on up to two lines
+                string text = named ? name!.Trim() : c.Name;
+                double top = cy + icon / 2 + rowH * 0.06, room = cell.Bottom - top - 2, width = cell.Width - 6;
+                double size = Math.Clamp(rowH * 0.24, 8, 22);
+                FormattedText t;
+                while (true)
+                {
+                    t = Text(text, size, named ? Bold : Semi, named ? White : Grey);
+                    t.MaxTextWidth = width;
+                    t.TextAlignment = TextAlignment.Center;
+                    t.MaxLineCount = 2;
+                    t.Trimming = TextTrimming.CharacterEllipsis;
+                    if ((t.Height <= room && t.Width <= width + 0.5) || size <= 8) break;
+                    size -= 1;
+                }
+                d.DrawText(t, new Point(cell.X + 3, top));
+            }
+        }
+    }
+}

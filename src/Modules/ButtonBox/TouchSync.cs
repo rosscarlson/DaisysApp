@@ -168,7 +168,7 @@ internal sealed class TouchSync
         {
             p.Normalize();
             int i = Math.Clamp(Shown, 0, p.Screens.Count - 1);
-            Live.Set(p.Screens[i], i, TouchPage.PageNames(p)[i]);
+            Live.Set(p.Screens[i], i, TouchPage.PageNames(p)[i], p.Names);
         }
         else Live.Set(null, 0);
         // what turns the brightness: the first input set to Screen brighter, in the profile (or System's Tools page)

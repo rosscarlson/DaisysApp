@@ -27,6 +27,10 @@ public sealed class ButtonBoxSettings
     /// <summary>The round knob's address on the network (its firmware: <c>firmware/knob</c> in the ButtonBox repo).</summary>
     public string KnobHost { get; set; } = "bbknob.local";
 
+    /// <summary>(4.33.0g) Where the firmware buttons' Download gets box.bin and knob.bin: the module's Firmware folder on
+    /// GitHub (main), unless set otherwise in ButtonBox.json.</summary>
+    public string FirmwareSource { get; set; } = "https://raw.githubusercontent.com/rosscarlson/DaisysApp/main/src/Modules/ButtonBox/Firmware";
+
     /// <summary>Turning the round knob goes the other way (it browsed backwards as built: on by default).</summary>
     public bool KnobReverse { get; set; } = true;
 
@@ -64,6 +68,13 @@ public sealed class BoxProfile
     public List<string> Programs { get; set; } = new();
 
     public Dictionary<string, J2KAction> Inputs { get; set; } = new();
+
+    /// <summary>(4.33.0g) The user's names for the switches and knobs in this profile ("Throttle"), by control id
+    /// ("Knob1", "Toggle3"); shown on the face and by the Bindings widget. None: its own name ("Knob 1").</summary>
+    public Dictionary<string, string> Names { get; set; } = new();
+
+    /// <summary>A control's name in this profile: the user's, else its own.</summary>
+    public string NameOf(BoxControl c) => Names.TryGetValue(c.Id, out var n) && !string.IsNullOrWhiteSpace(n) ? n : c.Name;
 
     /// <summary>Its place in the list and on the knob (lowest first).</summary>
     public int Order { get; set; }
@@ -161,6 +172,10 @@ public sealed class TouchScreen
     public string Name { get; set; } = "";
     public int Columns { get; set; } = 2;
     public int Rows { get; set; } = 2;
+
+    /// <summary>(4.33.0g) Its name and the line under it across the top (the header, with what's pressed); off: the
+    /// widgets have the whole screen.</summary>
+    public bool ShowName { get; set; } = true;
 
     /// <summary>(since 4.33.0a) The widgets on it.</summary>
     public List<PlacedWidget> Widgets { get; set; } = new();

@@ -26,7 +26,7 @@ internal sealed class LiveScreen : IDisposable
     private readonly AutoResetEvent wake = new(false);
     private volatile bool stop;
 
-    private sealed record Job(string Key, TouchScreen Screen, int Page, string Name);
+    private sealed record Job(string Key, TouchScreen Screen, int Page, string Name, IReadOnlyDictionary<string, string> Names);
     private volatile Job? job;
 
     /// <summary>(4.33.0b) The screen's brightness and whether it's off (off: nothing is sent to the box), and what
@@ -75,13 +75,14 @@ internal sealed class LiveScreen : IDisposable
 
     /// <summary>The page showing on the box, and its name (null: not a widget page, one of the System profile's
     /// pictures). On the UI thread.</summary>
-    public void Set(TouchScreen? screen, int page, string name = "")
+    public void Set(TouchScreen? screen, int page, string name = "", IReadOnlyDictionary<string, string>? names = null)
     {
         if (screen == null) { job = null; return; }
-        string key = page + "\n" + name + "\n" + JsonSerializer.Serialize(screen);
+        var copy = new Dictionary<string, string>(names ?? new Dictionary<string, string>());
+        string key = page + "\n" + name + "\n" + JsonSerializer.Serialize(screen) + "\n" + JsonSerializer.Serialize(copy);
         if (job?.Key == key) return;
         // a copy: the tab changes the profile's while this draws
-        job = new Job(key, JsonSerializer.Deserialize<TouchScreen>(JsonSerializer.Serialize(screen))!, Math.Clamp(page, 0, Pages - 1), name);
+        job = new Job(key, JsonSerializer.Deserialize<TouchScreen>(JsonSerializer.Serialize(screen))!, Math.Clamp(page, 0, Pages - 1), name, copy);
         wake.Set();
     }
 
@@ -167,6 +168,7 @@ internal sealed class LiveScreen : IDisposable
                 data.KnobScreenOff = KnobScreenOff;
                 data.KnobBrightnessBy = KnobBrightnessBy;
                 data.PageName = j.Name;
+                data.Names = j.Names;
                 data.Saying = now < Interlocked.Read(ref sayUntil) ? saying : null;
 
                 bool full = box && onBox[j.Page] == null;
@@ -229,16 +231,15 @@ internal sealed class LiveScreen : IDisposable
 
     private static List<Item> Build(TouchScreen screen)
     {
-        // the header across the top (the page's name, what's pressed)
+        // the header across the top (the page's name, what's pressed), unless its name isn't shown (4.33.0g)
         var head = new Int32Rect(0, 0, W, WidgetCatalog.HeaderH);
-        var items = new List<Item>
-        {
-            new()
+        var items = new List<Item>();
+        if (screen.ShowName)
+            items.Add(new()
             {
                 Placed = new PlacedWidget { Kind = "header" }, Widget = new HeaderWidget(), Area = head,
                 Bitmap = new RenderTargetBitmap(head.Width, head.Height, 96, 96, PixelFormats.Pbgra32), Pixels = new int[head.Width * head.Height],
-            },
-        };
+            });
         foreach (var p in screen.Widgets)
         {
             if (WidgetCatalog.Find(p.Kind) is not { } kind) continue;

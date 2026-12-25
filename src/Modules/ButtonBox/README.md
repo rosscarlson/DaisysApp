@@ -24,7 +24,8 @@ The box's face is drawn as it's built, top to bottom:
 Under each control: what each of its inputs does (**J1 B5** = joystick 1, button 5).
 
 1. **Click a control** to pick it (or press it on the box: with the tab in front nothing is sent, the control lights up
-   and is picked). While it's used: a switch shows ▲ or ▼, a knob's pointer turns with it (a click is 30°) and it
+   and is picked). A switch or knob has a **Name** at the top of its details (what it's for in this profile, e.g.
+   Throttle; since 4.33.0g): shown under it on the face and on the **Bindings** widget. While it's used: a switch shows ▲ or ▼, a knob's pointer turns with it (a click is 30°) and it
    fills while pressed, and the input's line under it (bold blue) and its row on the right light up. Its inputs are listed on the right, each with **Change…** and **×** (clear).
 2. **Change…** (or double-click the control) opens Button2Key's window with **Description** at the top (optional:
    shown at the top right of the box's screen for 2 s while it's pressed; empty: nothing) and **Press a joystick
@@ -61,7 +62,8 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
 
 **ButtonBox** at the top of the tab: **On** / **Off** (Off lets go of the box and the knob: their USB ports are free
 for anything else, and both lines say **Off**), ↻ (look for the box again) and the gear (**ButtonBox
-connections**: the box's port, **Automatic** or a COM port; the knob's, below). Under them, **Box** and **Knob**:
+connections**: the box's port, **Automatic** or a COM port; the knob's, below; under each, its **Firmware** and two
+buttons, see Firmware below). Under them, **Box** and **Knob**:
 **Connected: COM3 (2.4)** (the port and its firmware) or **Disconnected** (hover for why).
 
 In Button2Key's window, the last choice is **ButtonBox**: **Does** **Select profile** (and which), or the box's own
@@ -81,7 +83,8 @@ Since 4.33.0a the 3.5" screen at the top is a **status screen**: each of the pro
 the 9 cells. The push button under the screen shows its page (the second: page 2), as do the ButtonBox actions **Next
 page** / **Previous page**. Click the screen on the box's face to set it up (or a push button on the face: **Page
 name:**, **Edit this page**): the page (also shown on the box while it's changed), its **Name** (here only: the page is
-all widgets) and **Grid**. Click an empty cell (dashed) for **Add a widget**, or a widget for its **Size** (across ×
+all widgets), **Show Name** (off: no name, line or what's pressed across the top, and the widgets have the whole
+screen; since 4.33.0g) and **Grid**. Click an empty cell (dashed) for **Add a widget**, or a widget for its **Size** (across ×
 down from its top left), the arrows to move it, and **Remove**; a widget placed over others replaces them. The face
 shows the page live, as the box does. Across the top of every page (since 4.33.0b): its name on the left, and on the
 right what's being pressed for 2 s (the binding's **Description**, or a linked shortcut's name; nothing if it has none).
@@ -104,6 +107,7 @@ right what's being pressed for 2 s (the binding's **Description**, or a linked s
 | Power | 1 × 1 | power (hp, or kW where metric), torque, boost and a 10 s graph (Forza) |
 | Brightness | 1 × 1 | the screen's brightness (or Off), a bar, and what turns it (Tools; the System profile's Tools page has it) |
 | Knob brightness | 1 × 1 | the same for the round knob's screen (Tools; 4.33.0f) |
+| Bindings | 2 × 2 | the switches and knobs where they sit on the face, each with its **Name** in the profile (dim: not named yet); best on a 2 × 2 page with Show Name off (Tools; 4.33.0g) |
 
 The hardware widgets take Hardware → Performance's figures (it measures once a second anyway; nothing is measured
 twice): values ease from one second to the next and graphs slide smoothly, 10 frames a second. The SimEffects ones
@@ -155,9 +159,17 @@ Remote uses), and the box's face shows the page in use. **Knob** in ButtonBox co
 (WiFi)**: its address (`bbknob.local`, or an IP address) and **Search**, which looks for it on this PC's networks (its
 name, then every address on port 8271) and uses the one it finds (a menu when there are more). The line under it says
 where it's connected, or why not (and the tab's **Knob** line, hovered). **Invert Knob**
-(in the same window; on: it browsed backwards as built) is sent to it (firmware 1.3); **Update the knob to …** (when it isn't on the firmware that came with
-the app; on the network only) sends that firmware over WiFi, and the knob restarts with it. On USB it's flashed
-with esptool (the ButtonBox repo).
+(in the same window; on: it browsed backwards as built) is sent to it (firmware 1.3).
+
+**Firmware** (since 4.33.0g; ButtonBox connections, under the box and under the knob): the version it has, and two
+buttons. **Download** (↓) gets the latest `box.bin` / `knob.bin` from GitHub (`FirmwareSource` in ButtonBox.json: the
+module's `Firmware` folder on the repo's main branch); if that can't be reached, it offers the copy that came with
+the app. **From a file** picks a .bin on this PC. Either way the file is checked (an ESP32-S3 app answering
+`bbbox <version>` or `bbknob <version>`: the wrong device's is refused), asked about, and flashed over USB by the app
+itself (no esptool: the ESP32-S3 ROM bootloader's protocol, `EspFlasher.cs`): the box is restarted into its
+bootloader by the 1200-baud touch (its ROM's port is a new one), the knob by DTR / RTS; the app goes to 0x10000,
+otadata is erased (so it runs even after a WiFi update), it's checked by MD5 and restarted. The box and knob links
+let go of the ports meanwhile. The knob on the network is sent it over WiFi instead (its `/update`).
 
 **On / off** switches off what the app sends (keys, macros…); joystick buttons are the box's own and keep working.
 **⟳** looks for the box again (it's also looked for when any COM port comes or goes). Beside it, the box's port:

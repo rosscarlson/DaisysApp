@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0g** (local)
+- **Gaming → ButtonBox: firmware from the app.** ButtonBox connections (the gear) shows the box's and the knob's
+  firmware with two buttons each: **Download** (the latest from GitHub, or the copy that came with the app when GitHub
+  can't be reached) and **From a file**. The app flashes it over USB itself (no esptool), checking it's the right
+  device's and that it was written right; the knob on WiFi is sent it over the network.
+- **Names for the switches and knobs, and a Bindings widget.** Each switch and knob has a Name in the profile
+  (Throttle, Landing gear), shown under it on the face; the new **Bindings** widget (2 × 2) shows them all where they
+  sit on the box. A page's **Show Name** off leaves out its name and line at the top, so the widgets get the whole
+  screen. (Core 0.76: `SerialLink.SetDtr` / `SetRts`.)
+
 **4.33.0f** (local)
 - **Gaming → ButtonBox: the round knob's screen can be dimmed, brightened and turned off.** The ButtonBox choices in
   the binding window add Knob screen brighter / dimmer / off and on, and the System profile's Tools page has them on

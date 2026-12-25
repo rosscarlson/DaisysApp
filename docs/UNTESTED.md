@@ -14,6 +14,10 @@ The full list of what is waiting on the user to try or report, newest first, mov
   Beat Twice as fast: its waltz rhythm shows). Sheets drawn to PNGs and looked at (alto in D minor for F minor, piano
   on two staves, triplets, swing). Not tried: the tab in DaisysDev (♪, clicks and drags, Try again, Save… into
   MuseScore), whether the notes are the ones played (by ear / by the user reading along).
+- **4.33.0g (firmware from the app; names, Bindings, Show Name):** tried in DaisysDev: the firmware rows and buttons,
+  Download with GitHub missing the file (404) offers the bundled 2.6, then says the box isn't connected; names under the
+  controls and on the Bindings widget, Show Name off (no header). Not tried: flashing anything (no box or knob here),
+  a .bin from a file, the Name field typed.
 - **4.33.0f (knob screen brightness):** tried in DaisysDev: the System profile gets knob 2's Knob screen commands and
   the Knob widget (80%). Not tried: the knob itself (firmware 1.7 built, not flashed: the knob wasn't plugged in).
 - **4.33.0e (ButtonBox All2Joy):** tried in DaisysDev: two clicks give a profile's switches and knobs J1 B1–B40, the

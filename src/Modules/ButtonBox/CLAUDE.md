@@ -53,6 +53,11 @@ Read only when working in this folder. Keep it short.
   ("Brightness 85%"; the input found by its last press time, not a race). `LiveScreen` sends nothing while ScreenOff.
   Tested in DaisysDev with a throwaway fake-input build: knob 1 dims and says it, press → Off, Master Shortcuts →
   knob 2 left linked and turned the Shaker master 80→70 %, link shown on the face, Description box in the popup.
+- **4.33.0g:** `EspFlasher` (ROM protocol, checked against esptool 5.2's loader.py / reset.py: 4 status bytes,
+  0x400 blocks, SPI_ATTACH 8 zero bytes, SPI_SET_PARAMS 16 MB, otadata 0xE000 erased, MD5, RTC_CNTL_OPTION1
+  0x6000812C cleared before the RTS reset); `Firmware/box.bin` bundled (2.6); Download = `FirmwareSource` (raw GitHub
+  main) else the bundled copy; **not tried on hardware** (nothing plugged in here). `BoxProfile.Names` / `NameOf`,
+  `TouchScreen.ShowName` (`WidgetCatalog.Top`), `BindingsWidget` (LiveData.Names via `LiveScreen.Set(..., names)`).
 - **4.33.0f:** knob screen brightness: commands `:knobbrighter` / `:knobdimmer` / `:knobscreen` (settings
   KnobBrightness 80 / KnobScreenOff); `KnobSync.Push` sends `bright` / `screen` only to knob firmware ≥ 1.7
   (`sentLight`); System profile `SystemVersion` 2 adds knob 2 (if unset) and a `knobbright` widget at col 1.
