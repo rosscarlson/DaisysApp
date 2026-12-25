@@ -4,8 +4,8 @@ namespace DaisysApp.Applets.ButtonBox;
 /// placed (across × down; it can be made bigger or smaller), and how one is made.</summary>
 internal sealed record WidgetKind(string Id, string Group, string Name, int W, int H, Func<LiveWidget> Make);
 
-/// <summary>Every widget there is (since 4.33.0a), by where its figures come from. A new game's widgets (Star Citizen's
-/// telemetry, later) go here, drawing from a feed in Core as these do.</summary>
+/// <summary>Every widget there is (since 4.33.0a), by where its figures come from. Star Citizen's (4.33.0h) read the game's
+/// own telemetry service (ScFeed).</summary>
 internal static class WidgetCatalog
 {
     public static readonly IReadOnlyList<WidgetKind> All = new WidgetKind[]
@@ -27,6 +27,36 @@ internal static class WidgetCatalog
         new("laps", T("SimEffects"), T("Laps"), 1, 1, () => new LapsWidget()),
         new("fuel", T("SimEffects"), T("Fuel"), 1, 1, () => new FuelWidget()),
         new("power", T("SimEffects"), T("Power"), 1, 1, () => new PowerWidget()),
+        // (4.33.0h) Star Citizen's own telemetry (ScFeed): dashboards for the whole screen, and single readings
+        new("scflight", T("Star Citizen"), T("Flight"), 2, 2, () => new ScFlightDash()),
+        new("scshields", T("Star Citizen"), T("Shields & hull"), 2, 2, () => new ScShieldsDash()),
+        new("scsystems", T("Star Citizen"), T("Systems"), 2, 2, () => new ScSystemsDash()),
+        new("scquantum", T("Star Citizen"), T("Quantum"), 2, 2, () => new ScQuantumDash()),
+        new("sccombat", T("Star Citizen"), T("Combat"), 2, 2, () => new ScCombatDash()),
+        new("scpilot", T("Star Citizen"), T("Pilot"), 2, 2, () => new ScPilotDash()),
+        new("scspeed", T("Star Citizen"), T("Speed"), 1, 1, ScWidgets.Speed),
+        new("scalt", T("Star Citizen"), T("Altitude"), 1, 1, ScWidgets.Altitude),
+        new("scheading", T("Star Citizen"), T("Heading"), 1, 1, ScWidgets.Heading),
+        new("scgear", T("Star Citizen"), T("Landing gear"), 1, 1, ScWidgets.Gear),
+        new("scmode", T("Star Citizen"), T("Master mode"), 1, 1, ScWidgets.Mode),
+        new("sccoupled", T("Star Citizen"), T("Flight mode"), 1, 1, ScWidgets.Coupled),
+        new("scshield", T("Star Citizen"), T("Shields"), 1, 1, () => new ScShieldWidget()),
+        new("schull", T("Star Citizen"), T("Hull"), 1, 1, ScWidgets.Hull),
+        new("scpower", T("Star Citizen"), T("Ship power"), 1, 1, () => new ScPowerWidget()),
+        new("scwarn", T("Star Citizen"), T("Warnings"), 1, 1, () => new ScWarningsWidget()),
+        new("schfuel", T("Star Citizen"), T("Hydrogen"), 1, 1, ScWidgets.Fuel),
+        new("scqfuel", T("Star Citizen"), T("Quantum fuel"), 1, 1, ScWidgets.QuantumFuel),
+        new("scqt", T("Star Citizen"), T("Quantum drive"), 1, 1, ScWidgets.Quantum),
+        new("scdoors", T("Star Citizen"), T("Doors"), 1, 1, ScWidgets.Doors),
+        new("sclights", T("Star Citizen"), T("Lights"), 1, 1, ScWidgets.Lights),
+        new("sccm", T("Star Citizen"), T("Countermeasures"), 1, 1, ScWidgets.Countermeasures),
+        new("scg", T("Star Citizen"), T("G-force"), 1, 1, ScWidgets.GForce),
+        new("schealth", T("Star Citizen"), T("Health"), 1, 1, ScWidgets.Health),
+        new("scoxygen", T("Star Citizen"), T("Oxygen"), 1, 1, ScWidgets.Oxygen),
+        new("sccrime", T("Star Citizen"), T("CrimeStat"), 1, 1, ScWidgets.CrimeStat),
+        new("scplace", T("Star Citizen"), T("Location"), 1, 1, ScWidgets.Location),
+        new("scmoney", T("Star Citizen"), T("aUEC"), 1, 1, ScWidgets.Money),
+        new("sccontract", T("Star Citizen"), T("Contract"), 1, 1, ScWidgets.Contract),
         new("bright", T("Tools"), T("Brightness"), 1, 1, () => new BrightnessWidget()),
         new("knobbright", T("Tools"), T("Knob brightness"), 1, 1, () => new BrightnessWidget(knob: true)),
         new("bindings", T("Tools"), T("Bindings"), 2, 2, () => new BindingsWidget()),

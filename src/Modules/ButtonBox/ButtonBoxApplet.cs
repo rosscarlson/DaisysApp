@@ -27,6 +27,9 @@ public sealed class ButtonBoxApplet : IApplet
         knob = new KnobSync(settings);
         touch = new TouchSync(settings, engine.Link);
         engine.Link.Preferred = settings.BoxPort;
+        // (4.33.0h) Star Citizen's telemetry for its widgets
+        ScFeed.Passphrase = settings.ScPassphrase;
+        ScFeed.Port = settings.ScPort;
         engine.Link.Off = knob.Link.Off = !settings.Enabled;
         // the System profile's Tools page: its inputs work there; the box's commands to the screen
         touch.ToolsShown += on => engine.ToolsShown = on;

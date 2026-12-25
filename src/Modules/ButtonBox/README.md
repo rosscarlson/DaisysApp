@@ -107,6 +107,13 @@ right what's being pressed for 2 s (the binding's **Description**, or a linked s
 | Power | 1 × 1 | power (hp, or kW where metric), torque, boost and a 10 s graph (Forza) |
 | Brightness | 1 × 1 | the screen's brightness (or Off), a bar, and what turns it (Tools; the System profile's Tools page has it) |
 | Knob brightness | 1 × 1 | the same for the round knob's screen (Tools; 4.33.0f) |
+| Star Citizen: Flight | 2 × 2 | a compass across the top, speed (m/s) and boost, altitude (sea level near a planet, else above the ground) and climb, hydrogen (left edge) and quantum fuel (right), master mode, gear, coupled, G |
+| Star Citizen: Shields & hull | 2 × 2 | the ship with its shields round it (one ring, front / back, or four quarters, each by how full), shields and hull %, the HIT / MISL / PROX / SHLD lights, decoys and noise |
+| Star Citizen: Systems | 2 × 2 | what's powered (power plant, engines, weapons, coolers, life support, gravity, sensors, shield generators and emitters), the ten warning lights (flashing as the game's), doors, lights, fuel |
+| Star Citizen: Quantum | 2 × 2 | the drive's state (ready, spooling, travelling, cooldown), destination, spool, calibration and quantum fuel bars, distance, ETA |
+| Star Citizen: Combat | 2 × 2 | the weapons (green ready, yellow not yet, dim unpowered), shields, hull, the preset, master mode, gimbals, decoys, noise |
+| Star Citizen: Pilot | 2 × 2 | health, oxygen, food, water, where you are and whose law, the tracked contract, body temperature, heart rate, CrimeStat, aUEC (on foot too) |
+| Star Citizen: single readings | 1 × 1 | Speed, Altitude, Heading, Landing gear, Master mode, Flight mode (coupled, cruise, G-safe…), Shields (round the ship), Hull, Ship power, Warnings, Hydrogen, Quantum fuel, Quantum drive, Doors, Lights, Countermeasures, G-force, Health, Oxygen, CrimeStat, Location, aUEC, Contract |
 | Bindings | 2 × 2 | the switches and knobs where they sit on the face, each with its **Name** in the profile (dim: not named yet); best on a 2 × 2 page with Show Name off (Tools; 4.33.0g) |
 
 The hardware widgets take Hardware → Performance's figures (it measures once a second anyway; nothing is measured
@@ -116,7 +123,16 @@ SimEffects' own tools), at up to 30 frames a second. Temperatures and speeds are
 where it isn't metric). Only what changed goes to the box (firmware 2.6), and a frame is drawn only once the box has
 drawn the last one, so nothing piles up or flickers; the box draws the whole page's pixels at its SPI clock (10 MHz
 for its long wires: a full page about a quarter of a second, `spi <MHz>` on the box makes it faster if the wires take
-it). Firmware before 2.6 gets the whole page once a second. Each profile has its own pages; a profile coming into use
+it). Firmware before 2.6 gets the whole page once a second.
+
+The Star Citizen widgets (4.33.0h) read the game's own telemetry service (RSI's SDK 5.0.4: `sc.game.telemetry.v1` on
+127.0.0.1:2942, about 20 frames a second; other tools such as RSI's launcher add-ons can read it at the same time), only
+while one is showing, at up to 10 frames a second. In the game turn on Options → Comms, FOIP, VR & Head Tracking →
+**Game Telemetry**. The passphrase comes from the game's files (`user.cfg`'s `server.game.telemetry.passphrase`, else
+the one it saved in `user\client\0\Profiles\default\attributes.xml`, in the running game's folder or the usual
+install places); if it isn't found, copy **Game Telemetry Passphrase** from the game into ButtonBox connections (the
+gear) → Star Citizen. A widget says why it's empty (the game isn't running, telemetry off, wrong passphrase, not at a
+ship's controls). Nothing is sent to the game (no game actions). Each profile has its own pages; a profile coming into use
 shows its first.
 
 Without the app (nothing heard for 12 s) the box shows its own test screen: the last input (pressed or let go), what's
@@ -228,7 +244,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 
 | File | |
 |---|---|
-| `%APPDATA%\DaisysApp\ButtonBox.json` | On / off, the profile in use, auto-switching, the knob's way (`KnobOnNetwork`, `KnobPort`: empty = USB Automatic) and address (`KnobHost`), `KnobReverse`, the box's port (`BoxPort`, empty: Automatic) |
+| `%APPDATA%\DaisysApp\ButtonBox.json` | On / off, the profile in use, auto-switching, the knob's way (`KnobOnNetwork`, `KnobPort`: empty = USB Automatic) and address (`KnobHost`), `KnobReverse`, the box's port (`BoxPort`, empty: Automatic), Star Citizen's telemetry passphrase (`ScPassphrase`, empty: the game's files) and port (`ScPort`, 2942) |
 | `%APPDATA%\DaisysApp\ButtonBox\Profiles\<name>.json` | One file per profile: its games and what each input does (Button2Key's action format) |
 
 ```json
@@ -264,6 +280,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | `Widgets/LiveScreen.cs` | The widget page showing, live: each widget drawn on its own thread at its frame rate, only what changed packed and sent (`tblit`), a frame only once the box took the last; the tab's picture |
 | `Widgets/WidgetCatalog.cs` | Every widget (id, group, name, size) and a widget's place on the screen |
 | `Widgets/WidgetDraw.cs` | `LiveData` (the frame's figures), `LiveWidget`, and the look (`WDraw`: tile, title, graph, bars, times) |
+| `Widgets/ScFeed.cs`, `Widgets/ScWidgets.cs` | Star Citizen's telemetry (HTTP/2 gRPC by hand, the frame decoded with a small protobuf reader; the passphrase found in the game's files) and its widgets (4.33.0h) |
 | `Widgets/HardwareWidgets.cs`, `Widgets/SimWidgets.cs` | The widgets, from Core's `HardwareFeed` (Performance's samples) and `SimFeed` (SimEffects' telemetry: `Telemetry/LiveBridge.cs` there) |
 | `IconLibrary.cs`, `IconPickerWindow.cs` (`DaisysApp.Controllers/Icons/`) | The icon library (Button2Key Remote's until 4.29.1b) |
 | `BoxLink.cs` | Finding the box and talking to it (Core's `SerialPorts`, moved from SimEffects → Arduino in 4.29.1a) |

@@ -451,12 +451,52 @@ internal sealed class ButtonBoxView : UserControl
             ShowVia();
             ShowStatus();
         };
+        s.Children.Add(StarCitizenRows());
         var close = new Button { Content = T("Close"), IsCancel = true, IsDefault = true, MinWidth = 80, Padding = new Thickness(10, 4, 10, 4),
             HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
         s.Children.Add(close);
         w.Content = s;
         ShowStatus();
         w.ShowDialog();
+    }
+
+    /// <summary>(4.33.0h) Star Citizen's telemetry for its widgets: the passphrase (empty: the game's own, read from its
+    /// files) and how it's going.</summary>
+    private StackPanel StarCitizenRows()
+    {
+        var p = new StackPanel();
+        p.Children.Add(new TextBlock { Text = T("Star Citizen"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
+        var line = new DockPanel();
+        var pass = new TextBox { Text = settings.ScPassphrase,
+            ToolTip = T("Star Citizen's Game Telemetry Passphrase (Options → Comms, FOIP, VR & Head Tracking). Empty: read from the game's files") };
+        AutomationProperties.SetName(pass, T("Star Citizen passphrase"));
+        var state = Ui.Secondary(wrap: true);
+        state.Margin = new Thickness(0, 6, 0, 0);
+        void Show()
+        {
+            string found = settings.ScPassphrase.Length > 0 ? "" : (ScFeed.FindPassphrase() != null ? T("Using the passphrase in the game's files. ") : T("No passphrase found in the game's files: paste it here. "));
+            string status = ScFeed.Status.Length > 0 ? ScFeed.Status : T("Read while a Star Citizen widget is showing");
+            state.Text = found + status + "\n" + T("In the game: Options → Comms, FOIP, VR & Head Tracking → Game Telemetry: Yes.");
+        }
+        pass.LostKeyboardFocus += (_, _) =>
+        {
+            if (pass.Text.Trim() == settings.ScPassphrase) return;
+            settings.ScPassphrase = pass.Text.Trim();
+            settings.Save();
+            ScFeed.Passphrase = settings.ScPassphrase;
+            ScFeed.Restart();
+            Show();
+        };
+        var check = Small(T("Check"), Show, T("Shows how Star Citizen's telemetry is going"));
+        check.Margin = new Thickness(6, 0, 0, 0);
+        DockPanel.SetDock(check, Dock.Right);
+        line.Children.Add(check);
+        line.Children.Add(pass);
+        p.Children.Add(new TextBlock { Text = T("Telemetry passphrase"), Margin = new Thickness(0, 0, 0, 2) });
+        p.Children.Add(line);
+        p.Children.Add(state);
+        Show();
+        return p;
     }
 
     private void UseKnob(string address)

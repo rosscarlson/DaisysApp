@@ -116,7 +116,7 @@ internal sealed class LiveScreen : IDisposable
     {
         Job? built = null;
         var items = new List<Item>();
-        IDisposable? simWant = null;
+        IDisposable? simWant = null, scWant = null;
         var data = new LiveData();
         DateTime lastHw = default;
         long hwAt = 0, second = Environment.TickCount64;
@@ -134,6 +134,8 @@ internal sealed class LiveScreen : IDisposable
                 {
                     simWant?.Dispose();
                     simWant = null;
+                    scWant?.Dispose();
+                    scWant = null;
                     built = null;
                     wake.WaitOne(250);
                     continue;
@@ -151,6 +153,9 @@ internal sealed class LiveScreen : IDisposable
                 bool wantSim = items.Any(i => i.Widget.UsesSim);
                 if (wantSim && simWant == null) simWant = SimFeed.Want();
                 else if (!wantSim && simWant != null) { simWant.Dispose(); simWant = null; }
+                bool wantSc = items.Any(i => i.Widget.UsesSc);
+                if (wantSc && scWant == null) scWant = ScFeed.Want();
+                else if (!wantSc && scWant != null) { scWant.Dispose(); scWant = null; }
 
                 // the data, the same for every widget this frame; a new second eases in over 0.9 s
                 var hw = HardwareFeed.History();
@@ -160,6 +165,8 @@ internal sealed class LiveScreen : IDisposable
                 data.Ease = t * t * (3 - 2 * t);
                 data.Sim = SimFeed.Latest;
                 data.SimProvided = SimFeed.Provided;
+                data.Sc = scWant == null ? null : ScFeed.Fresh;
+                data.ScStatus = ScFeed.Status;
                 data.Ms = now;
                 data.Brightness = Brightness;
                 data.ScreenOff = ScreenOff;
@@ -227,6 +234,7 @@ internal sealed class LiveScreen : IDisposable
             }
         }
         simWant?.Dispose();
+        scWant?.Dispose();
     }
 
     private static List<Item> Build(TouchScreen screen)

@@ -16,6 +16,9 @@ internal sealed class LiveData
     public double Ease = 1;
     public SimReading? Sim;
     public bool SimProvided;
+    /// <summary>(4.33.0h) Star Citizen's newest frame (null: none), and why there's none.</summary>
+    public ScReading? Sc;
+    public string ScStatus = "";
 
     /// <summary>(4.33.0b) The screen's brightness (%), whether it's off, and what changes it ("Knob 1"; null: nothing).</summary>
     public int Brightness = 100;
@@ -57,6 +60,9 @@ internal abstract class LiveWidget
 
     /// <summary>It shows the game's telemetry (SimEffects reads the game while it's on the box).</summary>
     public virtual bool UsesSim => false;
+
+    /// <summary>(4.33.0h) It shows Star Citizen's telemetry (read while it's on the box).</summary>
+    public virtual bool UsesSc => false;
 
     public abstract void Draw(DrawingContext d, Rect r, LiveData data);
 }

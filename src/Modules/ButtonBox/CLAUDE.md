@@ -53,6 +53,16 @@ Read only when working in this folder. Keep it short.
   ("Brightness 85%"; the input found by its last press time, not a race). `LiveScreen` sends nothing while ScreenOff.
   Tested in DaisysDev with a throwaway fake-input build: knob 1 dims and says it, press → Off, Master Shortcuts →
   knob 2 left linked and turned the Shaker master 80→70 %, link shown on the face, Description box in the popup.
+- **4.33.0h: Star Citizen widgets.** `Widgets/ScFeed.cs`: the game's local gRPC (RSI SDK 5.0.4, `sc.game.telemetry.v1`
+  `TelemetryStream`, 127.0.0.1:2942, h2c via HttpClient `RequestVersionExact`, `authorization: Bearer`, grpc-status in
+  headers or trailers; field numbers from the SDK's types.proto, decoded by `Pb`); held by `ScFeed.Want()` like
+  SimFeed (LiveScreen's `UsesSc`), `Fresh` = a frame in the last 2 s; "Connected" only after the first frame (the game
+  opens the stream, then refuses a wrong passphrase). Passphrase: setting `ScPassphrase`, else `FindPassphrase`
+  (user.cfg, attributes.xml `GameTelemetryPassphrase`: the attributes format is from community notes, unverified).
+  `Widgets/ScWidgets.cs`: 6 dashboards + 23 1 × 1 (`ScValueWidget` with a `ScFigure`), group "Star Citizen", ids
+  `sc*`. Display only (RSI's developer terms: a display must never trigger a game action). Tested against the SDK's
+  `sc-telemetry-mock` (`%TEMP%\bbtest\scmock`: Rust, `PROTOC=%TEMP%\protoc\bin\protoc.exe cargo run`; prints its port:
+  set `ScPort` and `ScPassphrase` "bb-test-pass" in DaisysDev's ButtonBox.json). Not tried with the real game.
 - **4.33.0g:** `EspFlasher` (ROM protocol, checked against esptool 5.2's loader.py / reset.py: 4 status bytes,
   0x400 blocks, SPI_ATTACH 8 zero bytes, SPI_SET_PARAMS 16 MB, otadata 0xE000 erased, MD5, RTC_CNTL_OPTION1
   0x6000812C cleared before the RTS reset); `Firmware/box.bin` bundled (2.6); Download = `FirmwareSource` (raw GitHub
@@ -77,4 +87,4 @@ Read only when working in this folder. Keep it short.
 
 - Flash box firmware 2.6 when the box is plugged in (see the ButtonBox repo's CLAUDE.md), then watch a live page;
   try `spi 20` / `spi 27` for faster draws.
-- Star Citizen widgets later: a feed in Core like `SimFeed`, widgets in `WidgetCatalog`.
+- Star Citizen: the user tries the widgets in the game; check the attributes.xml passphrase find.

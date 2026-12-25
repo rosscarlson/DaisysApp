@@ -3,6 +3,17 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0h** (local)
+- **Gaming → ButtonBox: Star Citizen widgets.** The screen's widgets read Star Citizen's own telemetry (the game's
+  local service that RSI's tools use; turn on **Game Telemetry** in the game's Options → Comms, FOIP, VR & Head
+  Tracking). Six whole-screen dashboards (2 × 2): **Flight** (compass, speed, altitude and climb, fuel, boost, mode,
+  gear, coupled, G), **Shields & hull** (the shields round the ship, hit / missile / proximity warnings,
+  countermeasures), **Systems** (what's powered, the ten warning lights, doors, lights, fuel), **Quantum** (state,
+  destination, spool, calibration, distance, ETA), **Combat** (weapons ready, preset, gimbals, shields, hull) and
+  **Pilot** (health, oxygen, food, water, location, CrimeStat, aUEC, the tracked contract); and 23 single readings
+  (1 × 1: speed, altitude, landing gear, master mode, shields, hull, warnings, ship power, quantum and more). The
+  passphrase is read from the game's files, or pasted in ButtonBox connections. Read only: nothing is sent to the game.
+
 **4.33.0g** (local)
 - **Gaming → ButtonBox: firmware from the app.** ButtonBox connections (the gear) shows the box's and the knob's
   firmware with two buttons each: **Download** (the latest from GitHub, or the copy that came with the app when GitHub

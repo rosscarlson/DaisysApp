@@ -51,6 +51,11 @@ public sealed class ButtonBoxSettings
     public int KnobBrightness { get; set; } = 80;
     public bool KnobScreenOff { get; set; }
 
+    /// <summary>(4.33.0h) Star Citizen's Game Telemetry Passphrase (empty: read from the game's files), and its
+    /// service's port (the game's grpc.client.server.port).</summary>
+    public string ScPassphrase { get; set; } = "";
+    public int ScPort { get; set; } = 2942;
+
     /// <summary>The box's COM port ("COM10"), or empty: looked for on every port of Espressif's.</summary>
     public string BoxPort { get; set; } = "";
 
