@@ -108,8 +108,11 @@ public sealed class BoxProfile
     /// pages' names now (kept so older files still read).</summary>
     public Dictionary<string, string> ButtonNames { get; set; } = new();
 
-    /// <summary>The System profile (by its name, always there): nothing set in it (its inputs do nothing; 4.32.0m), and
-    /// the touchscreen shows what's pressed (since 4.32.0j).</summary>
+    /// <summary>(4.33.0b) The System profile's version of its defaults: 1, its Tools page (Button 1) and knob 1 on it.</summary>
+    public int SystemVersion { get; set; }
+
+    /// <summary>The System profile (by its name, always there, always last): its first page is Tools (widgets, and its
+    /// inputs work there only, 4.33.0b; knob 1 the screen's brightness by default), the others show what's pressed.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsSystem => Name.Equals(BoxProfileStore.SystemName, StringComparison.OrdinalIgnoreCase);
 
@@ -200,8 +203,7 @@ public static class BoxProfileStore
                         if (p == null) continue;
                         if (string.IsNullOrWhiteSpace(p.Name)) p.Name = Path.GetFileNameWithoutExtension(file);
                         p.Normalize();
-                        // System's inputs were all joystick buttons before 4.32.0m: nothing now
-                        if (p.IsSystem && p.Inputs.Count > 0) { p.Inputs.Clear(); Save(p); }
+                        if (Upgrade(p)) Save(p);
                         if (list.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))) continue;
                         list.Add(p);
                     }
@@ -216,19 +218,37 @@ public static class BoxProfileStore
             Save(p);
             list.Add(p);
         }
-        // the System profile, first unless it's been moved
+        // the System profile (last)
         if (!list.Any(p => p.IsSystem))
         {
-            var sys = new BoxProfile { Name = SystemName, Order = list.Min(p => p.Order) - 1, KnobIcon = "cog" }.Normalize();
+            var sys = new BoxProfile { Name = SystemName, Order = list.Max(p => p.Order) + 1, KnobIcon = "cog" }.Normalize();
+            Upgrade(sys);
             Save(sys);
             list.Add(sys);
         }
         return Sort(list);
     }
 
-    /// <summary>In the user's order (then by name, for profiles from before 4.29.1b, all 0).</summary>
+    /// <summary>In the user's order (then by name, for profiles from before 4.29.1b, all 0), the System profile always
+    /// last (4.33.0b).</summary>
     public static List<BoxProfile> Sort(IEnumerable<BoxProfile> list) =>
-        list.OrderBy(p => p.Order).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        list.OrderBy(p => p.IsSystem).ThenBy(p => p.Order).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>The System profile brought up to date (true: changed, to save): its Tools page with the Brightness
+    /// widget, and knob 1 on it turning the screen's brightness, its press the screen off / on (4.33.0b; nothing was set
+    /// in it before).</summary>
+    public static bool Upgrade(BoxProfile p)
+    {
+        if (!p.IsSystem || p.SystemVersion >= 1) return false;
+        p.Normalize();
+        p.Inputs.Clear();
+        p.Inputs["Knob1Left"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":dimmer", Description = T("Brightness") };
+        p.Inputs["Knob1Right"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":brighter", Description = T("Brightness") };
+        p.Inputs["Knob1Press"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":screen", Description = T("Screen") };
+        p.Screens[0] = new TouchScreen { Name = T("Tools"), Columns = 2, Rows = 2, Widgets = { new PlacedWidget { Kind = "bright" } } };
+        p.SystemVersion = 1;
+        return true;
+    }
 
     private static string PathOf(string name) => Path.Combine(Folder, ProfileStore.SafeFileName(name) + ".json");
 

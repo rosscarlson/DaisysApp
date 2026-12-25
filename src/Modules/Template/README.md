@@ -152,7 +152,7 @@ if `ToolSwitches.IsOn(moduleId, toolId)`. Switches take effect at the next start
   listed but unregistered (while a window of yours that uses it is closed). To set one: `new ShortcutBox(hotkey)`
   (it stores the value and says under itself when it's taken or shared), or `HotkeyWindow.Button(title, () => hotkey)`, the joystick button every module uses (in the accent colour while
   it's set; several bindings in one window: `Button(title, () => list, () => shown, extra, closed)`), which opens
-  `HotkeyWindow.Open(title, owner, hotkeys…)`, a small window (a set binding stays shown until its × clears it, which listens; one binding with none set listens as it opens; Done closes). `Hotkeys.Press` numbers each
+  `HotkeyWindow.Open(title, owner, hotkeys…)`, a small window (a set binding stays shown until its × clears it, which listens; one binding with none set listens as it opens; Done closes). With `Buttons` on, the button box's inputs can be picked too (Core 0.74 `BoxInputs`: the value `"ButtonBox Knob1Right"`, raised by the ButtonBox module, no joystick button or key in between); nothing to do in your module. `Hotkeys.Press` numbers each
   press, for bindings sharing a key that should act once between them. Never a shortcut button, box or key hook of
   your own.
 - **Confirm?**: `ConfirmButton.Make(T("Delete"), Delete)` (in `DaisysApp.Shared`) for anything that can't be undone,

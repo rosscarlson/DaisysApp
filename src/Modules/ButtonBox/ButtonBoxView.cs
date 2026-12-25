@@ -160,8 +160,18 @@ internal sealed class ButtonBoxView : UserControl
         touch.ShownChanged += () => { touchPage = touch.Shown; touchCell = -1; if (IsVisible) Render(); };
         engine.Link.Changed += () => touch.Update(this.profiles);
         touch.Update(profiles);
+        // (4.33.0b) another module's shortcut linked to an input, or unlinked: shown on the face
+        Shared.Hotkeys.Hotkeys.Changed += () => { if (IsVisible && LinksKey() != linksShown) Render(); };
         ShowStatus();
     }
+
+    // the links shown (to redraw only when they change)
+    private string linksShown = "";
+
+    private static string LinksKey() => string.Join("\n", Shared.Hotkeys.Hotkeys.All.Where(h => Shared.Hotkeys.BoxInputs.Is(h.Value)).Select(h => h.Id + "=" + h.Value));
+
+    /// <summary>Another module's shortcut linked to an input ("SimEffects · Volume up"), or null.</summary>
+    private static string? LinkOf(string input) => Shared.Hotkeys.BoxInputs.LinksOf(input) is { Count: > 0 } l ? string.Join(", ", l.Select(h => h.Label)) : null;
 
     public IReadOnlyList<BoxProfile> Profiles => profiles;
 
@@ -418,6 +428,7 @@ internal sealed class ButtonBoxView : UserControl
 
     private void Render()
     {
+        linksShown = LinksKey();
         FillProfiles();
         ShowProfile();
         DrawFace();
@@ -446,7 +457,7 @@ internal sealed class ButtonBoxView : UserControl
         if (p.IsSystem)
         {
             s.Children.Add(Ui.Header(p.Name));
-            s.Children.Add(Ui.Note(T("The box's own profile: its inputs do nothing here, and the touchscreen lights up what's pressed, to check the box by (Buttons 1–3: all, switches, knobs; there, knob 8's press inverts the switch or knob used last). Nothing is set here."), 4));
+            s.Children.Add(Ui.Note(T("The box's own profile, always last. Button 1 shows its Tools page: widgets, and the inputs do what's set here (knob 1: the screen's brightness, its press the screen off / on). Buttons 2–4 light up what's pressed, to check the box by (all, switches, knobs; there, knob 8's press inverts the switch or knob used last), and the inputs do nothing."), 4));
         }
         else
         {
@@ -515,16 +526,17 @@ internal sealed class ButtonBoxView : UserControl
     {
         const double w = 368, h = w * TouchPage.H / TouchPage.W;
         var p = Showing;
-        int pages = p.IsSystem ? TouchPage.SystemPages.Length : BoxProfile.PageCount;
-        if (touchPage >= pages) touchPage = 0;
+        if (touchPage >= BoxProfile.PageCount) touchPage = 0;
+        // the System profile's pages of inputs (Buttons 2–4) are pictures; every other page is widgets
+        bool picture = p.IsSystem && touchPage > 0;
         var box = new Grid { Width = w + 8, Height = h + 8, Margin = new Thickness(0, 4, 0, 14), HorizontalAlignment = HorizontalAlignment.Center,
-            Cursor = Cursors.Hand, ToolTip = p.IsSystem ? T("The screen: what's pressed lights up; click a page's name along the bottom for that page") : T("The screen: click a widget to change it, or an empty cell to add one") };
+            Cursor = Cursors.Hand, ToolTip = picture ? T("The screen: what's pressed lights up; click a page's name along the bottom for that page") : T("The screen: click a widget to change it, or an empty cell to add one") };
         var frame = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(selected == TouchId ? 3 : 1), Background = Brushes.Black };
         frame.SetResourceReference(Border.BorderBrushProperty, selected == TouchId ? "AccentBrush" : "CardBorderBrush");
         box.Children.Add(frame);
         var canvas = new Canvas { Width = w, Height = h, ClipToBounds = true, Background = Brushes.Transparent };
         double k = w / TouchPage.W;
-        if (p.IsSystem)
+        if (picture)
         {
             if (touch.Picture(touchPage) is { } pic) canvas.Children.Add(new Image { Source = pic.Normal, Width = w, Height = h });
         }
@@ -565,19 +577,21 @@ internal sealed class ButtonBoxView : UserControl
             var at = e.GetPosition(canvas);
             double x = at.X / k, y = at.Y / k;
             selected = TouchId;
-            if (p.IsSystem)
+            if (picture)
             {
                 if (y >= TouchPage.StripY)
                 {
-                    touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)BoxProfile.PageCount)), 0, TouchPage.SystemPages.Length - 1);
+                    touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)BoxProfile.PageCount)), 0, BoxProfile.PageCount - 1);
+                    touchCell = -1;
                     touch.Show(touchPage);
                 }
             }
             else
             {
                 var s = p.Screens[touchPage];
+                if (y < WidgetCatalog.HeaderH) return;
                 int col = Math.Clamp((int)(x / (TouchPage.W / (double)s.Columns)), 0, s.Columns - 1);
-                int row = Math.Clamp((int)(y / (TouchPage.H / (double)s.Rows)), 0, s.Rows - 1);
+                int row = Math.Clamp((int)((y - WidgetCatalog.HeaderH) / ((TouchPage.H - WidgetCatalog.HeaderH) / (double)s.Rows)), 0, s.Rows - 1);
                 // a widget: its top left cell
                 if (s.At(col, row) is { } wd) { col = wd.Col; row = wd.Row; }
                 touchCell = row * s.Columns + col;
@@ -594,13 +608,13 @@ internal sealed class ButtonBoxView : UserControl
     {
         var s = new StackPanel();
         s.Children.Add(Ui.Header(T("Screen")));
-        if (p.IsSystem)
+        if (p.IsSystem && touchPage > 0)
         {
-            var sys = Ui.Choice(TouchPage.SystemPages.Select((x, i) => (F("Button {0}: {1}", i + 1, x), i)), Math.Min(touchPage, TouchPage.SystemPages.Length - 1),
-                v => { touchPage = v; touch.Show(v); Render(); }, 240);
+            var sys = Ui.Choice(TouchPage.PageNames(p).Select((x, i) => (F("Button {0}: {1}", i + 1, x), i)), Math.Min(touchPage, BoxProfile.PageCount - 1),
+                v => { touchPage = v; touchCell = -1; touch.Show(v); Render(); }, 240);
             AutomationProperties.SetName(sys, T("Page"));
             s.Children.Add(sys);
-            s.Children.Add(Ui.Note(T("In the System profile the screen shows the box's inputs, lit while they're used: all of them (Button 1), the switches (Button 2), the knobs (Button 3). On the switches' or knobs' page, move a switch or turn a knob, then press knob 8: it's inverted in the box itself, so it stays right without the app too."), 10));
+            s.Children.Add(Ui.Note(T("In the System profile, Buttons 2–4 show the box's inputs, lit while they're used: all of them (Button 2), the switches (Button 3), the knobs (Button 4). On the switches' or knobs' page, move a switch or turn a knob, then press knob 8: it's inverted in the box itself, so it stays right without the app too."), 10));
             details.Child = s;
             return;
         }
@@ -701,6 +715,7 @@ internal sealed class ButtonBoxView : UserControl
         tools.Children.Add(remove);
         box.Children.Add(tools);
         if (info?.Group == T("SimEffects")) box.Children.Add(Ui.Note(T("From the SimEffects profile in use's game."), 10));
+        else if (info?.Group == T("Tools")) box.Children.Add(Ui.Note(T("The screen's brightness, as DA last set it (Screen brighter / dimmer / off and on: the ButtonBox choice when you set what an input does)."), 10));
         else box.Children.Add(Ui.Note(T("From Hardware → Performance."), 10));
         s.Children.Add(box);
         details.Child = s;
@@ -792,8 +807,8 @@ internal sealed class ButtonBoxView : UserControl
         foreach (var i in c.Inputs)
         {
             string prefix = i.Part switch { "Up" => "↑ ", "Down" => "↓ ", "Left" => "↺ ", "Right" => "↻ ", _ => c.Kind == ControlKind.Knob ? "● " : "" };
-            var what = p.IsSystem ? "—"
-                : BoxEngine.IsPageButton(i.Id) ? TouchPage.PageNames(p)[c.Number - 1]
+            var what = BoxEngine.IsPageButton(i.Id) ? TouchPage.PageNames(p)[c.Number - 1]
+                : Shared.Hotkeys.BoxInputs.LinksOf(i.Id) is { Count: > 0 } links ? "⇢ " + links[0].Spec.Name
                 : p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty ? Short(a) : "—";
             var t = new TextBlock { Text = prefix + what, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                 Tag = what == "—" ? "TextSecondaryBrush" : "TextBrush" };
@@ -822,9 +837,9 @@ internal sealed class ButtonBoxView : UserControl
         var c = BoxLayout.Controls.First(x => x.Id == selected);
         var s = new StackPanel();
         s.Children.Add(Ui.Header(c.Name));
-        if (p.IsSystem) s.Children.Add(Ui.Note(T("In the System profile the inputs do nothing; nothing is set here."), 4));
-        bool pageButton = c.Kind == ControlKind.Button && !p.IsSystem;
-        foreach (var i in p.IsSystem || pageButton ? Array.Empty<BoxInput>() : c.Inputs)
+        if (p.IsSystem && c.Kind != ControlKind.Button) s.Children.Add(Ui.Note(T("In the System profile these work on its Tools page (Button 1) only."), 4));
+        bool pageButton = c.Kind == ControlKind.Button;
+        foreach (var i in pageButton ? Array.Empty<BoxInput>() : c.Inputs)
         {
             var row = new DockPanel();
             var change = Ui.Button(T("Change…"), () => Edit(p, i));
@@ -841,13 +856,30 @@ internal sealed class ButtonBoxView : UserControl
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = BoxLayout.PartName(i), FontWeight = FontWeights.SemiBold });
             text.Children.Add(new TextBlock { Text = set ? BoxEngine.Describe(a!) : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
+            if (set && !string.IsNullOrWhiteSpace(a!.Description)) text.Children.Add(Ui.Secondary(F("On the screen: {0}", a.Description)));
+            // linked straight to another module's shortcut (Core's BoxInputs): that's what it does, this left alone
+            foreach (var h in Shared.Hotkeys.BoxInputs.LinksOf(i.Id))
+            {
+                var link = new DockPanel { Margin = new Thickness(0, 3, 8, 0) };
+                var unlink = Ui.IconButton("\uE711", "", T("Unlink it (the shortcut is cleared there)"), () => h.Bind(null));
+                unlink.Margin = new Thickness(6, 0, 0, 0);
+                DockPanel.SetDock(unlink, Dock.Right);
+                link.Children.Add(unlink);
+                var name = new TextBlock { Text = F("Linked: {0}", h.Label), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+                name.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+                name.ToolTip = T("Set in that module's shortcut window (ButtonBox only): it does that instead of what's set here");
+                link.Children.Add(name);
+                text.Children.Add(link);
+            }
             row.Children.Add(text);
             // lit while it's used on the box
             var lit = new Border { Child = row, Padding = new Thickness(4), Margin = new Thickness(-4, 2, -4, 0), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent };
             detailRows[i.Id] = lit;
             s.Children.Add(lit);
         }
-        if (pageButton)
+        if (pageButton && p.IsSystem && c.Number > 1)
+            s.Children.Add(Ui.Note(F("Shows the screen's {0} page.", TouchPage.PageNames(p)[c.Number - 1]), 4));
+        else if (pageButton)
         {
             p.Normalize();
             var screen = p.Screens[c.Number - 1];
@@ -874,7 +906,8 @@ internal sealed class ButtonBoxView : UserControl
             edit.Margin = new Thickness(0, 10, 0, 0);
             s.Children.Add(edit);
         }
-        if (c.Kind == ControlKind.Knob && !p.IsSystem) s.Children.Add(Ui.Note(T("Each click of a turn is a short press."), 12));
+        if (c.Kind == ControlKind.Knob) s.Children.Add(Ui.Note(T("Each click of a turn is a short press."), 12));
+        if (!pageButton) s.Children.Add(Ui.Note(T("To use an input for another module's shortcut (a SimEffects volume, say), tick ButtonBox only in its shortcut window and press it: it's linked straight to it."), 8));
         details.Child = s;
     }
 
@@ -985,16 +1018,19 @@ internal sealed class ButtonBoxView : UserControl
 
     private void Edit(BoxProfile p, BoxInput i)
     {
-        if (p.IsSystem || BoxEngine.IsPageButton(i.Id)) return;
+        if (BoxEngine.IsPageButton(i.Id)) return;
         selected = BoxLayout.ControlOf(i.Id)!.Id;
         p.Inputs.TryGetValue(i.Id, out var action);
+        // the System profile: no joystick buttons (its Tools page's inputs only)
+        if (p.IsSystem && action == null) action = new J2KAction { Kind = ActionKind.Profile, Profile = ":brighter" };
         // a new one: the input's own joystick button; and for keys (from nothing or a joystick button) the press that
         // suits it: a button repeats while held, a knob's click taps
         action = action?.Clone() ?? new J2KAction { Kind = ActionKind.Joystick, Joystick = 1, JoyButton = BoxLayout.Inputs.ToList().FindIndex(x => x.Id == i.Id) + 1 };
         if (action.Kind == ActionKind.Joystick)
             action.Mode = BoxLayout.IsTurn(i.Id) ? PressMode.Tap : i.Id.StartsWith("Button") ? PressMode.Repeat : PressMode.Hold;
-        int joysticks = engine.Link.Port != null ? engine.Link.Joysticks : 4;
-        var w = new BindingWindow(BoxLayout.Describe(i.Id), action, profiles.Select(x => x.Name), Choice, joysticks: joysticks, commands: BoxEngine.Commands) { Owner = Window.GetWindow(this) };
+        int joysticks = p.IsSystem ? 0 : engine.Link.Port != null ? engine.Link.Joysticks : 4;
+        var w = new BindingWindow(BoxLayout.Describe(i.Id), action, profiles.Select(x => x.Name), Choice, joysticks: joysticks, commands: BoxEngine.Commands)
+            { Owner = Window.GetWindow(this), AskDescription = true };
         if (w.ShowDialog() != true) return;
         if (w.Result is { } r) p.Inputs[i.Id] = r; else p.Inputs.Remove(i.Id);
         Save(p);
@@ -1014,7 +1050,8 @@ internal sealed class ButtonBoxView : UserControl
     {
         var p = Showing;
         int i = profiles.IndexOf(p), j = i + by;
-        if (j < 0 || j >= profiles.Count) return;
+        // the System profile stays last
+        if (j < 0 || j >= profiles.Count || p.IsSystem || profiles[j].IsSystem) return;
         (profiles[i], profiles[j]) = (profiles[j], profiles[i]);
         // the order is each profile's place (saved where it changed)
         for (int k = 0; k < profiles.Count; k++)
@@ -1108,7 +1145,7 @@ internal sealed class ButtonBoxView : UserControl
                     var p = System.Text.Json.JsonSerializer.Deserialize<BoxProfile>(json, ProfileStore.Options);
                     if (p == null || string.IsNullOrWhiteSpace(p.Name)) continue;
                     p.Normalize();
-                    if (p.IsSystem) p.Inputs.Clear();
+                    BoxProfileStore.Upgrade(p);
                     int at = profiles.FindIndex(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase));
                     if (at >= 0) profiles[at] = p; else profiles.Add(p);
                     BoxProfileStore.Save(p);

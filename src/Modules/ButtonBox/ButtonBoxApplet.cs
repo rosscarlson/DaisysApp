@@ -28,6 +28,14 @@ public sealed class ButtonBoxApplet : IApplet
         touch = new TouchSync(settings, engine.Link);
         engine.Link.Preferred = settings.BoxPort;
         engine.Link.Off = knob.Link.Off = !settings.Enabled;
+        // the System profile's Tools page: its inputs work there; the box's commands to the screen
+        touch.ToolsShown += on => engine.ToolsShown = on;
+        engine.Commanded += touch.Commanded;
+        // (4.33.0b) the box's inputs as shortcuts in every module (Core's BoxInputs): an input linked there does only that
+        Shared.Hotkeys.BoxInputs.Names = BoxLayout.Describe;
+        Shared.Hotkeys.BoxInputs.JoystickName = "ButtonBox";
+        Shared.Hotkeys.BoxInputs.Provided = true;
+        Shared.Hotkeys.BoxInputs.LinksChanged += engine.Refresh;
         view = new ButtonBoxView(settings, engine, knob, touch, profiles);
     }
 
@@ -46,6 +54,8 @@ public sealed class ButtonBoxApplet : IApplet
 
     public void Dispose()
     {
+        Shared.Hotkeys.BoxInputs.Provided = false;
+        Shared.Hotkeys.BoxInputs.LinksChanged -= engine.Refresh;
         settings.Save();
         engine.Dispose();
         knob.Dispose();

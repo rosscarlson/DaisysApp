@@ -73,13 +73,14 @@ internal static class TouchPage
         return new TouchPicture(Draw(false), Draw(true), zones);
     }
 
-    /// <summary>The System profile's pages (Buttons 1–3 show them).</summary>
+    /// <summary>The System profile's pages of inputs (Buttons 2–4 show them; Button 1 its Tools page, since 4.33.0b).</summary>
     public static string[] SystemPages => new[] { T("All inputs"), T("Switches"), T("Knobs") };
 
-    /// <summary>The pages' names (each page's own, or "Page 2"; the System profile's 3, and nothing for Button 4): across
-    /// a page's top and on the strip.</summary>
-    public static List<string> PageNames(BoxProfile p) => p.IsSystem ? SystemPages.Append("").ToList() :
-        Enumerable.Range(0, BoxProfile.PageCount).Select(i => i < p.Screens.Count && !string.IsNullOrWhiteSpace(p.Screens[i].Name) ? p.Screens[i].Name.Trim() : F("Page {0}", i + 1)).ToList();
+    /// <summary>The pages' names (each page's own, or "Page 2"; the System profile's Tools page, then its 3 of inputs):
+    /// at a page's top left and on the strip.</summary>
+    public static List<string> PageNames(BoxProfile p) => p.IsSystem
+        ? SystemPages.Prepend(p.Screens.Count > 0 && !string.IsNullOrWhiteSpace(p.Screens[0].Name) ? p.Screens[0].Name.Trim() : T("Tools")).ToList()
+        : Enumerable.Range(0, BoxProfile.PageCount).Select(i => i < p.Screens.Count && !string.IsNullOrWhiteSpace(p.Screens[i].Name) ? p.Screens[i].Name.Trim() : F("Page {0}", i + 1)).ToList();
 
     private static void ButtonTile(DrawingContext d, Rect r, TouchButton b, bool lit)
     {
@@ -103,16 +104,17 @@ internal static class TouchPage
         }
     }
 
-    /// <summary>The System profile's pages: every input (0), the switches (1), the knobs (2), each part lit while it's
-    /// held (red), or for a moment when a knob's turned (cyan), to check them by; on the switches' and knobs' pages the
-    /// inverted ones marked (<paramref name="flippedSwitches"/>, <paramref name="flippedKnobs"/>: a bit each).</summary>
-    public static TouchPicture Status(BoxProfile p, int page, int flippedSwitches, int flippedKnobs)
+    /// <summary>The System profile's pages of inputs (<paramref name="page"/>): every input (0), the switches (1), the
+    /// knobs (2), each part lit while it's held (red), or for a moment when a knob's turned (cyan), to check them by; on
+    /// the switches' and knobs' pages the inverted ones marked (<paramref name="flippedSwitches"/>,
+    /// <paramref name="flippedKnobs"/>: a bit each). <paramref name="index"/> is its place among the pages (1–3).</summary>
+    public static TouchPicture Status(BoxProfile p, int page, int index, int flippedSwitches, int flippedKnobs)
     {
         var zones = new List<(char, string, Rect)>();
         var names = PageNames(p);
         BitmapSource Draw(bool lit) => Render(d =>
         {
-            Header(d, names[page]);
+            Header(d, names[index]);
 
             void Part(string id, Rect r, string label, bool turn, bool inverted = false)
             {
@@ -171,19 +173,19 @@ internal static class TouchPage
                 }
                 Hint(page == 1 ? T("Move a switch, then press knob 8 to invert it") : T("Turn a knob, then press knob 8 to invert it"));
             }
-            Strip(d, names, page, lit, lit ? null : zones);
+            Strip(d, names, index, lit, lit ? null : zones);
         });
         return new TouchPicture(Draw(false), Draw(true), zones);
     }
 
-    /// <summary>A page's name across its top, over a line (a red mark under the name).</summary>
+    /// <summary>A page's name at its top left, over a line (a red mark under the name; 4.33.0b, centred before).</summary>
     private static void Header(DrawingContext d, string name)
     {
         string head = name.Trim().ToUpperInvariant();
         while (head.Length > 1 && SpacedWidth(head, 12, 1.6) > W - 24) head = head[..^1];
-        Spaced(d, head, W / 2.0, HeaderH / 2 - 1, 12, White, 1.6);
+        Spaced(d, head, 14, HeaderH / 2 - 1, 12, White, 1.6, centre: false);
         d.DrawRectangle(Brush(Navy), null, new Rect(0, HeaderH - 1, W, 1));
-        d.DrawRoundedRectangle(Brush(Acc), null, new Rect(W / 2.0 - 22, HeaderH - 5, 44, 4), 2, 2);
+        d.DrawRoundedRectangle(Brush(Acc), null, new Rect(14, HeaderH - 5, 44, 4), 2, 2);
     }
 
     /// <summary>The strip along the bottom: the 4 push buttons under the screen, each lit (red) while it's held; the

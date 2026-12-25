@@ -155,6 +155,10 @@ public sealed class J2KAction
     public int? Joystick { get; set; }
     public int? JoyButton { get; set; }
 
+    /// <summary>(4.33.0b) Optional words for what it does, shown where the device shows what's pressed (the button box's
+    /// screen); asked for by <see cref="BindingWindow.AskDescription"/>.</summary>
+    public string? Description { get; set; }
+
     [JsonIgnore] public bool UsesLongPress => Kind == ActionKind.Keys && LongMs > 0 && LongKeys.Count > 0;
 
     /// <summary>The pause after a macro step.</summary>

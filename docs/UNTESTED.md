@@ -14,6 +14,12 @@ The full list of what is waiting on the user to try or report, newest first, mov
   Beat Twice as fast: its waltz rhythm shows). Sheets drawn to PNGs and looked at (alto in D minor for F minor, piano
   on two staves, triplets, swing). Not tried: the tab in DaisysDev (♪, clicks and drags, Try again, Save… into
   MuseScore), whether the notes are the ones played (by ear / by the user reading along).
+- **4.33.0b (ButtonBox Tools page, links, header):** tried in DaisysDev with a throwaway build that faked the box's
+  presses: knob 1 on the Tools page dims and brightens with "Brightness 85%" at the top right, its press shows Off,
+  SimEffects → Shaker's Master Shortcuts took knob 2's turn as "ButtonBox Knob 2 — Turn left" and it turned the master
+  volume down, the link shows in the box's tab, and the Description box is in the binding window. Not tried: on the real box
+  (firmware 2.6 not flashed), the screen fully off (needs the LED on GPIO 44), Unlink (×), ButtonBox only with a key
+  pressed, Hold / Released bindings (hold to talk) on a box button.
 - **4.33.0a (ButtonBox widgets):** tried in DaisysDev without the box: pages live in the tab with real hardware
   figures, the widget editor, every widget drawn with made-up race data (a harness; the packing checked against the
   firmware's decoder). Not tried: box firmware 2.6 (built, not flashed: the box wasn't plugged in), the live page on

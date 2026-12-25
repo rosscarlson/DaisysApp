@@ -38,6 +38,25 @@ Read only when working in this folder. Keep it short.
   `%LOCALAPPDATA%\Temp\bbtest\render2` (sheet.png; also checks the pack round-trips through the firmware's decoder).
   **Not tried:** firmware 2.6 on the box (built, not flashed), `tblit` / `ok` for real, the sim widgets with a game.
 
+- **4.33.0b (2026-12-25), asked:** a System **Tools** page first (others shift right) with knob 1 as brightness and
+  its press the screen fully off; System always last; bind the box's inputs straight into other modules' bindings
+  (SimEffects Shaker volumes) with a ButtonBox checkbox in the listen popup; the page name top left and the pressed
+  binding's **Description** top right. Done: `BoxProfileStore.Upgrade` (System `SystemVersion` 1: Tools screen with
+  `bright` widget, Knob1 `:dimmer`/`:brighter`/`:screen` with Descriptions); `Sort` puts System last; `BoxEngine`
+  runs System inputs only while `ToolsShown` (TouchSync's Shown 0; box commands even when paused); knob 8 inverts on
+  Shown 2/3; commands step 5 %. **Core 0.74 `Shared/Hotkeys/BoxInputs`**: values `"ButtonBox <inputId>"`, raised by
+  `BoxEngine`'s Link.Input (`BoxInputs.Raise`), handled by Core `Hotkeys` like controller buttons (Hold/Released too);
+  `Linked(id)` set kept by `Hotkeys.Apply` → the engine skips its action and its `map` line; `ShortcutBox` takes box
+  presses while listening, ignores the box's own joystick (`JoystickName`), "ButtonBox only" checkbox while listening.
+  `J2KAction.Description` + `BindingWindow.AskDescription` (Controllers). Widget pages have a 30 px header
+  (`HeaderWidget`, `LiveData.PageName/Saying`, `LiveScreen.Say`); `Commanded` says box commands with the value
+  ("Brightness 85%"; the input found by its last press time, not a race). `LiveScreen` sends nothing while ScreenOff.
+  Tested in DaisysDev with a throwaway fake-input build: knob 1 dims and says it, press → Off, Master Shortcuts →
+  knob 2 left linked and turned the Shaker master 80→70 %, link shown on the face, Description box in the popup.
+- **Screen fully off:** needs the panel's LED on GPIO 44 (the user rewires, then says). Then in firmware: backlight 0
+  plus DISPOFF/SLPIN (0x28/0x10) on `screen off`, SLPOUT/DISPON on `screen on` (DISPOFF with the backlight lit
+  showed white, hence black-drawing now).
+
 ## Next
 
 - Flash box firmware 2.6 when the box is plugged in (see the ButtonBox repo's CLAUDE.md), then watch a live page;

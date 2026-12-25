@@ -83,6 +83,7 @@ public static class ControllerButtons
     /// <summary>A shortcut as it's shown: "MOZA R12 Button 7" for a button named by its controller, else as it is.</summary>
     public static string Describe(string value)
     {
+        if (BoxInputs.Is(value)) return BoxInputs.Describe(value);
         var m = ById.Match(value);
         return m.Success ? $"{m.Groups["name"].Value} Button {m.Groups["b"].Value}" : value;
     }

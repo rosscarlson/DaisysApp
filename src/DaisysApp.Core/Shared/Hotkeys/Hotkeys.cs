@@ -237,6 +237,9 @@ public static class Hotkeys
         {
             keys = MakeKeys();
             ControllerButtons.Identified += () => { Upgrade(); MarkDirty(); };
+            // the button box's inputs, straight from its module (Core 0.74)
+            BoxInputs.Pressed += OnPressed;
+            BoxInputs.Released += OnLetGo;
         }
         var bound = all.Where(h => h.Enabled).Select(h => (H: h, V: h.Value)).Where(x => x.V != null).ToList();
         if (suspended > 0)
@@ -246,7 +249,7 @@ public static class Hotkeys
         }
         else
         {
-            var failed = keys.RegisterAll(bound.Select(x => x.V!).Where(v => !ControllerButtons.IsButton(v)));
+            var failed = keys.RegisterAll(bound.Select(x => x.V!).Where(v => !ControllerButtons.IsButton(v) && !BoxInputs.Is(v)));
             foreach (var h in all)
             {
                 bool now = h.Enabled && h.Value is { } v && failed.Contains(v, StringComparer.OrdinalIgnoreCase);
@@ -257,6 +260,7 @@ public static class Hotkeys
             else StopButtons();
             LookForNumbered();
         }
+        BoxInputs.SetLinked(bound.Select(x => BoxInputs.InputOf(x.V)).OfType<string>());
         foreach (var h in all) h.RaiseChanged();
         Changed?.Invoke();
     }
@@ -338,7 +342,7 @@ public static class Hotkeys
         Press++;
         var hit = all.Where(h => h.Enabled && ControllerButtons.Same(h.Value, shortcut)).ToList();
         // (on the Status overlay: the key, and what it does)
-        if (hit.Count > 0) Shell.StatusOverlay.Shortcut(ControllerButtons.Describe(shortcut), ControllerButtons.IsButton(shortcut), string.Join(" · ", hit.Select(h => h.Label)));
+        if (hit.Count > 0) Shell.StatusOverlay.Shortcut(ControllerButtons.Describe(shortcut), ControllerButtons.IsButton(shortcut) || BoxInputs.Is(shortcut), string.Join(" · ", hit.Select(h => h.Label)));
         foreach (var h in hit)
         {
             try
@@ -355,7 +359,7 @@ public static class Hotkeys
     private static void Hold(string shortcut, Hotkey h)
     {
         uint vk = 0;
-        if (!ControllerButtons.IsButton(shortcut) && !HotkeyManager.TryParse(shortcut, out _, out vk)) return;
+        if (!ControllerButtons.IsButton(shortcut) && !BoxInputs.Is(shortcut) && !HotkeyManager.TryParse(shortcut, out _, out vk)) return;
         held.RemoveAll(x => x.Binding == h);
         held.Add((shortcut, h, vk));
         if (heldWatch == null)

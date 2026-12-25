@@ -19,9 +19,14 @@ public partial class ShortcutBox : UserControl
     private bool listening;
     private Hotkey? hotkey;
 
+    /// <summary>(Core 0.74) Only the button box's inputs are taken while listening (kept for every box until DA closes).</summary>
+    private static bool boxOnly;
+
     public ShortcutBox()
     {
         InitializeComponent();
+        BoxOnly.Content = T("ButtonBox only: link it to the box's button, switch or knob");
+        BoxOnly.ToolTip = T("Listens to the button box alone, linked to it directly (not as a joystick button or a key)");
         Show();
         Loaded += (_, _) => Watch(true);
         Unloaded += (_, _) =>
@@ -110,9 +115,14 @@ public partial class ShortcutBox : UserControl
         }
     }
 
+    /// <summary>The button box's inputs can be picked (its module is there, and buttons may be).</summary>
+    private bool BoxListen => AllowControllerButtons && BoxInputs.Provided;
+
     private void Show()
     {
-        string prompt = AllowPlainKeys
+        BoxOnly.Visibility = BoxListen && listening ? Visibility.Visible : Visibility.Collapsed;
+        BoxOnly.IsChecked = boxOnly;
+        string prompt = BoxListen && boxOnly ? T("Press a button, switch or knob on the ButtonBox… (Esc to cancel)") : AllowPlainKeys
             ? AllowControllerButtons ? T("Press a key, a key combination or a controller button… (Esc to cancel)") : T("Press a key or a key combination… (Esc to cancel)")
             : AllowControllerButtons ? T("Press a key combination or controller button… (Esc to cancel)") : T("Press a key combination… (Esc to cancel)");
         CaptureText.Text = listening ? prompt : value is { } v ? ControllerButtons.Describe(v) : T("Click to set a shortcut");
@@ -159,6 +169,7 @@ public partial class ShortcutBox : UserControl
             ControllerButtons.Pressed += OnControllerButton;
             controllers = ControllerButtons.Listen();
         }
+        if (BoxListen) BoxInputs.Pressed += OnBoxInput;
         CaptureButton.Focus();
         Show();
     }
@@ -172,12 +183,29 @@ public partial class ShortcutBox : UserControl
             StopListening();
             return;
         }
+        if (BoxListen && boxOnly) return;
         if (HotkeyManager.FromKeyEvent(e, AllowPlainKeys) is { } shortcut) Set(shortcut);
     }
 
     private void OnControllerButton(string button)
     {
-        if (listening) Set(button);
+        if (!listening || BoxListen && boxOnly) return;
+        // the box's own joystick button: its input comes as itself (OnBoxInput)
+        if (BoxListen && BoxInputs.JoystickName is { Length: > 0 } box && ControllerButtons.ControllerOf(button)?.Name is { } name
+            && name.StartsWith(box, StringComparison.OrdinalIgnoreCase)) return;
+        Set(button);
+    }
+
+    private void OnBoxInput(string value)
+    {
+        if (listening) Set(value);
+    }
+
+    private void BoxOnly_Click(object sender, RoutedEventArgs e)
+    {
+        boxOnly = BoxOnly.IsChecked == true;
+        if (listening) CaptureButton.Focus();
+        Show();
     }
 
     private void Set(string shortcut)
@@ -206,6 +234,7 @@ public partial class ShortcutBox : UserControl
     {
         listening = false;
         ControllerButtons.Pressed -= OnControllerButton;
+        BoxInputs.Pressed -= OnBoxInput;
         controllers?.Dispose();
         controllers = null;
         resume?.Invoke();

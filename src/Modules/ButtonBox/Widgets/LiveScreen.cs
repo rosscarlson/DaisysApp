@@ -26,8 +26,27 @@ internal sealed class LiveScreen : IDisposable
     private readonly AutoResetEvent wake = new(false);
     private volatile bool stop;
 
-    private sealed record Job(string Key, TouchScreen Screen, int Page);
+    private sealed record Job(string Key, TouchScreen Screen, int Page, string Name);
     private volatile Job? job;
+
+    /// <summary>(4.33.0b) The screen's brightness and whether it's off (off: nothing is sent to the box), and what
+    /// changes it, for the Brightness widget.</summary>
+    public volatile int Brightness = 100;
+    public volatile bool ScreenOff;
+    public volatile string? BrightnessBy;
+
+    // what's being pressed (its Description), shown in the header until then
+    private volatile string? saying;
+    private long sayUntil;
+
+    /// <summary>(4.33.0b) Shows what's being pressed at the header's right for 2 s (null or empty: nothing).</summary>
+    public void Say(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        saying = text.Trim();
+        Interlocked.Exchange(ref sayUntil, Environment.TickCount64 + 2000);
+        wake.Set();
+    }
 
     // the page as drawn (BGRA, for the tab), and as RGB565 (for the box); what the box has of each page (null: not known)
     private readonly int[] bgra = new int[W * H];
@@ -51,14 +70,15 @@ internal sealed class LiveScreen : IDisposable
         thread.Start();
     }
 
-    /// <summary>The page showing on the box (null: not a widget page, the System profile's). On the UI thread.</summary>
-    public void Set(TouchScreen? screen, int page)
+    /// <summary>The page showing on the box, and its name (null: not a widget page, one of the System profile's
+    /// pictures). On the UI thread.</summary>
+    public void Set(TouchScreen? screen, int page, string name = "")
     {
         if (screen == null) { job = null; return; }
-        string key = page + "\n" + JsonSerializer.Serialize(screen);
+        string key = page + "\n" + name + "\n" + JsonSerializer.Serialize(screen);
         if (job?.Key == key) return;
         // a copy: the tab changes the profile's while this draws
-        job = new Job(key, JsonSerializer.Deserialize<TouchScreen>(JsonSerializer.Serialize(screen))!, Math.Clamp(page, 0, Pages - 1));
+        job = new Job(key, JsonSerializer.Deserialize<TouchScreen>(JsonSerializer.Serialize(screen))!, Math.Clamp(page, 0, Pages - 1), name);
         wake.Set();
     }
 
@@ -104,7 +124,8 @@ internal sealed class LiveScreen : IDisposable
             try
             {
                 var j = job;
-                bool box = link.Port != null;
+                // the screen off: nothing sent (the box keeps what it has; the changes go once it's on)
+                bool box = link.Port != null && !ScreenOff;
                 if (j == null || (!box && !Previewing))
                 {
                     simWant?.Dispose();
@@ -136,6 +157,11 @@ internal sealed class LiveScreen : IDisposable
                 data.Sim = SimFeed.Latest;
                 data.SimProvided = SimFeed.Provided;
                 data.Ms = now;
+                data.Brightness = Brightness;
+                data.ScreenOff = ScreenOff;
+                data.BrightnessBy = BrightnessBy;
+                data.PageName = j.Name;
+                data.Saying = now < Interlocked.Read(ref sayUntil) ? saying : null;
 
                 bool full = box && onBox[j.Page] == null;
                 var due = repaint ? items : items.Where(i => now >= i.Next).ToList();
@@ -197,7 +223,16 @@ internal sealed class LiveScreen : IDisposable
 
     private static List<Item> Build(TouchScreen screen)
     {
-        var items = new List<Item>();
+        // the header across the top (the page's name, what's pressed)
+        var head = new Int32Rect(0, 0, W, WidgetCatalog.HeaderH);
+        var items = new List<Item>
+        {
+            new()
+            {
+                Placed = new PlacedWidget { Kind = "header" }, Widget = new HeaderWidget(), Area = head,
+                Bitmap = new RenderTargetBitmap(head.Width, head.Height, 96, 96, PixelFormats.Pbgra32), Pixels = new int[head.Width * head.Height],
+            },
+        };
         foreach (var p in screen.Widgets)
         {
             if (WidgetCatalog.Find(p.Kind) is not { } kind) continue;

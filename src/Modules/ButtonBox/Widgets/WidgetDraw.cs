@@ -16,6 +16,15 @@ internal sealed class LiveData
     public double Ease = 1;
     public SimReading? Sim;
     public bool SimProvided;
+
+    /// <summary>(4.33.0b) The screen's brightness (%), whether it's off, and what changes it ("Knob 1"; null: nothing).</summary>
+    public int Brightness = 100;
+    public bool ScreenOff;
+    public string? BrightnessBy;
+
+    /// <summary>(4.33.0b) The page's name, and what's being pressed (its Description; null: nothing), for the header.</summary>
+    public string PageName = "";
+    public string? Saying;
     public static readonly bool Mph = !RegionInfo.CurrentRegion.IsMetric;
 
     /// <summary>A figure eased from the second before to the newest (NaN: none).</summary>

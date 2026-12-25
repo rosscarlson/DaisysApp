@@ -27,19 +27,23 @@ internal static class WidgetCatalog
         new("laps", T("SimEffects"), T("Laps"), 1, 1, () => new LapsWidget()),
         new("fuel", T("SimEffects"), T("Fuel"), 1, 1, () => new FuelWidget()),
         new("power", T("SimEffects"), T("Power"), 1, 1, () => new PowerWidget()),
+        new("bright", T("Tools"), T("Brightness"), 1, 1, () => new BrightnessWidget()),
     };
+
+    /// <summary>(4.33.0b) The header across the top of a widget page: its name on the left, what's pressed on the right.</summary>
+    public const int HeaderH = 30;
 
     public static WidgetKind? Find(string id) => All.FirstOrDefault(k => k.Id == id);
 
-    /// <summary>A widget's place on the screen (480 × 320): its cells, with a small gap round each.</summary>
+    /// <summary>A widget's place on the screen (480 × 320, under the header): its cells, with a small gap round each.</summary>
     public static System.Windows.Rect Area(TouchScreen s, PlacedWidget w)
     {
-        const double gap = 4;
+        const double gap = 4, top = HeaderH;
         int cols = Math.Clamp(s.Columns, 1, TouchScreen.MaxColumns), rows = Math.Clamp(s.Rows, 1, TouchScreen.MaxRows);
-        double cw = (TouchPage.W - gap * (cols + 1)) / cols, ch = (TouchPage.H - gap * (rows + 1)) / rows;
+        double cw = (TouchPage.W - gap * (cols + 1)) / cols, ch = (TouchPage.H - top - gap * (rows + 1)) / rows;
         // whole pixels, so a widget's picture lands on the screen's
-        double x = Math.Round(gap + w.Col * (cw + gap)), y = Math.Round(gap + w.Row * (ch + gap));
-        double r = Math.Round(gap + (w.Col + w.W) * (cw + gap) - gap), b = Math.Round(gap + (w.Row + w.H) * (ch + gap) - gap);
+        double x = Math.Round(gap + w.Col * (cw + gap)), y = Math.Round(top + gap + w.Row * (ch + gap));
+        double r = Math.Round(gap + (w.Col + w.W) * (cw + gap) - gap), b = Math.Round(top + gap + (w.Row + w.H) * (ch + gap) - gap);
         return new System.Windows.Rect(x, y, r - x, b - y);
     }
 

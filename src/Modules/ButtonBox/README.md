@@ -15,8 +15,8 @@ The box's face is drawn as it's built, top to bottom:
 
 | Row | Controls | Inputs |
 |---|---|---|
-| Screen | 4 pages of widgets per profile (the System profile: every input, lit) | |
-| 4 big holes | Buttons 1–4, push buttons under the screen | Each shows its page of the touchscreen (Button 2: page 2); in the System profile, joystick buttons 1–4 |
+| Screen | 4 pages of widgets per profile (the System profile: Tools, then every input, lit) | |
+| 4 big holes | Buttons 1–4, push buttons under the screen | Each shows its page of the screen (Button 2: page 2) |
 | 2 rows of 4 | Switches 1–8, momentary toggles that spring back to the middle | **Up**, **Down** |
 | 2 rows of 4 | Knobs 1–8, encoders that also press in | **Turn left**, **Turn right** (each click a short press), **Press** |
 | Round | The round knob: picks the profile (below) | |
@@ -26,21 +26,33 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
 1. **Click a control** to pick it (or press it on the box: with the tab in front nothing is sent, the control lights up
    and is picked). While it's used: a switch shows ▲ or ▼, a knob's pointer turns with it (a click is 30°) and it
    fills while pressed, and the input's line under it (bold blue) and its row on the right light up. Its inputs are listed on the right, each with **Change…** and **×** (clear).
-2. **Change…** (or double-click the control) opens Button2Key's window with **Press a joystick button** first:
-   **Joystick** (1, 2…, as many as the box has) and **Button** (1–128). Anything else there is as in Button2Key.
-3. **Profiles** on the left: **New**, **Copy**, **Delete**, and the arrows (the order, here and on the knob). Picking
+2. **Change…** (or double-click the control) opens Button2Key's window with **Description** at the top (optional:
+   shown at the top right of the box's screen for 2 s while it's pressed; empty: nothing) and **Press a joystick
+   button** first: **Joystick** (1, 2…, as many as the box has) and **Button** (1–128). Anything else there is as in
+   Button2Key.
+3. **Profiles** on the left: **New**, **Copy**, **Delete**, and the arrows (the order, here and on the knob; System
+   stays last). Picking
    one makes it the profile in use (the box and the knob change with it). Under them, the profile: **Profile** (its
    name, here and on the knob: typing a new one renames it), **Subtext** (the line under the name on the knob), its
    **Games** (program names, or **Select App**): a game starting picks its profile (the setting for that is to move
    elsewhere; it stays on). Under them, its page on the round knob: click it for its icon. The tray menu lists the
    profiles too. **Export…** saves every profile and the box's settings (the knob's direction, brightness) to
    one .zip; **Import…** on another PC loads them (a profile of the same name replaced; that PC's ports kept).
-4. **System** (always there, first unless moved; can't be renamed or deleted) is the box's own profile: nothing is set
-   in it, its inputs do nothing (they were joystick buttons before 4.32.0m), and the touchscreen shows the box's inputs, lit
-   while they're used, to check the box by: all of them (Button 1), the switches (Button 2), the knobs (Button 3). On
-   the switches' or knobs' page, move a switch or turn a knob, then press **knob 8**: it's inverted in the box itself
-   (its own setting, the only one: firmware 2.5), so it reads right in games and without the app too; inverted ones
-   are marked INV.
+4. **System** (always there and always last; can't be renamed or deleted) is the box's own profile. **Button 1**
+   shows its **Tools** page: widgets like any page (the Brightness widget by default), and there its inputs do what's
+   set in it (no joystick buttons): by default **knob 1** turns the screen's brightness (5 % a click) and its press
+   turns the screen off / on, each said at the top right ("Brightness 55%"). Its box commands work even with the tab
+   in front. **Buttons 2–4** show the box's inputs, lit while they're used, to check the box by: all of them, the
+   switches, the knobs (the inputs do nothing there). On the switches' or knobs' page, move a switch or turn a knob,
+   then press **knob 8**: it's inverted in the box itself (its own setting, the only one: firmware 2.5), so it reads
+   right in games and without the app too; inverted ones are marked INV.
+5. **Linked to another module** (4.33.0b): any module's shortcut window (the joystick button beside a SimEffects
+   volume, say) takes a press on the box as itself while it listens, with **ButtonBox only** to ignore keys and other
+   controllers: the shortcut is the box's input ("ButtonBox Knob 2 — Turn left"), linked straight through Core, with no
+   joystick button or key in between. A linked input does only that: what's set for it here, and its joystick button,
+   are left alone. It shows under its control (⇢ and the shortcut's name) and on the right (**Linked: SimEffects ·
+   Shaker · Master · Volume Down**, × unlinks it), in every profile, and the screen's header says the shortcut's name
+   when it's pressed.
 
 **ButtonBox** at the top of the tab: **On** / **Off** (Off lets go of the box and the knob: their USB ports are free
 for anything else, and both lines say **Off**), ↻ (look for the box again) and the gear (**ButtonBox
@@ -48,9 +60,10 @@ connections**: the box's port, **Automatic** or a COM port; the knob's, below). 
 **Connected: COM3 (2.4)** (the port and its firmware) or **Disconnected** (hover for why).
 
 In Button2Key's window, the last choice is **ButtonBox**: **Does** **Select profile** (and which), or the box's own
-**Screen brighter**, **Screen dimmer** (15 % a press, 5–100 %) and **Screen off / on** (black while off; box firmware
-2.4). The brightness and on / off are kept and sent when the box connects. Dimming needs the screen's LED (backlight)
-pin on GPIO 44 instead of 3V3 (PWM); off works either way.
+**Screen brighter**, **Screen dimmer** (5 % a press since 4.33.0b, 5–100 %) and **Screen off / on** (black while off;
+box firmware 2.4; nothing is drawn or sent while it's off). The brightness and on / off are kept and sent when the box
+connects. Dimming needs the screen's LED (backlight) pin on GPIO 44 instead of 3V3 (PWM); off works either way (with
+the LED on GPIO 44 the backlight goes off too).
 
 A new box gets the profile **Default**: every input a button of joystick 1, in the face's order (Button 1–4 = 1–4,
 Switch 1 up / down = 5 / 6 … Knob 8 = 42–44).
@@ -65,7 +78,8 @@ page** / **Previous page**. Click the screen on the box's face to set it up (or 
 name:**, **Edit this page**): the page (also shown on the box while it's changed), its **Name** (here only: the page is
 all widgets) and **Grid**. Click an empty cell (dashed) for **Add a widget**, or a widget for its **Size** (across ×
 down from its top left), the arrows to move it, and **Remove**; a widget placed over others replaces them. The face
-shows the page live, as the box does.
+shows the page live, as the box does. Across the top of every page (since 4.33.0b): its name on the left, and on the
+right what's being pressed for 2 s (the binding's **Description**, or a linked shortcut's name; nothing if it has none).
 
 | Widget | Size | Shows |
 |---|---|---|
@@ -83,6 +97,7 @@ shows the page live, as the box does.
 | Laps | 1 × 1 | the lap being driven, last and best, last against best |
 | Fuel | 1 × 1 | fuel left and laps left at the last laps' use |
 | Power | 1 × 1 | power (hp, or kW where metric), torque, boost and a 10 s graph (Forza) |
+| Brightness | 1 × 1 | the screen's brightness (or Off), a bar, and what turns it (Tools; the System profile's Tools page has it) |
 
 The hardware widgets take Hardware → Performance's figures (it measures once a second anyway; nothing is measured
 twice): values ease from one second to the next and graphs slide smoothly, 10 frames a second. The SimEffects ones
@@ -97,13 +112,14 @@ shows its first.
 Without the app (nothing heard for 12 s) the box shows its own test screen: the last input (pressed or let go), what's
 held, and "Waiting for Daisy's App"; the knob shows an analog clock and ignores turns and presses until the app is back.
 
-A switch or knob reading the wrong way: in the System profile, its page (Button 2 or 3), move it, press knob 8. The
+A switch or knob reading the wrong way: in the System profile, its page (Button 3 or 4), move it, press knob 8. The
 box keeps which way each reads (firmware 2.5: every switch and knob is swapped as wired, and `tinv <n>` / `kinv <n>`
 swap one back), for games and the app alike; the app has no setting of its own for it (the Invert boxes went in
 4.32.0l).
 
-In the **System** profile the screen has 3 pages (with a strip of the 3 pages' names along the bottom): every switch (up / down) and knob (turn right, press, turn left),
-then the switches alone, then the knobs alone, lit red while held (cyan for a moment when a knob turns).
+In the **System** profile the screen's first page is Tools (widgets), then 3 pages of inputs (with a strip of the 4
+pages' names along the bottom): every switch (up / down) and knob (turn right, press, turn left), then the switches
+alone, then the knobs alone, lit red while held (cyan for a moment when a knob turns).
 
 Everything on it is drawn here in the knob's look (black, cyan and navy, red) and sent to the box as pictures; it
 keeps each page until it's switched off, and gets them again when the app finds it. The System pages go whole, with
@@ -153,7 +169,7 @@ each one, or on the port set in the tab. The same USB is the box's joystick (128
 | Box | `bbbox <firmware> joy <n>` | it's the box, with n joysticks |
 | Box | `d <input>` / `u <input>` | an input pressed / let go (`Button1`, `Toggle3Up`, `Knob2Left`, `Knob2Press`…; a knob's click is `d` then `u`) |
 | PC | `map clear`, `map <input> <joystick> <button>` …, `map end` | the profile's joystick buttons, sent on connecting and whenever the profile changes: the box presses those itself and keeps the map (so it works without the app) |
-| PC | `tpages <n>` | the screen's pages (the profile's 4, or the System profile's 3) |
+| PC | `tpages <n>` | the screen's pages (4) |
 | PC | `timg <i> <bytes>`, `tlit <i> <bytes>` then the bytes | page i, and page i lit: 480 × 320, runs as the knob's |
 | PC | `tzones <i> <kind>,<arg>,<x>,<y>,<w>,<h> …` | page i's buttons (`c`, a cell) and lights (`l`, an input); `p` (a tab, before 4.32.0j) still works |
 | PC | `tshow <i>` | the page to show (2.6: black until it has one) |
@@ -224,8 +240,8 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | `KnobSync.cs` | The knob's pages (profiles, and the profile in use's functions) kept as the profiles are: drawn and sent only when they change; a page picked → the profile in use, a function → its action (`BoxEngine.Fire`); the firmware update |
 | `Firmware\knob.bin` | The knob's firmware (the ButtonBox repo's `firmware/knob`, built) |
 | `KnobLink.cs` | The knob's connection, USB or TCP (Core's `RetryGuard`); Search |
-| `TouchPage.cs` | The System profile's pages drawn (normal and lit, with their zones), and as runs |
-| `TouchSync.cs` | The screen's pages kept as the profile in use is: the System pages drawn and sent when they change; the page showing; the widget page to `LiveScreen` |
+| `TouchPage.cs` | The System profile's pages of inputs drawn (normal and lit, with their zones), and as runs |
+| `TouchSync.cs` | The screen's pages kept as the profile in use is: the System pages drawn and sent when they change; the page showing; the widget page to `LiveScreen`; what's pressed (Description, link, a box command done) to its header |
 | `Widgets/LiveScreen.cs` | The widget page showing, live: each widget drawn on its own thread at its frame rate, only what changed packed and sent (`tblit`), a frame only once the box took the last; the tab's picture |
 | `Widgets/WidgetCatalog.cs` | Every widget (id, group, name, size) and a widget's place on the screen |
 | `Widgets/WidgetDraw.cs` | `LiveData` (the frame's figures), `LiveWidget`, and the look (`WDraw`: tile, title, graph, bars, times) |

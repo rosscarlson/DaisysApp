@@ -26,6 +26,16 @@ public sealed class BindingWindow : Window
     private readonly FrameworkElement pressRow, repeatRow, repeatDelayRow, longRow;
     private readonly TextBlock modeHint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) };
     private readonly CheckBox longPress = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox description = new();
+    private readonly FrameworkElement descriptionRow;
+
+    /// <summary>(4.33.0b) Shows a Description box at the top (the action's <see cref="J2KAction.Description"/>: words
+    /// for what it does, shown on the device's screen while it's pressed; empty: nothing).</summary>
+    public bool AskDescription
+    {
+        get => descriptionRow.Visibility == Visibility.Visible;
+        set => descriptionRow.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     public J2KAction? Result { get; private set; }
 
@@ -60,6 +70,12 @@ public sealed class BindingWindow : Window
         }
         foreach (var s in new[] { T("Press keys"), T("Play a macro (keys in order)"), T("Move the mouse"), T("Run a program"), switchTexts?.Choice ?? T("Switch profile"), T("Nothing") }) kind.Items.Add(s);
         kind.SelectedIndex = action == null || action.IsEmpty && action.Kind == ActionKind.Keys ? 0 : kinds.IndexOf(a.Kind);
+        description.Text = a.Description ?? "";
+        description.ToolTip = T("Optional: shown on the box's screen while it's pressed (empty: nothing)");
+        System.Windows.Automation.AutomationProperties.SetName(description, T("Description"));
+        descriptionRow = Row(T("Description"), description, stretch: true);
+        descriptionRow.Visibility = Visibility.Collapsed;
+        panel.Children.Add(descriptionRow);
         panel.Children.Add(Row(T("What it does"), kind));
 
         // keys
@@ -262,6 +278,7 @@ public sealed class BindingWindow : Window
         if (a.Kind != ActionKind.Run) a.Program = a.Arguments = null;
         if (a.Kind != ActionKind.Profile) a.Profile = null;
         if (a.Kind != ActionKind.Joystick) a.Joystick = a.JoyButton = null;
+        if (AskDescription) a.Description = description.Text.Trim() is { Length: > 0 } words ? words : null;
         Result = a.IsEmpty ? null : a;
         DialogResult = true;
     }

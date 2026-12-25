@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0b** (local)
+- **Gaming → ButtonBox: the System profile's first page is Tools** (Button 1; the pages of inputs move to Buttons
+  2–4): widgets, and the inputs do what's set there. By default knob 1 turns the screen's brightness (5 % a click) and
+  its press turns the screen off / on. The System profile is always last, in the list and on the knob.
+- **The box's buttons, switches and knobs link straight to other modules' shortcuts** (a SimEffects volume, say): in a
+  shortcut window, press it on the box (**ButtonBox only** ignores everything else). It works without a joystick
+  button or key in between, and the box's tab shows what each input is linked to.
+- **The box's screen shows each page's name at the top left, and what's being pressed at the top right**: the new
+  **Description** in the binding window, or a linked shortcut's name.
+
 **4.33.0a** (local)
 - **Gaming → ButtonBox: the screen is a status screen of widgets** (no touch buttons). Each of a profile's 4 pages is
   a grid (1–4 × 1–4) of widgets, each filling the cells it covers. **Hardware:** CPU, GPU, RAM, VRAM, CPU cores,

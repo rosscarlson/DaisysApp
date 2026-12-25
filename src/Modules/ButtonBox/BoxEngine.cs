@@ -45,6 +45,18 @@ internal sealed class BoxEngine : IDisposable
     /// <summary>A game starting, or a Switch profile action, changed settings.Active (on the UI thread).</summary>
     public event Action? ActiveChanged;
 
+    /// <summary>(4.33.0b) One of the box's commands was done (":brighter"…), on the UI thread.</summary>
+    public event Action<string>? Commanded;
+
+    /// <summary>(4.33.0b) The System profile's Tools page is showing: its inputs do what they're set to there (and
+    /// nothing on its other pages).</summary>
+    public bool ToolsShown
+    {
+        get => toolsShown;
+        set { if (toolsShown == value) return; toolsShown = value; Refresh(); }
+    }
+    private volatile bool toolsShown;
+
     public string? LastSent => runner.LastSent;
     public DateTime LastSentAt => runner.LastSentAt;
 
@@ -81,6 +93,8 @@ internal sealed class BoxEngine : IDisposable
         {
             if (down) lit[id] = Environment.TickCount64; else if (!BoxLayout.IsTurn(id)) lit.TryRemove(id, out _);
             if (down && BoxLayout.IsTurn(id)) detents.AddOrUpdate(id[..^(id.EndsWith("Left") ? 4 : 5)], id.EndsWith("Right") ? 1 : -1, (_, n) => n + (id.EndsWith("Right") ? 1 : -1));
+            // (4.33.0b) to anything linked to it directly (another module's shortcut: Core's BoxInputs)
+            Shared.Hotkeys.BoxInputs.Raise(id, down);
             events.Enqueue((id, down));
             wake.Set();
         };
@@ -135,7 +149,8 @@ internal sealed class BoxEngine : IDisposable
         // the System profile: nothing (it's for checking the box)
         if (Active() is { IsSystem: false } p)
             foreach (var (id, a) in p.Inputs)
-                if (a.Kind == ActionKind.Joystick && !a.IsEmpty && !IsPageButton(id)) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");
+                // (an input linked to another module's shortcut is that's alone: no joystick button)
+                if (a.Kind == ActionKind.Joystick && !a.IsEmpty && !IsPageButton(id) && !Shared.Hotkeys.BoxInputs.Linked(id)) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");
         lines.Add("map end");
         return lines;
     }
@@ -148,13 +163,14 @@ internal sealed class BoxEngine : IDisposable
         {
             case ":nextpage": Post(() => PageStep?.Invoke(1)); return;
             case ":prevpage": Post(() => PageStep?.Invoke(-1)); return;
-            case ":brighter": settings.Brightness = Math.Min(100, settings.Brightness + 15); settings.ScreenOff = false; break;
-            case ":dimmer": settings.Brightness = Math.Max(5, settings.Brightness - 15); settings.ScreenOff = false; break;
+            // (5 a step since 4.33.0b, a knob's click: 15 before)
+            case ":brighter": settings.Brightness = Math.Min(100, settings.Brightness + 5); settings.ScreenOff = false; break;
+            case ":dimmer": settings.Brightness = Math.Max(5, settings.Brightness - 5); settings.ScreenOff = false; break;
             case ":screen": settings.ScreenOff = !settings.ScreenOff; break;
             default: return;
         }
         Link.Send(new[] { $"bright {settings.Brightness}", settings.ScreenOff ? "screen off" : "screen on" });
-        Post(settings.Save);
+        Post(() => { settings.Save(); Commanded?.Invoke(name); });
     }
 
     private void OnPrograms(Shared.RunningPrograms.Snapshot running)
@@ -210,16 +226,22 @@ internal sealed class BoxEngine : IDisposable
             turns.Clear();
             pulses.Clear();
             var p = Active();
-            bool on = settings.Enabled && Volatile.Read(ref paused) == 0;
-            runs = on && p is { IsSystem: false }
-                ? p.Inputs.Where(i => i.Value.Kind != ActionKind.Joystick && !i.Value.IsEmpty && !IsPageButton(i.Key)).ToDictionary(i => i.Key, i => new ActionRunner.Input { Action = i.Value })
+            bool paused = Volatile.Read(ref this.paused) != 0, on = settings.Enabled && !paused;
+            // the System profile: only on its Tools page, and there the box's own commands even while the tab is in
+            // front (they send nothing to other programs)
+            bool system = p is { IsSystem: true };
+            runs = p != null && settings.Enabled && (system ? toolsShown : on)
+                ? p.Inputs.Where(i => i.Value.Kind != ActionKind.Joystick && !i.Value.IsEmpty && !IsPageButton(i.Key)
+                        && (!system || !paused || i.Value.Kind == ActionKind.Profile && i.Value.Profile is { Length: > 0 } c && c[0] == ':'))
+                    .ToDictionary(i => i.Key, i => new ActionRunner.Input { Action = i.Value })
                 : new();
             Link.Send(MapLines());
         }
 
         while (events.TryDequeue(out var e))
         {
-            if (!runs.TryGetValue(e.Id, out var r)) continue;
+            // linked to another module's shortcut: that does it instead
+            if (!runs.TryGetValue(e.Id, out var r) || Shared.Hotkeys.BoxInputs.Linked(e.Id)) continue;
             if (BoxLayout.IsTurn(e.Id))
             {
                 if (!e.Down) continue;

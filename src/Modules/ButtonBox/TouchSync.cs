@@ -33,6 +33,10 @@ internal sealed class TouchSync
     /// <summary>The widget page showing, drawn live.</summary>
     public readonly LiveScreen Live;
 
+    /// <summary>(4.33.0b) The System profile's Tools page is showing (its inputs work there only), or not.</summary>
+    public event Action<bool>? ToolsShown;
+    private bool? toolsShown;
+
     public TouchSync(ButtonBoxSettings settings, BoxLink link)
     {
         this.settings = settings;
@@ -45,6 +49,7 @@ internal sealed class TouchSync
         link.Input += (id, down) =>
         {
             if (!down) return;
+            downAt[id] = Environment.TickCount64;
             void Go() => Pressed(id);
             if (ui != null) ui.Post(_ => Go(), null); else Go();
         };
@@ -68,13 +73,15 @@ internal sealed class TouchSync
             ShownChanged?.Invoke();
             return;
         }
+        Describe(id);
         if (!inUse.IsSystem) return;
-        if (id == "Knob8Press" && Shown is 1 or 2)
+        // (the switches' and knobs' pages are Buttons 3 and 4 since 4.33.0b: Tools is first)
+        if (id == "Knob8Press" && Shown is 2 or 3)
         {
-            int n = Shown == 1 ? lastSwitch : lastKnob;
+            int n = Shown == 2 ? lastSwitch : lastKnob;
             if (n < 1) return;
-            log.Info($"Touchscreen: {(Shown == 1 ? "switch" : "knob")} {n} inverted");
-            link.Send(new[] { (Shown == 1 ? "tinv " : "kinv ") + n });  // the box answers "flips"
+            log.Info($"Touchscreen: {(Shown == 2 ? "switch" : "knob")} {n} inverted");
+            link.Send(new[] { (Shown == 2 ? "tinv " : "kinv ") + n });  // the box answers "flips"
             return;
         }
         // "Toggle3Up", "Knob5Left"
@@ -82,9 +89,51 @@ internal sealed class TouchSync
         else if (id.StartsWith("Knob", StringComparison.Ordinal) && id.Length > 4 && char.IsDigit(id[4])) lastKnob = id[4] - '0';
     }
 
+    // when each input was last pressed (from the link's thread): a box command done is said with its input's Description
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> downAt = new();
+
+    /// <summary>(4.33.0b) What's being pressed, at the header's right: its link's name, or its binding's Description
+    /// (none: nothing); a box command's once it's done (<see cref="Commanded"/>).</summary>
+    private void Describe(string id)
+    {
+        if (inUse == null) return;
+        if (Shared.Hotkeys.BoxInputs.Linked(id))
+        {
+            if (Shared.Hotkeys.BoxInputs.LinksOf(id).FirstOrDefault() is { } h)
+                Live.Say(h.Spec.Target is { } t ? $"{t} · {h.Spec.Name}" : h.Spec.Name);
+            return;
+        }
+        if (inUse.IsSystem && Shown != 0) return;
+        if (BoxEngine.IsPageButton(id) || !inUse.Inputs.TryGetValue(id, out var a) || a.IsEmpty) return;
+        // a box command: said once it's done (Commanded), with the brightness it left
+        if (a.Kind == ActionKind.Profile && a.Profile is { Length: > 0 } c && c[0] == ':') return;
+        Live.Say(a.Description);
+    }
+
+    /// <summary>One of the box's commands was done (from <see cref="BoxEngine.Commanded"/>, on the UI thread): the
+    /// brightness to the screen, and said with the pressed input's Description.</summary>
+    public void Commanded(string name)
+    {
+        Live.Brightness = settings.Brightness;
+        Live.ScreenOff = settings.ScreenOff;
+        if (inUse == null || inUse.IsSystem && Shown != 0) return;
+        // the input set to it that was pressed last (a press in the last 2 s)
+        var said = inUse.Inputs.Where(kv => kv.Value.Kind == ActionKind.Profile && kv.Value.Profile == name && !Shared.Hotkeys.BoxInputs.Linked(kv.Key))
+            .Select(kv => (At: downAt.TryGetValue(kv.Key, out long t) ? t : 0, kv.Value.Description))
+            .Where(x => Environment.TickCount64 - x.At < 2000).OrderByDescending(x => x.At).Select(x => x.Description).FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(said)) return;
+        Live.Say(name switch
+        {
+            ":brighter" or ":dimmer" => $"{said} {settings.Brightness}%",
+            ":screen" => $"{said} {(settings.ScreenOff ? T("off") : T("on"))}",
+            _ => said,
+        });
+    }
+
     private readonly SynchronizationContext? ui = SynchronizationContext.Current;
 
-    private int Count => inUse == null ? 0 : inUse.IsSystem ? TouchPage.SystemPages.Length : BoxProfile.PageCount;
+    /// <summary>4 pages: a profile's, or the System profile's Tools page and its 3 of inputs.</summary>
+    private int Count => inUse == null ? 0 : BoxProfile.PageCount;
 
     /// <summary>The profiles, the one in use, or what's on a page changed.</summary>
     public void Update(IEnumerable<BoxProfile> profiles)
@@ -94,7 +143,7 @@ internal sealed class TouchSync
     }
 
     /// <summary>The System profile's page i as it is now (for the tab), or null (a widget page: <see cref="Live"/>'s).</summary>
-    public TouchPicture? Picture(int i) => inUse is { IsSystem: true } && i >= 0 && i < Count ? Draw(i).Picture : null;
+    public TouchPicture? Picture(int i) => inUse is { IsSystem: true } && i >= 1 && i < Count ? Draw(i).Picture : null;
 
     /// <summary>Shows page i on the box (the one being changed in the tab).</summary>
     public void Show(int i)
@@ -107,8 +156,20 @@ internal sealed class TouchSync
 
     private void SetLive()
     {
-        if (inUse is { IsSystem: false } p) { p.Normalize(); Live.Set(p.Screens[Math.Clamp(Shown, 0, p.Screens.Count - 1)], Shown); }
+        Live.Brightness = settings.Brightness;
+        Live.ScreenOff = settings.ScreenOff;
+        if (inUse is { } p && (!p.IsSystem || Shown == 0))
+        {
+            p.Normalize();
+            int i = Math.Clamp(Shown, 0, p.Screens.Count - 1);
+            Live.Set(p.Screens[i], i, TouchPage.PageNames(p)[i]);
+        }
         else Live.Set(null, 0);
+        // what turns the brightness: the first input set to Screen brighter, in the profile (or System's Tools page)
+        Live.BrightnessBy = inUse?.Inputs.Where(kv => kv.Value is { Kind: ActionKind.Profile, Profile: ":brighter" })
+            .Select(kv => BoxLayout.ControlOf(kv.Key)?.Name).FirstOrDefault(n => n != null);
+        bool tools = inUse is { IsSystem: true } && Shown == 0;
+        if (toolsShown != tools) { toolsShown = tools; ToolsShown?.Invoke(tools); }
     }
 
     /// <summary>The next (1) or previous (-1) page, round from the last to the first.</summary>
@@ -119,13 +180,14 @@ internal sealed class TouchSync
         ShownChanged?.Invoke();
     }
 
+    /// <summary>The System profile's page i (1–3: its pages of inputs).</summary>
     private (string Key, TouchPicture Picture) Draw(int i)
     {
         var p = inUse!;
         var strip = string.Join('|', TouchPage.PageNames(p));
         string key = $"system {i} {invSwitches} {invKnobs}\n{strip}";
         if (drawn.TryGetValue(i, out var d) && d.Key == key) return d;
-        return drawn[i] = (key, TouchPage.Status(p, i, invSwitches, invKnobs));
+        return drawn[i] = (key, TouchPage.Status(p, i - 1, i, invSwitches, invKnobs));
     }
 
     private void Push()
@@ -144,9 +206,9 @@ internal sealed class TouchSync
         if (sentCount != Count) { link.Send(new[] { $"tpages {Count}" }); sentCount = Count; }
         for (int i = 0; i < Count; i++)
         {
-            if (!inUse.IsSystem)
+            if (!inUse.IsSystem || i == 0)
             {
-                // a widget page: the live screen sends its pixels; its zones (the System page's lights) cleared
+                // a widget page (the System profile's Tools page too): the live screen sends its pixels; its zones (the System page's lights) cleared
                 if (sent.TryGetValue(i, out var was) && was == "live") continue;
                 link.Send(new[] { $"tzones {i}" });
                 sent[i] = "live";
