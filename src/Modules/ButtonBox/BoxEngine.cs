@@ -66,6 +66,8 @@ internal sealed class BoxEngine : IDisposable
     {
         (":nextpage", T("Next page")), (":prevpage", T("Previous page")),
         (":brighter", T("Screen brighter")), (":dimmer", T("Screen dimmer")), (":screen", T("Screen off / on")),
+        // (4.33.0f) the round knob's screen
+        (":knobbrighter", T("Knob screen brighter")), (":knobdimmer", T("Knob screen dimmer")), (":knobscreen", T("Knob screen off / on")),
     };
 
     /// <summary>The push buttons under the screen: each shows its page of the touchscreen, outside the System profile
@@ -167,6 +169,16 @@ internal sealed class BoxEngine : IDisposable
             case ":brighter": settings.Brightness = Math.Min(100, settings.Brightness + 5); settings.ScreenOff = false; break;
             case ":dimmer": settings.Brightness = Math.Max(5, settings.Brightness - 5); settings.ScreenOff = false; break;
             case ":screen": settings.ScreenOff = !settings.ScreenOff; break;
+            // (4.33.0f) the knob's: sent by KnobSync once Commanded is raised
+            case ":knobbrighter" or ":knobdimmer" or ":knobscreen":
+                if (name == ":knobscreen") settings.KnobScreenOff = !settings.KnobScreenOff;
+                else
+                {
+                    settings.KnobBrightness = Math.Clamp(settings.KnobBrightness + (name == ":knobbrighter" ? 5 : -5), 5, 100);
+                    settings.KnobScreenOff = false;
+                }
+                Post(() => { settings.Save(); Commanded?.Invoke(name); });
+                return;
             default: return;
         }
         Link.Send(new[] { $"bright {settings.Brightness}", settings.ScreenOff ? "screen off" : "screen on" });

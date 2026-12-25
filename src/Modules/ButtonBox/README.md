@@ -44,7 +44,9 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
 4. **System** (always there and always last; can't be renamed or deleted) is the box's own profile. **Page 1**
    shows its **Tools** page: widgets like any page (the Brightness widget by default), and there its inputs do what's
    set in it (no joystick buttons): by default **knob 1** turns the screen's brightness (5 % a click) and its press
-   turns the screen off / on, each said at the top right ("Brightness 55%"). Its box commands work even with the tab
+   turns the screen off / on, each said at the top right ("Brightness 55%"); **knob 2** does the same for the round
+   knob's screen (Knob brightness widget beside it; off is its backlight off and the panel asleep; knob firmware 1.7,
+   since 4.33.0f). Its box commands work even with the tab
    in front. **Pages 2–4** show the box's inputs, lit while they're used, to check the box by: all of them, the
    switches, the knobs (the inputs do nothing there). On the switches' or knobs' page, move a switch or turn a knob,
    then press **knob 8**: it's inverted in the box itself (its own setting, the only one: firmware 2.5), so it reads
@@ -101,6 +103,7 @@ right what's being pressed for 2 s (the binding's **Description**, or a linked s
 | Fuel | 1 × 1 | fuel left and laps left at the last laps' use |
 | Power | 1 × 1 | power (hp, or kW where metric), torque, boost and a 10 s graph (Forza) |
 | Brightness | 1 × 1 | the screen's brightness (or Off), a bar, and what turns it (Tools; the System profile's Tools page has it) |
+| Knob brightness | 1 × 1 | the same for the round knob's screen (Tools; 4.33.0f) |
 
 The hardware widgets take Hardware → Performance's figures (it measures once a second anyway; nothing is measured
 twice): values ease from one second to the next and graphs slide smoothly, 10 frames a second. The SimEffects ones
@@ -199,6 +202,7 @@ after the knob's `more` (firmware 1.5: its USB port drops what comes faster than
 | PC | `show <i>` | the page in use (-1: none) |
 | PC | `time <seconds>` | the PC's local time as if it were UTC, on connecting and every 10 minutes: the clock shown without the app (1.6) |
 | PC | `dir <1/-1>` | which way turning goes (1.3) |
+| PC | `bright <5-100>`, `screen off` / `screen on` | the backlight in percent (kept on the knob); off: backlight 0 and the panel asleep (1.7: sent only to 1.7 on) |
 | PC | `mode fn` / `mode home` | its functions (sent when a profile comes into use; home when it has none) or the profiles |
 | Knob | `pick <i>` | page i was pressed |
 | Knob | `fn <i>`, `turn <i> <-1/1>`, `home` | a function pressed, a dial's click left / right, HOME touched |

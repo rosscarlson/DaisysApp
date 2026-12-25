@@ -116,6 +116,8 @@ internal sealed class TouchSync
     {
         Live.Brightness = settings.Brightness;
         Live.ScreenOff = settings.ScreenOff;
+        Live.KnobBrightness = settings.KnobBrightness;
+        Live.KnobScreenOff = settings.KnobScreenOff;
         if (inUse == null || inUse.IsSystem && Shown != 0) return;
         // the input set to it that was pressed last (a press in the last 2 s)
         var said = inUse.Inputs.Where(kv => kv.Value.Kind == ActionKind.Profile && kv.Value.Profile == name && !Shared.Hotkeys.BoxInputs.Linked(kv.Key))
@@ -126,6 +128,8 @@ internal sealed class TouchSync
         {
             ":brighter" or ":dimmer" => $"{said} {settings.Brightness}%",
             ":screen" => $"{said} {(settings.ScreenOff ? T("off") : T("on"))}",
+            ":knobbrighter" or ":knobdimmer" => $"{said} {settings.KnobBrightness}%",
+            ":knobscreen" => $"{said} {(settings.KnobScreenOff ? T("off") : T("on"))}",
             _ => said,
         });
     }
@@ -158,6 +162,8 @@ internal sealed class TouchSync
     {
         Live.Brightness = settings.Brightness;
         Live.ScreenOff = settings.ScreenOff;
+        Live.KnobBrightness = settings.KnobBrightness;
+        Live.KnobScreenOff = settings.KnobScreenOff;
         if (inUse is { } p && (!p.IsSystem || Shown == 0))
         {
             p.Normalize();
@@ -167,6 +173,8 @@ internal sealed class TouchSync
         else Live.Set(null, 0);
         // what turns the brightness: the first input set to Screen brighter, in the profile (or System's Tools page)
         Live.BrightnessBy = inUse?.Inputs.Where(kv => kv.Value is { Kind: ActionKind.Profile, Profile: ":brighter" })
+            .Select(kv => BoxLayout.ControlOf(kv.Key)?.Name).FirstOrDefault(n => n != null);
+        Live.KnobBrightnessBy = inUse?.Inputs.Where(kv => kv.Value is { Kind: ActionKind.Profile, Profile: ":knobbrighter" })
             .Select(kv => BoxLayout.ControlOf(kv.Key)?.Name).FirstOrDefault(n => n != null);
         bool tools = inUse is { IsSystem: true } && Shown == 0;
         if (toolsShown != tools) { toolsShown = tools; ToolsShown?.Invoke(tools); }

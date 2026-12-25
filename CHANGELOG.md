@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.33.0f** (local)
+- **Gaming → ButtonBox: the round knob's screen can be dimmed, brightened and turned off.** The ButtonBox choices in
+  the binding window add Knob screen brighter / dimmer / off and on, and the System profile's Tools page has them on
+  knob 2 by default (where knob 2 had nothing), with a Knob brightness widget beside the screen's. Off turns the
+  knob's backlight fully off and puts its panel to sleep. Needs knob firmware 1.7 (bundled).
+
 **4.33.0e** (local)
 - **Gaming → ButtonBox: All2Joy**, right of Select App (click twice to confirm): every switch and knob of the profile
   becomes a button of the box's joystick, in the face's order (1–40), in place of what it did. The Page buttons stay

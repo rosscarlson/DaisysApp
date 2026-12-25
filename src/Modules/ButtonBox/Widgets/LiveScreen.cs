@@ -34,6 +34,9 @@ internal sealed class LiveScreen : IDisposable
     public volatile int Brightness = 100;
     public volatile bool ScreenOff;
     public volatile string? BrightnessBy;
+    public volatile int KnobBrightness = 80;
+    public volatile bool KnobScreenOff;
+    public volatile string? KnobBrightnessBy;
 
     // what's being pressed (its Description), shown in the header until then
     private volatile string? saying;
@@ -160,6 +163,9 @@ internal sealed class LiveScreen : IDisposable
                 data.Brightness = Brightness;
                 data.ScreenOff = ScreenOff;
                 data.BrightnessBy = BrightnessBy;
+                data.KnobBrightness = KnobBrightness;
+                data.KnobScreenOff = KnobScreenOff;
+                data.KnobBrightnessBy = KnobBrightnessBy;
                 data.PageName = j.Name;
                 data.Saying = now < Interlocked.Read(ref sayUntil) ? saying : null;
 

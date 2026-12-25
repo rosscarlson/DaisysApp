@@ -16,7 +16,7 @@ namespace DaisysApp.Applets.ButtonBox;
 internal sealed class KnobSync : IDisposable
 {
     /// <summary>The firmware in the module's folder (<c>Firmware\knob.bin</c>, the ButtonBox repo's <c>firmware/knob</c>).</summary>
-    public const string BundledFirmware = "1.6";
+    public const string BundledFirmware = "1.7";
 
     private static readonly Logging.Logger log = Logging.Log.Here;
 
@@ -26,6 +26,7 @@ internal sealed class KnobSync : IDisposable
     private List<BoxProfile> pages = new();
     private BoxProfile? inUse;
     private int sentCount = -1, sentFns = -1, sentShow = -2, sentFor, sentDir;
+    private string? sentLight;
     private string? modeFor;
 
     public readonly KnobLink Link;
@@ -104,6 +105,7 @@ internal sealed class KnobSync : IDisposable
             sent.Clear();
             sentCount = sentFns = -1;
             sentDir = 0;
+            sentLight = null;
             sentShow = -2;
             modeFor = null;
             sentFor = Link.Connection;
@@ -111,6 +113,14 @@ internal sealed class KnobSync : IDisposable
         // which way turning goes (firmware 1.3 on; older ones ignore it)
         int dir = settings.KnobReverse ? -1 : 1;
         if (sentDir != dir) { Link.Send($"dir {dir}"); sentDir = dir; }
+        // (4.33.0f) its backlight and whether it's off (firmware 1.7 on: an older one would answer them as commands)
+        string light = $"{settings.KnobBrightness} {settings.KnobScreenOff}";
+        if (sentLight != light && Version.TryParse(Link.Firmware, out var v) && v >= new Version(1, 7))
+        {
+            Link.Send($"bright {settings.KnobBrightness}");
+            Link.Send(settings.KnobScreenOff ? "screen off" : "screen on");
+            sentLight = light;
+        }
         if (sentCount != pages.Count) { Link.Send($"pages {pages.Count}"); sentCount = pages.Count; }
         for (int i = 0; i < pages.Count; i++) Send("p" + i, $"img {i}");
         if (sentFns != Functions.Count) { Link.Send($"fpages {Functions.Count}"); sentFns = Functions.Count; }

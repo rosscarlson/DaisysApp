@@ -31,6 +31,7 @@ public sealed class ButtonBoxApplet : IApplet
         // the System profile's Tools page: its inputs work there; the box's commands to the screen
         touch.ToolsShown += on => engine.ToolsShown = on;
         engine.Commanded += touch.Commanded;
+        engine.Commanded += name => { if (name.StartsWith(":knob", StringComparison.Ordinal)) knob.Resend(); };
         // (4.33.0b) the box's inputs as shortcuts in every module (Core's BoxInputs): an input linked there does only that
         Shared.Hotkeys.BoxInputs.Names = BoxLayout.Describe;
         Shared.Hotkeys.BoxInputs.JoystickName = "ButtonBox";

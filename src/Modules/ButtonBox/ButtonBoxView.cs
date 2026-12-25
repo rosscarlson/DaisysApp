@@ -458,7 +458,7 @@ internal sealed class ButtonBoxView : UserControl
         if (p.IsSystem)
         {
             s.Children.Add(Ui.Header(p.Name));
-            s.Children.Add(Ui.Note(T("The box's own profile, always last. Page 1 is its Tools page: widgets, and the inputs do what's set here (knob 1: the screen's brightness, its press the screen off / on). Pages 2–4 light up what's pressed, to check the box by (all, switches, knobs; there, knob 8's press inverts the switch or knob used last), and the inputs do nothing."), 4));
+            s.Children.Add(Ui.Note(T("The box's own profile, always last. Page 1 is its Tools page: widgets, and the inputs do what's set here (knob 1: the screen's brightness, its press the screen off / on; knob 2 the same for the round knob's screen). Pages 2–4 light up what's pressed, to check the box by (all, switches, knobs; there, knob 8's press inverts the switch or knob used last), and the inputs do nothing."), 4));
         }
         else
         {
@@ -1187,6 +1187,8 @@ internal sealed class ButtonBoxView : UserControl
                     settings.KnobReverse = s.KnobReverse;
                     settings.Brightness = s.Brightness;
                     settings.ScreenOff = s.ScreenOff;
+                    settings.KnobBrightness = s.KnobBrightness;
+                    settings.KnobScreenOff = s.KnobScreenOff;
                     settings.Active = s.Active;
                 }
             }

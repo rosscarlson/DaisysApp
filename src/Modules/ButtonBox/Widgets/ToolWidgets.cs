@@ -6,15 +6,20 @@ namespace DaisysApp.Applets.ButtonBox;
 
 /// <summary>(4.33.0b) The screen's brightness (the box's backlight, as DA last set it): the figure, a bar, and what
 /// changes it (the System profile's Tools page: knob 1 by default). Drawn only when it changes.</summary>
-internal sealed class BrightnessWidget : LiveWidget
+internal sealed class BrightnessWidget(bool knob = false) : LiveWidget
 {
     public override int Fps(LiveData data) => 4;
 
-    public override object? Key(LiveData data) => (data.Brightness, data.ScreenOff, data.BrightnessBy);
+    public override object? Key(LiveData data) => Read(data);
 
-    public override void Draw(DrawingContext d, Rect r, LiveData data)
+    /// <summary>(4.33.0f) The screen's, or the round knob's (<c>knob</c>).</summary>
+    private (int Brightness, bool ScreenOff, string? BrightnessBy) Read(LiveData data) =>
+        knob ? (data.KnobBrightness, data.KnobScreenOff, data.KnobBrightnessBy) : (data.Brightness, data.ScreenOff, data.BrightnessBy);
+
+    public override void Draw(DrawingContext d, Rect r, LiveData all)
     {
-        double top = Titled(d, r, T("Brightness"));
+        var data = Read(all);
+        double top = Titled(d, r, knob ? T("Knob") : T("Brightness"));
         double u = Unit(r);
         string figure = data.ScreenOff ? T("Off") : $"{data.Brightness}%";
         double size = Fit(figure, Math.Clamp(u * 0.34, 16, 90), Black, r.Width - u * 0.2);

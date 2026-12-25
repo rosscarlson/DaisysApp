@@ -21,6 +21,10 @@ internal sealed class LiveData
     public int Brightness = 100;
     public bool ScreenOff;
     public string? BrightnessBy;
+    /// <summary>(4.33.0f) The same for the round knob's screen.</summary>
+    public int KnobBrightness = 80;
+    public bool KnobScreenOff;
+    public string? KnobBrightnessBy;
 
     /// <summary>(4.33.0b) The page's name, and what's being pressed (its Description; null: nothing), for the header.</summary>
     public string PageName = "";

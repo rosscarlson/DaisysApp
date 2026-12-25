@@ -42,6 +42,11 @@ public sealed class ButtonBoxSettings
     public int Brightness { get; set; } = 100;
     public bool ScreenOff { get; set; }
 
+    /// <summary>(4.33.0f) The round knob's backlight, in percent (5–100), and whether it's off (backlight 0, the panel
+    /// asleep): the ButtonBox actions Knob screen brighter / dimmer / off and on (knob firmware 1.7).</summary>
+    public int KnobBrightness { get; set; } = 80;
+    public bool KnobScreenOff { get; set; }
+
     /// <summary>The box's COM port ("COM10"), or empty: looked for on every port of Espressif's.</summary>
     public string BoxPort { get; set; } = "";
 
@@ -244,14 +249,29 @@ public static class BoxProfileStore
     /// in it before).</summary>
     public static bool Upgrade(BoxProfile p)
     {
-        if (!p.IsSystem || p.SystemVersion >= 1) return false;
+        if (!p.IsSystem || p.SystemVersion >= 2) return false;
         p.Normalize();
-        p.Inputs.Clear();
-        p.Inputs["Knob1Left"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":dimmer", Description = T("Brightness") };
-        p.Inputs["Knob1Right"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":brighter", Description = T("Brightness") };
-        p.Inputs["Knob1Press"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":screen", Description = T("Screen") };
-        p.Screens[0] = new TouchScreen { Name = T("Tools"), Columns = 2, Rows = 2, Widgets = { new PlacedWidget { Kind = "bright" } } };
-        p.SystemVersion = 1;
+        if (p.SystemVersion < 1)
+        {
+            p.Inputs.Clear();
+            p.Inputs["Knob1Left"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":dimmer", Description = T("Brightness") };
+            p.Inputs["Knob1Right"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":brighter", Description = T("Brightness") };
+            p.Inputs["Knob1Press"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":screen", Description = T("Screen") };
+            p.Screens[0] = new TouchScreen { Name = T("Tools"), Columns = 2, Rows = 2, Widgets = { new PlacedWidget { Kind = "bright" } } };
+        }
+        // (4.33.0f) knob 2: the round knob's screen, where nothing's set on it yet; its widget beside the screen's
+        // when that cell is free
+        if (!p.Inputs.Keys.Any(k => k.StartsWith("Knob2", StringComparison.Ordinal)))
+        {
+            p.Inputs["Knob2Left"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":knobdimmer", Description = T("Knob brightness") };
+            p.Inputs["Knob2Right"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":knobbrighter", Description = T("Knob brightness") };
+            p.Inputs["Knob2Press"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":knobscreen", Description = T("Knob screen") };
+        }
+        var tools = p.Screens[0];
+        bool taken = tools.Widgets.Any(w => w.Col <= 1 && w.Col + w.W > 1 && w.Row <= 0 && w.Row + w.H > 0);
+        if (tools.Columns >= 2 && !taken && tools.Widgets.All(w => w.Kind != "knobbright"))
+            tools.Widgets.Add(new PlacedWidget { Kind = "knobbright", Col = 1 });
+        p.SystemVersion = 2;
         return true;
     }
 

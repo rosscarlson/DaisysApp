@@ -28,6 +28,7 @@ internal static class WidgetCatalog
         new("fuel", T("SimEffects"), T("Fuel"), 1, 1, () => new FuelWidget()),
         new("power", T("SimEffects"), T("Power"), 1, 1, () => new PowerWidget()),
         new("bright", T("Tools"), T("Brightness"), 1, 1, () => new BrightnessWidget()),
+        new("knobbright", T("Tools"), T("Knob brightness"), 1, 1, () => new BrightnessWidget(knob: true)),
     };
 
     /// <summary>(4.33.0b) The header across the top of a widget page: its name on the left, what's pressed on the right.</summary>

@@ -53,6 +53,11 @@ Read only when working in this folder. Keep it short.
   ("Brightness 85%"; the input found by its last press time, not a race). `LiveScreen` sends nothing while ScreenOff.
   Tested in DaisysDev with a throwaway fake-input build: knob 1 dims and says it, press → Off, Master Shortcuts →
   knob 2 left linked and turned the Shaker master 80→70 %, link shown on the face, Description box in the popup.
+- **4.33.0f:** knob screen brightness: commands `:knobbrighter` / `:knobdimmer` / `:knobscreen` (settings
+  KnobBrightness 80 / KnobScreenOff); `KnobSync.Push` sends `bright` / `screen` only to knob firmware ≥ 1.7
+  (`sentLight`); System profile `SystemVersion` 2 adds knob 2 (if unset) and a `knobbright` widget at col 1.
+  Knob 1.7 is NOT flashed yet (knob unplugged 2026-12-25; it's on USB, so DA's Update the knob (WiFi) can't reach it:
+  esptool on COM7, see the ButtonBox repo's firmware/knob-viewer/CLAUDE.md).
 - **4.33.0e:** All2Joy (`BoxProfile.AllJoystick`, the button moved into a row with Select App by `RenamePick`'s
   return): switches and knobs 1–40 in face order, page buttons untouched. The joystick (one, `joy 1`) is fixed in the
   firmware's USB descriptor (VID 303A PID 8271 "ButtonBox"), so its Windows identity never changes with the map.
