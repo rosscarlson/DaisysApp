@@ -4,7 +4,6 @@
   "Music": "Music",
   "Songs split into their instruments, to turn any of them down or off and play along": "Songs split into their instruments, to turn any of them down or off and play along",
   "Tracker": "Tracker",
-  "{0} didn't download correctly (its checksum is wrong)": "{0} didn't download correctly (its checksum is wrong)",
   "{0} {1} has no Windows download": "{0} {1} has no Windows download",
   "Downloading the model": "Downloading the model",
   "Splitting on the GPU": "Splitting on the GPU",

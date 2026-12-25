@@ -2,6 +2,11 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.33.0 (Tools → Downloader):** checked with real downloads (harness and a copy of the app, by UI Automation): the
+  Gilded Age playlist, one of its videos, a 4K video's versions, best / MP4 / 360p / a picked version, Opus / MP3 / M4A /
+  WAV, skipped when there, stopped, quit in the middle. Not tried: a real Ctrl+V (it looks the address up by itself), a
+  whole channel in the tab, private videos (Firefox or a cookies file), a 4K file to the end, FFmpeg's own download
+  (this PC has one), Light theme, GAMER11.
 - **4.32.0i (Music → Tracker's sheet music):** checked in a harness (no UI, idle priority) on the three songs in
   `D:\Temp\Music` (`%TEMP%\da-sax-test`): Sax written out in 40–55 s each the first time (beats + notes; ~12 s for
   another instrument), notes in 0.1–0.2 s; keys F minor (Tin Tin Deo), E♭ (Prince), F (Highroller); Tin Tin Deo 120 BPM
