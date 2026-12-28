@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0a** (local)
+- **Gaming → ButtonBox: box firmware 2.7.** Knob turns and presses are no longer lost while the box's screen is
+  being drawn (its switches and knobs are read on their own, every millisecond). Flash it from the gear.
+- **Gaming → ButtonBox:** the gear's window opens again after the first time (it showed "Something went wrong").
+
 **4.34.0**
 - **Gaming → ButtonBox: the box's screen is a status screen of widgets.** Each profile's pages (as many as you like on
   each push button: pressed again, the next; twice quickly, the first) hold widgets picked from drop-downs: system,
