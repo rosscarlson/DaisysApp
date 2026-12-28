@@ -65,12 +65,26 @@ internal static class EspFlasher
         {
             progress(T("Restarting it into its bootloader…"), 0);
             var before = JtagPorts();
-            // (the app's link lets go of the port on its own thread: it may still have it for a moment)
-            using (var t = OpenRetrying(port, 1200))
+            // The touch. The app's link lets go of the port on its own thread (it may still have it for a moment: busy, try
+            // again); and the box may restart into its bootloader during the open itself (4.34.0d: the port's gone, so it
+            // worked: on to the bootloader's port, not "COMx isn't there").
+            for (int i = 0; ; i++)
             {
-                Thread.Sleep(100);
-                t.SetDtr(false);
-                Thread.Sleep(100);
+                try
+                {
+                    using var t = SerialPorts.Open(port, 1200, rts: false);
+                    Thread.Sleep(100);
+                    t.SetDtr(false);
+                    Thread.Sleep(100);
+                    break;
+                }
+                catch (IOException)
+                {
+                    if (JtagPorts().Any(p => !before.Contains(p, StringComparer.OrdinalIgnoreCase))
+                        || !SerialPorts.List().Any(p => p.Port.Equals(port, StringComparison.OrdinalIgnoreCase))) break;
+                    if (i >= 25) throw;
+                    Thread.Sleep(200);
+                }
             }
             string? rom = null;
             for (int i = 0; i < 75 && rom == null; i++)

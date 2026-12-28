@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0d** (local)
+- **Gaming → ButtonBox:** flashing the box no longer stops with "COMx isn't there": the box restarting into its
+  bootloader as soon as its port is opened is what should happen, and flashing now carries on with it.
+
 **4.34.0c** (local)
 - **Gaming → ButtonBox:** flashing the box no longer fails with "COMx is in use by another program" while a live
   widget is on its screen (the app now lets go of the box's port straight away, and the flasher waits for it).
