@@ -40,6 +40,10 @@ internal sealed class ButtonBoxView : UserControl
     // the connection settings' window, while it's open: its port lists, the knob's state there, Update the knob
     private TextBlock knobState = Ui.Secondary(wrap: true);
     private TextBlock boxFirmware = new(), knobFirmware = new();
+    // (4.34.0b) the newest firmware per device ("box"/"knob"): GitHub's or the copy that came with DA, whichever is newer
+    private static readonly Dictionary<string, (byte[] Image, string Version)> newest = new();
+    private static DateTime firmwareChecked;
+    private bool checkingFirmware;
     private bool flashing;
     private ComboBox boxPort = new(), knobVia = new();
     private Button deleteButton = new();
@@ -219,12 +223,16 @@ internal sealed class ButtonBoxView : UserControl
 
     // ---- firmware (4.33.0g) ----
 
-    /// <summary>"Firmware 2.6" and its two buttons: Download (GitHub, else the copy that came with DA) and From a file.</summary>
+    /// <summary>"Firmware 2.6 · 2.7 available" and its buttons: Check again, Download (the newest of GitHub's and the copy
+    /// that came with DA) and From a file.</summary>
     private DockPanel FirmwareRow(bool box)
     {
         var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
         string what = box ? T("the box") : T("the knob");
-        var download = Ui.IconButton("\uE896", "", F("Download {0}'s latest firmware (GitHub; or the copy that came with this version) and flash it", what),
+        var check = Ui.IconButton("\uE72C", "", T("Check for new firmware"), () => _ = CheckFirmware(force: true));
+        AutomationProperties.SetName(check, box ? T("Check for new box firmware") : T("Check for new knob firmware"));
+        check.Margin = new Thickness(0, 0, 6, 0);
+        var download = Ui.IconButton("\uE896", "", F("Flash {0} with its newest firmware (GitHub's, or the copy that came with this version if that's newer)", what),
             () => _ = Flash(box, fromFile: false));
         var file = Ui.IconButton("\uE8E5", "", F("Flash {0} with a firmware file (.bin) from this PC", what), () => _ = Flash(box, fromFile: true));
         AutomationProperties.SetName(download, box ? T("Download box firmware") : T("Download knob firmware"));
@@ -234,13 +242,75 @@ internal sealed class ButtonBoxView : UserControl
         DockPanel.SetDock(download, Dock.Right);
         row.Children.Add(file);
         row.Children.Add(download);
+        DockPanel.SetDock(check, Dock.Right);
+        row.Children.Add(check);
         // a new line each time the window opens (the last window's still holds the old one: WPF refuses to move it)
         var text = new TextBlock { Text = (box ? boxFirmware : knobFirmware).Text };
         if (box) boxFirmware = text; else knobFirmware = text;
         text.VerticalAlignment = VerticalAlignment.Center;
-        text.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+        ShowFirmware(text, box ? engine.Link.Firmware : knob.Link.Firmware, box ? "box" : "knob");
         row.Children.Add(text);
         return row;
+    }
+
+    /// <summary>Looks for new firmware for both (on opening the gear's window at most every 30 minutes; Check again: now).</summary>
+    private async Task CheckFirmware(bool force)
+    {
+        if (checkingFirmware || (!force && newest.Count > 0 && DateTime.UtcNow - firmwareChecked < TimeSpan.FromMinutes(30))) return;
+        checkingFirmware = true;
+        ShowStatus();
+        try
+        {
+            foreach (var device in new[] { "box", "knob" })
+                if (await Newest(device) is { } found) newest[device] = found;
+            firmwareChecked = DateTime.UtcNow;
+        }
+        finally { checkingFirmware = false; ShowStatus(); }
+    }
+
+    /// <summary>The newer of GitHub's firmware for the device and the copy that came with DA (null: neither there).</summary>
+    private async Task<(byte[] Image, string Version)?> Newest(string device)
+    {
+        (byte[] Image, string Version)? best = null;
+        string url = $"{settings.FirmwareSource.TrimEnd('/')}/{device}.bin";
+        try
+        {
+            using var http = Shared.Network.Http.Client(60);
+            var image = await http.GetByteArrayAsync(url);
+            if (EspFlasher.Identify(image) is { } id && id.Device == device) best = (image, id.Version);
+            else Logging.Log.For("ButtonBox").Warn($"Firmware download {url}: not this device's firmware");
+        }
+        catch (Exception ex) { Logging.Log.For("ButtonBox").Warn($"Firmware download {url}: {ex.Message}"); }
+        try
+        {
+            string bundled = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(EspFlasher).Assembly.Location)!, "Firmware", device + ".bin");
+            if (System.IO.File.Exists(bundled))
+            {
+                var copy = await System.IO.File.ReadAllBytesAsync(bundled);
+                if (EspFlasher.Identify(copy) is { } id && id.Device == device && (best == null || Newer(id.Version, best.Value.Version))) best = (copy, id.Version);
+            }
+        }
+        catch (Exception ex) { Logging.Log.For("ButtonBox").Warn($"Bundled {device} firmware: {ex.Message}"); }
+        return best;
+    }
+
+    private static bool Newer(string a, string b) =>
+        Version.TryParse(a, out var x) && Version.TryParse(b, out var y) ? x > y : string.CompareOrdinal(a, b) > 0;
+
+    /// <summary>"Firmware 2.6", then " · 2.7 available" / " · up to date" / " · checking…" (bold when there's new firmware).</summary>
+    private void ShowFirmware(TextBlock text, string? now, string device)
+    {
+        string line = now is { } n ? F("Firmware {0}", n) : T("Firmware: not connected");
+        bool available = false;
+        if (checkingFirmware) line += " · " + T("checking…");
+        else if (newest.TryGetValue(device, out var latest))
+        {
+            available = now != null && Newer(latest.Version, now);
+            line += " · " + (available ? F("{0} available", latest.Version) : now != null ? T("up to date") : F("newest {0}", latest.Version));
+        }
+        text.Text = line;
+        text.FontWeight = available ? FontWeights.SemiBold : FontWeights.Normal;
+        text.SetResourceReference(TextBlock.ForegroundProperty, available ? "AccentBrush" : "TextSecondaryBrush");
     }
 
     /// <summary>Gets the firmware (downloaded, or a file picked), checks it's for this device, asks, and flashes it: over
@@ -260,23 +330,11 @@ internal sealed class ButtonBoxView : UserControl
         }
         else
         {
-            image = null;
-            string url = $"{settings.FirmwareSource.TrimEnd('/')}/{device}.bin";
-            try
-            {
-                using var http = Shared.Network.Http.Client(60);
-                image = await http.GetByteArrayAsync(url);
-                if (EspFlasher.Identify(image)?.Device != device) throw new System.IO.IOException(T("that isn't this device's firmware"));
-            }
-            catch (Exception ex)
-            {
-                Logging.Log.For("ButtonBox").Warn($"Firmware download {url}: {ex.Message}");
-                string bundled = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(EspFlasher).Assembly.Location)!, "Firmware", device + ".bin");
-                if (!System.IO.File.Exists(bundled)) { Message(owner, F("Couldn't download it: {0}", ex.Message)); return; }
-                var copy = await System.IO.File.ReadAllBytesAsync(bundled);
-                if (!Ask(owner, F("Couldn't download it ({0}).\n\nFlash the copy that came with this version of Daisy's App ({1}) instead?", ex.Message, EspFlasher.Identify(copy)?.Version ?? "?"))) return;
-                image = copy;
-            }
+            var found = await Newest(device);
+            if (found == null) { Message(owner, T("Couldn't download it, and no copy came with this version of Daisy's App")); return; }
+            newest[device] = found.Value;
+            ShowStatus();
+            image = found.Value.Image;
         }
         if (EspFlasher.Identify(image) is not { } id) { Message(owner, T("That isn't firmware for the ButtonBox or its knob (an ESP32-S3 app)")); return; }
         if (id.Device != device) { Message(owner, F("That's the {0}'s firmware, not the {1}'s", id.Device == "box" ? T("box") : T("knob"), box ? T("box") : T("knob"))); return; }
@@ -443,6 +501,7 @@ internal sealed class ButtonBoxView : UserControl
         knobState.Margin = new Thickness(0, 6, 0, 0);
         s.Children.Add(knobState);
         s.Children.Add(FirmwareRow(box: false));
+        _ = CheckFirmware(force: false);
         // which way turning the round knob goes through its pages (firmware 1.3)
         var reverse = new CheckBox { Content = T("Invert Knob"), IsChecked = settings.KnobReverse, Margin = new Thickness(0, 10, 0, 0),
             ToolTip = T("Which way turning the round knob goes through its pages") };
@@ -560,8 +619,8 @@ internal sealed class ButtonBoxView : UserControl
             : knob.Link.Problem ?? T("Plug its USB-C into this PC");
         foreach (var t in new[] { connection, knobConnection })
             t.SetResourceReference(TextBlock.ForegroundProperty, t.Text == none ? "TextSecondaryBrush" : "TextBrush");
-        boxFirmware.Text = engine.Link.Firmware is { } bf ? F("Firmware {0}", bf) : T("Firmware: not connected");
-        knobFirmware.Text = knob.Link.Firmware is { } kf ? F("Firmware {0}", kf) : T("Firmware: not connected");
+        ShowFirmware(boxFirmware, engine.Link.Firmware, "box");
+        ShowFirmware(knobFirmware, knob.Link.Firmware, "knob");
         if (knobState.Text.Length == 0 && settings.KnobOnNetwork && knob.Link.Firmware == null) knobState.Text = F("Not at {0}: Search finds it", settings.KnobHost);
     }
 
