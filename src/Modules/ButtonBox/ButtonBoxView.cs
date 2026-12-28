@@ -234,7 +234,9 @@ internal sealed class ButtonBoxView : UserControl
         DockPanel.SetDock(download, Dock.Right);
         row.Children.Add(file);
         row.Children.Add(download);
-        var text = box ? boxFirmware : knobFirmware;
+        // a new line each time the window opens (the last window's still holds the old one: WPF refuses to move it)
+        var text = new TextBlock { Text = (box ? boxFirmware : knobFirmware).Text };
+        if (box) boxFirmware = text; else knobFirmware = text;
         text.VerticalAlignment = VerticalAlignment.Center;
         text.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         row.Children.Add(text);
