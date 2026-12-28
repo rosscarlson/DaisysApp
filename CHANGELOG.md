@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0c** (local)
+- **Gaming → ButtonBox:** flashing the box no longer fails with "COMx is in use by another program" while a live
+  widget is on its screen (the app now lets go of the box's port straight away, and the flasher waits for it).
+
 **4.34.0b** (local)
 - **Gaming → ButtonBox:** the gear's window checks for new box and knob firmware when it opens ("2.7 available" /
   "up to date" next to each), and a new button checks again. Download now flashes the newest firmware: GitHub's, or

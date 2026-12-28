@@ -220,6 +220,7 @@
   "Checking…": "Checking…",
   "What was written doesn't match the file (MD5 {0}, not {1}): flash it again": "What was written doesn't match the file (MD5 {0}, not {1}): flash it again",
   "Done: it restarts": "Done: it restarts",
+  "{0} (a serial monitor, or another copy of Daisy's App, has it?)": "{0} (a serial monitor, or another copy of Daisy's App, has it?)",
   "No answer to command 0x{0:X2}": "No answer to command 0x{0:X2}",
   "A short answer to command 0x{0:X2}": "A short answer to command 0x{0:X2}",
   "Its bootloader refused command 0x{0:X2} (error 0x{1:X2})": "Its bootloader refused command 0x{0:X2} (error 0x{1:X2})",

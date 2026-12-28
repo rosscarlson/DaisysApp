@@ -140,8 +140,9 @@ internal sealed class BoxLink : IDisposable
             }
             try
             {
-                while (outbox.TryDequeue(out var data)) Write(data, buffer, line);
-                while (outbox.IsEmpty && live.TryDequeue(out var data))
+                // (4.34.0c) stops for a drop: live widgets keep the queue full, so it'd never get back to the top to let go
+                while (!drop && outbox.TryDequeue(out var data)) Write(data, buffer, line);
+                while (!drop && outbox.IsEmpty && live.TryDequeue(out var data))
                 {
                     try { Write(data, buffer, line); }
                     finally { Interlocked.Decrement(ref livePending); }

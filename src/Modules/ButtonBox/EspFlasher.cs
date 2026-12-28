@@ -65,7 +65,8 @@ internal static class EspFlasher
         {
             progress(T("Restarting it into its bootloader…"), 0);
             var before = JtagPorts();
-            using (var t = SerialPorts.Open(port, 1200, rts: false))
+            // (the app's link lets go of the port on its own thread: it may still have it for a moment)
+            using (var t = OpenRetrying(port, 1200))
             {
                 Thread.Sleep(100);
                 t.SetDtr(false);
@@ -135,12 +136,14 @@ internal static class EspFlasher
         finally { link.Dispose(); }
     }
 
-    private static SerialLink OpenRetrying(string port)
+    /// <summary>Opens the port, trying again for about 5 s (busy: still closing, or the device coming back).</summary>
+    private static SerialLink OpenRetrying(string port, int baud = 115200)
     {
         for (int i = 0; ; i++)
         {
-            try { return SerialPorts.Open(port, 115200, rts: false); }
+            try { return SerialPorts.Open(port, baud, rts: false); }
             catch (IOException) when (i < 25) { Thread.Sleep(200); }
+            catch (IOException ex) { throw new IOException(F("{0} (a serial monitor, or another copy of Daisy's App, has it?)", ex.Message)); }
         }
     }
 
