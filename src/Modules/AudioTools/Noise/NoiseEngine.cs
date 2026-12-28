@@ -49,8 +49,8 @@ public sealed class NoiseEngine : IDisposable
 
             lock (gate)
             {
-                mic = new FrameSource(micDevice, false, OnMic);
-                reference = new FrameSource(refDevice, !refIsInput, OnReference);
+                mic = new FrameSource(micDevice, false, true, OnMic);
+                reference = new FrameSource(refDevice, !refIsInput, false, OnReference);
                 apm = new WebRtcApm(mic.Rate, reference.Rate, s.Noise, s.AutoGain);
                 cleaned = new float[apm.CaptureFrame];
                 outBuffer = new OutBuffer(mic.Rate);
@@ -245,7 +245,8 @@ public sealed class NoiseEngine : IDisposable
 
     // ---------------------------------------------------------------- pieces
 
-    /// <summary>A device's sound as mono 10 ms frames at its own rate (the channels averaged), on its capture thread.</summary>
+    /// <summary>A device's sound as mono 10 ms frames at its own rate (a mic's by <see cref="ChannelPick"/>, what's
+    /// played averaged), on its capture thread.</summary>
     private sealed class FrameSource : IDisposable
     {
         private static readonly Guid FloatFormat = new("00000003-0000-0010-8000-00aa00389b71");
@@ -253,14 +254,15 @@ public sealed class NoiseEngine : IDisposable
         private readonly Action<float[]> onFrame;
         private readonly int channels, bytes;
         private readonly bool isFloat;
-        private readonly float[] frame;
+        private readonly float[] frame, samples;
+        private readonly ChannelPick? pick;
         private int fill;
         private volatile bool closed;
 
         public int Rate { get; }
         public event Action<Exception?>? Stopped;
 
-        public FrameSource(MMDevice device, bool loopback, Action<float[]> onFrame)
+        public FrameSource(MMDevice device, bool loopback, bool isMic, Action<float[]> onFrame)
         {
             this.onFrame = onFrame;
             capture = loopback ? new WasapiLoopbackCapture(device) : new WasapiCapture(device, true, 10);
@@ -272,6 +274,8 @@ public sealed class NoiseEngine : IDisposable
             if (isFloat ? bytes != 4 : bytes is not (2 or 3 or 4)) throw new NotSupportedException($"{device.FriendlyName}: {f}");
             if (Rate % 100 != 0) throw new NotSupportedException($"{device.FriendlyName}: {Rate} Hz");
             frame = new float[Rate / 100];
+            samples = new float[channels];
+            if (isMic && channels > 1) pick = new ChannelPick(channels, Rate);
             capture.DataAvailable += OnData;
             // (raised later on the UI thread, so one closed for a restart says nothing)
             capture.RecordingStopped += (_, e) => { if (!closed) Stopped?.Invoke(e.Exception); };
@@ -289,13 +293,17 @@ public sealed class NoiseEngine : IDisposable
                 int o = i * step;
                 float sum = 0;
                 for (int c = 0; c < channels; c++, o += bytes)
-                    sum += isFloat ? BitConverter.ToSingle(b, o) : bytes switch
+                {
+                    float x = isFloat ? BitConverter.ToSingle(b, o) : bytes switch
                     {
                         2 => BitConverter.ToInt16(b, o) / 32768f,
                         3 => (b[o] | (b[o + 1] << 8) | ((sbyte)b[o + 2] << 16)) / 8388608f,
                         _ => BitConverter.ToInt32(b, o) / 2147483648f,
                     };
-                frame[fill++] = sum * scale;
+                    samples[c] = x;
+                    sum += x;
+                }
+                frame[fill++] = pick?.Mix(samples) ?? sum * scale;
                 if (fill == frame.Length)
                 {
                     fill = 0;

@@ -162,15 +162,23 @@ public sealed class NoiseView : UserControl
     {
         var list = new List<(string, string)>();
         if (defaultText != null) list.Add((defaultText, ""));
-        foreach (var d in AppAudio.Devices(input)) list.Add((d.Name, d.Id));
+        foreach (var d in AppAudio.Devices(input)) list.Add((input ? WithBus(d.Name) : d.Name, d.Id));
         return list;
+    }
+
+    /// <summary>Voicemeeter's recording devices with the bus they carry, as its buttons call it (newer ones say it already).</summary>
+    private static string WithBus(string name)
+    {
+        foreach (var (start, bus) in new[] { ("VoiceMeeter Output", "B1"), ("VoiceMeeter Aux Output", "B2"), ("VoiceMeeter VAIO3 Output", "B3") })
+            if (name.StartsWith(start, StringComparison.OrdinalIgnoreCase)) return $"{bus}: {name}";
+        return name;
     }
 
     /// <summary>Playback devices (heard through their loopback), then recording devices such as Voicemeeter's Out B buses.</summary>
     private static List<(string, string)> ReferenceChoices()
     {
         var list = Choices(false, T("Windows default playback"));
-        foreach (var d in AppAudio.Devices(true)) list.Add((d.Name + " " + T("(recording)"), "in:" + d.Id));
+        foreach (var d in AppAudio.Devices(true)) list.Add((WithBus(d.Name) + " " + T("(recording)"), "in:" + d.Id));
         return list;
     }
 

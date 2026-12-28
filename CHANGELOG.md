@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0e** (local)
+- **Audio → Noise:** a mic plugged into one input of an audio interface (sound on the left only) is no longer halved:
+  the empty side is left out, so the cleaned mic is 6 dB louder. Turn **Level** down if you had turned it up for this.
+- **Audio → Noise:** Voicemeeter's outputs are listed with their bus (B1, B2, B3), as its buttons call them.
+
 **4.34.0d** (local)
 - **Gaming → ButtonBox:** flashing the box no longer stops with "COMx isn't there": the box restarting into its
   bootloader as soon as its port is opened is what should happen, and flashing now carries on with it.
