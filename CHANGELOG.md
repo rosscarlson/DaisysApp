@@ -3,6 +3,9 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0o** (local)
+- **Gaming → ButtonBox:** the Hardware widgets (CPU, GPU, Temps) show temperatures in °C always.
+
 **4.34.0n** (local)
 - **Gaming → Devices:** **Force** no longer stops at a Fanatec wheel because Daisy's App itself has it open: the app
   kept the wheel's force-feedback driver running, also with ForzaWheel and SimEffects off. If other programs have a
