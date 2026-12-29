@@ -38,6 +38,13 @@ internal sealed class LiveScreen : IDisposable
     public volatile bool KnobScreenOff;
     public volatile string? KnobBrightnessBy;
 
+    /// <summary>(4.34.0p) Whether a box input is lit (the engine's), and the box's flips, for the inputs widgets.</summary>
+    public Func<string, bool> IsLit = _ => false;
+    public volatile int FlipSwitches, FlipKnobs;
+
+    /// <summary>(4.34.0p) A box input was pressed or let go: the inputs widgets are drawn at once.</summary>
+    public void Poke() => wake.Set();
+
     // what's being pressed (its Description), shown in the header until then
     private volatile string? saying;
     private long sayUntil;
@@ -77,8 +84,7 @@ internal sealed class LiveScreen : IDisposable
         thread.Start();
     }
 
-    /// <summary>The page showing on the box, and its name (null: not a widget page, one of the System profile's
-    /// pictures). On the UI thread.</summary>
+    /// <summary>The page showing on the box, and its name (null: none). On the UI thread.</summary>
     public void Set(TouchScreen? screen, int page, string name = "", IReadOnlyDictionary<string, string>? names = null)
     {
         if (screen == null) { job = null; return; }
@@ -184,6 +190,9 @@ internal sealed class LiveScreen : IDisposable
                 data.KnobBrightnessBy = KnobBrightnessBy;
                 data.PageName = j.Name;
                 data.Names = j.Names;
+                data.IsLit = IsLit;
+                data.FlipSwitches = FlipSwitches;
+                data.FlipKnobs = FlipKnobs;
                 data.Saying = now < Interlocked.Read(ref sayUntil) ? saying : null;
 
                 bool full = box && onBox[j.Page] == null;

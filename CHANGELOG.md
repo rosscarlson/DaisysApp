@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0p** (local)
+- **Gaming → ButtonBox:** the System profile's pages of inputs are widgets now: **All inputs**, **Switches** and
+  **Knobs** (2 × 2, under Tools), so they go on any page of any profile, and the System profile's pages are ordinary
+  pages (more than one per push button too). Its pages are made into these once, so it looks and works as before.
+  While a page with one of them is showing, the inputs only light it (on Switches or Knobs, knob 8's press inverts the
+  switch or knob used last). The System profile can be moved anywhere in the list.
+
 **4.34.0o** (local)
 - **Gaming → ButtonBox:** the Hardware widgets (CPU, GPU, Temps) show temperatures in °C always.
 

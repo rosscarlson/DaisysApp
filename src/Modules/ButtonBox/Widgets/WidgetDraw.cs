@@ -34,6 +34,10 @@ internal sealed class LiveData
     /// <summary>(4.33.0g) The profile's names for its switches and knobs (by control id), for the Bindings widget.</summary>
     public IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>();
     public string? Saying;
+    /// <summary>(4.34.0p) Whether a box input is lit now (held, or a knob turned in the last moment), and which switches
+    /// and knobs the box reads the other way (a bit each), for the inputs widgets.</summary>
+    public Func<string, bool> IsLit = _ => false;
+    public int FlipSwitches, FlipKnobs;
     public static readonly bool Mph = !RegionInfo.CurrentRegion.IsMetric;
 
     /// <summary>A figure eased from the second before to the newest (NaN: none).</summary>

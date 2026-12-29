@@ -76,6 +76,10 @@ internal static class WidgetCatalog
         new("bright", T("Tools"), T("Brightness"), 1, 1, () => new BrightnessWidget()),
         new("knobbright", T("Tools"), T("Knob brightness"), 1, 1, () => new BrightnessWidget(knob: true)),
         new("bindings", T("Tools"), T("Bindings"), 2, 2, () => new BindingsWidget()),
+        // (4.34.0p) the box's inputs lit while they're used (the System profile's fixed pages before)
+        new("allinputs", T("Tools"), T("All inputs"), 2, 2, () => new BoxInputsWidget(BoxInputsWidget.Page.All)),
+        new("switches", T("Tools"), T("Switches"), 2, 2, () => new BoxInputsWidget(BoxInputsWidget.Page.Switches)),
+        new("knobs", T("Tools"), T("Knobs"), 2, 2, () => new BoxInputsWidget(BoxInputsWidget.Page.Knobs)),
     };
 
     /// <summary>(4.33.0b) The header across the top of a widget page: its name on the left, what's pressed on the right.</summary>

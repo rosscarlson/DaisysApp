@@ -107,7 +107,7 @@ public sealed class BoxProfile
     public const int PageCount = 4;
 
     /// <summary>(4.33.0k) Each push button's pages after its first (<see cref="Screens"/>): pressed again, the next;
-    /// twice quickly, the first again. Not on the System profile.</summary>
+    /// twice quickly, the first again (the System profile's too since 4.34.0p).</summary>
     public List<List<TouchScreen>> MorePages { get; set; } = new();
 
     /// <summary>(4.33.0k) Push button b's pages, its first then the rest.</summary>
@@ -115,7 +115,7 @@ public sealed class BoxProfile
     {
         Normalize();
         var all = new List<TouchScreen> { Screens[b] };
-        if (!IsSystem) all.AddRange(MorePages[b]);
+        all.AddRange(MorePages[b]);
         return all;
     }
 
@@ -165,11 +165,13 @@ public sealed class BoxProfile
     /// pages' names now (kept so older files still read).</summary>
     public Dictionary<string, string> ButtonNames { get; set; } = new();
 
-    /// <summary>(4.33.0b) The System profile's version of its defaults: 1, its Tools page (Button 1) and knob 1 on it.</summary>
+    /// <summary>(4.33.0b) The System profile's version of its defaults: 1, its Tools page (Button 1) and knob 1 on it;
+    /// 2 knob 2; 3 (4.34.0p) its pages 2–4 the inputs widgets (fixed pictures before).</summary>
     public int SystemVersion { get; set; }
 
-    /// <summary>The System profile (by its name, always there, always last): its first page is Tools (widgets, and its
-    /// inputs work there only, 4.33.0b; knob 1 the screen's brightness by default), the others show what's pressed.</summary>
+    /// <summary>The System profile (by its name, always there; anywhere in the list since 4.34.0p): no joystick buttons,
+    /// no knob functions, its inputs the box's own commands (knob 1 the screen's brightness by default). Its pages are
+    /// ordinary widget pages since 4.34.0p (Tools, then All inputs, Switches, Knobs by default).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsSystem => Name.Equals(BoxProfileStore.SystemName, StringComparison.OrdinalIgnoreCase);
 
@@ -258,6 +260,7 @@ public static class BoxProfileStore
     public static List<BoxProfile> LoadAll()
     {
         var list = new List<BoxProfile>();
+        BoxProfile? wasPinned = null;
         try
         {
             if (Directory.Exists(Folder))
@@ -269,6 +272,8 @@ public static class BoxProfileStore
                         if (p == null) continue;
                         if (string.IsNullOrWhiteSpace(p.Name)) p.Name = Path.GetFileNameWithoutExtension(file);
                         p.Normalize();
+                        // (4.34.0p) the System profile was kept last whatever its Order: its Order put last, once
+                        if (p.IsSystem && p.SystemVersion < 3) wasPinned = p;
                         if (Upgrade(p)) Save(p);
                         if (list.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))) continue;
                         list.Add(p);
@@ -284,7 +289,12 @@ public static class BoxProfileStore
             Save(p);
             list.Add(p);
         }
-        // the System profile (last)
+        if (wasPinned != null && list.Contains(wasPinned) && list.Any(p => !p.IsSystem))
+        {
+            wasPinned.Order = list.Where(p => !p.IsSystem).Max(p => p.Order) + 1;
+            Save(wasPinned);
+        }
+        // the System profile (last when it's made)
         if (!list.Any(p => p.IsSystem))
         {
             var sys = new BoxProfile { Name = SystemName, Order = list.Max(p => p.Order) + 1, KnobIcon = "cog" }.Normalize();
@@ -295,17 +305,17 @@ public static class BoxProfileStore
         return Sort(list);
     }
 
-    /// <summary>In the user's order (then by name, for profiles from before 4.29.1b, all 0), the System profile always
-    /// last (4.33.0b).</summary>
+    /// <summary>In the user's order (then by name, for profiles from before 4.29.1b, all 0); the System profile too
+    /// (always last from 4.33.0b to 4.34.0o).</summary>
     public static List<BoxProfile> Sort(IEnumerable<BoxProfile> list) =>
-        list.OrderBy(p => p.IsSystem).ThenBy(p => p.Order).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        list.OrderBy(p => p.Order).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>The System profile brought up to date (true: changed, to save): its Tools page with the Brightness
     /// widget, and knob 1 on it turning the screen's brightness, its press the screen off / on (4.33.0b; nothing was set
-    /// in it before).</summary>
+    /// in it before); its pages 2–4 the inputs widgets (4.34.0p), where they're empty.</summary>
     public static bool Upgrade(BoxProfile p)
     {
-        if (!p.IsSystem || p.SystemVersion >= 2) return false;
+        if (!p.IsSystem || p.SystemVersion >= 3) return false;
         p.Normalize();
         if (p.SystemVersion < 1)
         {
@@ -317,7 +327,7 @@ public static class BoxProfileStore
         }
         // (4.33.0f) knob 2: the round knob's screen, where nothing's set on it yet; its widget beside the screen's
         // when that cell is free
-        if (!p.Inputs.Keys.Any(k => k.StartsWith("Knob2", StringComparison.Ordinal)))
+        if (p.SystemVersion < 2 && !p.Inputs.Keys.Any(k => k.StartsWith("Knob2", StringComparison.Ordinal)))
         {
             p.Inputs["Knob2Left"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":knobdimmer", Description = T("Knob brightness") };
             p.Inputs["Knob2Right"] = new J2KAction { Kind = ActionKind.Profile, Profile = ":knobbrighter", Description = T("Knob brightness") };
@@ -325,9 +335,18 @@ public static class BoxProfileStore
         }
         var tools = p.Screens[0];
         bool taken = tools.Widgets.Any(w => w.Col <= 1 && w.Col + w.W > 1 && w.Row <= 0 && w.Row + w.H > 0);
-        if (tools.Columns >= 2 && !taken && tools.Widgets.All(w => w.Kind != "knobbright"))
+        if (p.SystemVersion < 2 && tools.Columns >= 2 && !taken && tools.Widgets.All(w => w.Kind != "knobbright"))
             tools.Widgets.Add(new PlacedWidget { Kind = "knobbright", Col = 1 });
-        p.SystemVersion = 2;
+        // (4.34.0p) its pages of inputs (fixed before): a 2 × 2 widget each, on pages that have nothing on them
+        string[] names = { T("All inputs"), T("Switches"), T("Knobs") };
+        for (int i = 0; i < 3; i++)
+        {
+            var s = p.Screens[i + 1];
+            if (s.Widgets.Count > 0) continue;
+            p.Screens[i + 1] = new TouchScreen { Name = names[i], Columns = 2, Rows = 2,
+                Widgets = { new PlacedWidget { Kind = BoxInputsWidget.Ids[i], W = 2, H = 2 } } };
+        }
+        p.SystemVersion = 3;
         return true;
     }
 

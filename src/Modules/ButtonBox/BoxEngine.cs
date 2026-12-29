@@ -55,14 +55,14 @@ internal sealed class BoxEngine : IDisposable
     /// own), on the link's thread.</summary>
     public event Action<string>? Named;
 
-    /// <summary>(4.33.0b) The System profile's Tools page is showing: its inputs do what they're set to there (and
-    /// nothing on its other pages).</summary>
-    public bool ToolsShown
+    /// <summary>(4.34.0p) The page showing has an inputs widget: it's for checking the box, so the inputs do nothing
+    /// (no actions, no joystick buttons) and only light it (the System profile's pages 2–4 before).</summary>
+    public bool Checking
     {
-        get => toolsShown;
-        set { if (toolsShown == value) return; toolsShown = value; Refresh(); }
+        get => checking;
+        set { if (checking == value) return; checking = value; Refresh(); }
     }
-    private volatile bool toolsShown;
+    private volatile bool checking;
 
     public string? LastSent => runner.LastSent;
     public DateTime LastSentAt => runner.LastSentAt;
@@ -181,8 +181,8 @@ internal sealed class BoxEngine : IDisposable
         // the screen's brightness, on or off (2.4); which way the switches and knobs read is the box's own (2.5)
         var lines = new List<string> { $"bright {settings.Brightness}",
             settings.ScreenOff ? "screen off" : "screen on", "map clear" };
-        // the System profile: nothing (it's for checking the box)
-        if (Active() is { IsSystem: false } p)
+        // the System profile: nothing (it's the box's own); a checking page: nothing either (4.34.0p)
+        if (!checking && Active() is { IsSystem: false } p)
             foreach (var (id, a) in p.Inputs)
                 // (an input linked to another module's shortcut is that's alone: no joystick button)
                 if (a.Kind == ActionKind.Joystick && !a.IsEmpty && !IsPageButton(id) && !Shared.Hotkeys.BoxInputs.Linked(id)) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");
@@ -272,10 +272,10 @@ internal sealed class BoxEngine : IDisposable
             pulses.Clear();
             var p = Active();
             bool paused = Volatile.Read(ref this.paused) != 0, on = settings.Enabled && !paused;
-            // the System profile: only on its Tools page, and there the box's own commands even while the tab is in
-            // front (they send nothing to other programs)
+            // the System profile: the box's own commands even while the tab is in front (they send nothing to other
+            // programs); a page with an inputs widget showing: nothing (it's for checking the box; 4.34.0p)
             bool system = p is { IsSystem: true };
-            runs = p != null && settings.Enabled && (system ? toolsShown : on)
+            runs = p != null && settings.Enabled && !checking && (system || on)
                 ? p.Inputs.Where(i => i.Value.Kind != ActionKind.Joystick && !i.Value.IsEmpty && !IsPageButton(i.Key)
                         && (!system || !paused || i.Value.Kind == ActionKind.Profile && i.Value.Profile is { Length: > 0 } c && c[0] == ':'))
                     .ToDictionary(i => i.Key, i => new ActionRunner.Input { Action = i.Value })
