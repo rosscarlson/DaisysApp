@@ -107,6 +107,21 @@ internal abstract class ScWidget : LiveWidget
     {
         Panel(d, c);
         Centred(d, label, c.X + c.Width / 2, c.Y + c.Height * 0.26, Math.Clamp(u * 0.045, 8, 13), Bold, Cyan);
+        if (value == "✓")
+        {
+            // (4.34.0u) a big check mark, drawn (the text one is small)
+            double h = Math.Min(c.Height * 0.42, c.Width * 0.5), cx = c.X + c.Width / 2, cy = c.Y + c.Height * 0.66;
+            var g = new StreamGeometry();
+            using (var k = g.Open())
+            {
+                k.BeginFigure(new Point(cx - h * 0.55, cy), false, false);
+                k.LineTo(new Point(cx - h * 0.15, cy + h * 0.38), true, true);
+                k.LineTo(new Point(cx + h * 0.6, cy - h * 0.42), true, true);
+            }
+            g.Freeze();
+            d.DrawGeometry(null, P(colour, Math.Max(3, h * 0.17)), g);
+            return;
+        }
         double size = Fit(value, c.Height * 0.4, Black, c.Width - 8);
         Centred(d, value, c.X + c.Width / 2, c.Y + c.Height * 0.66, size, Black, colour);
     }
@@ -512,11 +527,11 @@ internal sealed class ScOnFootDash : ScWidget
             (T("BODY"), Temp(s.BodyTemp), s.BodyTemp > 38.5 || s.BodyTemp < 35 ? Red : s.BodyTemp > 37.8 || s.BodyTemp < 36 ? Yellow : White),
             (T("HEART"), float.IsNaN(s.HeartRate) ? "—" : s.HeartRate.ToString("0", CultureInfo.CurrentCulture), s.HeartRate > 160 ? Red : s.HeartRate > 120 ? Yellow : White),
             (T("OUTSIDE"), float.IsNaN(s.OutsideTemp) ? "—" : Temp(s.OutsideTemp), s.OutsideTemp > 45 || s.OutsideTemp < -20 ? Red : s.OutsideTemp > 35 || s.OutsideTemp < 0 ? Yellow : White),
-            (T("AIR"), air ? T("BREATHABLE") : T("HELMET"), air ? Green : Red));
+            (T("AIR"), air ? "✓" : T("HELMET"), air ? Green : Red));  // (4.34.0u) breathable: a big green check
         string doing = s.Intoxication switch
         {
             1 => T("TIPSY"), 2 => T("DRUGGED"), 3 => T("OVERDOSE"),
-            _ => s.Locomotion switch { 1 => T("ON FOOT"), 2 => T("EVA"), 3 => T("SEATED"), _ => "—" },
+            _ => s.Locomotion switch { 1 => T("WALK"), 2 => T("EVA"), 3 => T("SEATED"), _ => "—" },
         };
         Chips(d, new Rect(r.X + pad, r.Bottom - chipH - 4, r.Width - pad * 2, chipH - 2), u,
             (T("GRAVITY"), float.IsNaN(s.Gravity) ? "—" : F("{0:0.00} G", s.Gravity), White),

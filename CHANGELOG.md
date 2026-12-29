@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0u** (local)
+- **Gaming → ButtonBox:** Star Citizen's On foot widget: Air shows a big green check when the air is breathable (HELMET
+  in red when it isn't), and Status says WALK for on foot.
+
 **4.34.0t** (local)
 - **Gaming → ButtonBox:** the face shows each input's **Description** when it has one (else what it does), a size
   larger, to read as a keymap. New **binding map widget** (the button right of the gear, or right-click the face →
