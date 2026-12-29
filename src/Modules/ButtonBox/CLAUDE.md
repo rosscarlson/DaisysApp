@@ -61,6 +61,10 @@ Read only when working in this folder. Keep it short.
   last on Switches/Knobs). System's pages are widget pages with MorePages; `SystemVersion` 3 filled pages 2–4 once;
   `Sort` no longer pins it last (its Order put last once on that upgrade); new profiles go before it when it's last.
   Still special: no joystick, no knob functions, can't be deleted, box commands run while paused.
+- **4.34.0w–y: links per profile.** A link's value is "ButtonBox Knob1Right @Profile" (Core 0.79 `BoxInputs`:
+  `Profile` set by `BoxEngine` on reload, presses raised with it, `Linked`/`LinksOf(input, profile)`, `Unlink`,
+  `RenameProfile`/`DropProfile` from the view's Rename/Delete, `Hotkey.Unbind(value)`; unscoped old values go to the
+  profile in use in `Hotkeys.Apply`). `BoxProfile.LinkNames` (pencil) overrides the shortcut's name. Not tried in DA.
 - **DaisysDev testing:** `%TEMP%\bbtest\uia.ps1` (-Path, -Click, -Shot), `scripts/mouse.ps1 X Y` and
   `scripts/drag.ps1` for real clicks (the face's push buttons ignore UIA; a notice banner shifts the layout ~65 px).
   Copy the built module dll/pdb into `%TEMP%\DaisysDev\modules\ButtonBox`; the window takes ~25 s to appear.

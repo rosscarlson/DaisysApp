@@ -65,8 +65,11 @@ see-through and click-through like every widget (right-click it to edit or delet
    controllers: the shortcut is the box's input ("ButtonBox Knob 2 — Turn left"), linked straight through Core, with no
    joystick button or key in between. A linked input does only that: what's set for it here, and its joystick button,
    are left alone. It shows under its control (⇢ and the shortcut's name) and on the right (**Linked: SimEffects ·
-   Shaker · Master · Volume Down**, × unlinks it), in every profile, and the screen's header says the shortcut's name
-   when it's pressed.
+   Shaker · Master · Volume Down**), and the screen's header says the shortcut's name when it's pressed. Since 4.34.0y a
+   link is in the **profile in use** when it was picked only ("ButtonBox Knob 2 — Turn left (Forza)"), and acts only
+   while that profile is in use: for another profile, switch to it and add a second binding (the shortcut's +). × unlinks
+   it from that profile only; renaming a profile keeps its links, deleting it drops them. The pencil beside it
+   (4.34.0w) sets its **Description**, shown on the knob, the binding map and the screen instead of the shortcut's name.
 
 **ButtonBox** at the top of the tab: **On** / **Off** (Off lets go of the box and the knob: their USB ports are free
 for anything else, and both lines say **Off**), ↻ (look for the box again) and the gear (**ButtonBox
