@@ -36,8 +36,8 @@ see-through and click-through like every widget (right-click it to edit or delet
    fills while pressed, and the input's line under it (bold blue) and its row on the right light up. Its inputs are listed on the right, each with **Change…** and **×** (clear).
 2. **Change…** (or double-click the control) opens Button2Key's window with **Description** at the top (optional:
    shown at the top right of the box's screen for 2 s while it's pressed; empty: nothing) and **Press a joystick
-   button** first: **Joystick** (1, 2…, as many as the box has) and **Button** (1–128). Anything else there is as in
-   Button2Key.
+   button** second, after **Press keys** (what a new one starts on): **Joystick** (1, 2…, as many as the box has) and
+   **Button** (1–128). Anything else there is as in Button2Key.
 3. **Profiles** on the left: **New**, **Copy**, **Delete**, and the arrows (the order, here and on the knob; System
    too). Each has its knob icon beside it: click it to choose one (games DA has widgets for have their own icons, first in
    the list). Picking

@@ -149,8 +149,8 @@ A window of its own per ButtScreen. Everything is saved as it changes (**✓ Sav
   changed; **Give every button this look** gives them all the selected one's. Colours have a palette, a box for
   `#RRGGBB` and how solid they are.
 
-**What it does** is Button2Key's own window: **Press keys** (Hold, Tap, Repeat or Toggle, with a long press), **Play a
-macro**, **Move the mouse** (for as long as the button is held), **Run a program**, or **Show a ButtScreen**: the device
+**What it does** is Button2Key's own window: **Press keys** (Hold, Tap, Repeat or Toggle, with a long press), **Press a
+media key** (Play / pause, volume…), **Play a macro**, **Move the mouse** (for as long as the button is held), **Run a program**, or **Show a ButtScreen**: the device
 or pop-out it was pressed on shows that ButtScreen instead (a way to have pages). See [what an input can
 do](../Joy2Key/README.md#what-an-input-can-do). A button held on two devices at once stays held until both let go; a
 quick touch still holds its keys for 40 ms, so a game sees it.
