@@ -50,6 +50,15 @@ on a switch, if the user wants it.
 trash can, or a double-click on the name (an inline TextBox, as a device's rename); `RenameProfile` refuses empty or
 another's name (the edit just closes) and moves `Profile` with it. Tested by UIA (`da-devprofiles-tmp\rename.ps1`).
 
+**4.34.0q (2026-12-28, restart what Force closed; a wheel's parts):** `ClosedPrograms.cs`: before a kill the elevated task
+keeps file, arguments, folder and elevation ("Program: {json}" in the report); `Start` runs it as it was (runas, plain, or
+Explorer's token when only the app is elevated); services, Store apps and helpers of a running program are greyed.
+**DirectInput's instance GUIDs aren't the device's:** `Calibration\<n>`'s GUID goes to the n-th device of that VID/PID in the HID
+list, parts that aren't controllers too. 4.34.0n moved Fanatec's Col01/02 but not Col03, so the wheel got the second GUID
+(joystick 7 for 3) and games' saved ids pointed at Col03. Now `OrderPlan.WithParts` moves a device with all its parts, in
+Col order; `Mixed` finds one already mixed up (alert, Force offered); `KeepPlaces` re-sorts a profile saved meanwhile; the
+numbers are worked out after the order (`Change(Func…)`), by the ids then. Order is compared by paths, not instances.
+
 **4.34.0n (2026-12-28, Force on the rig):** uninstall + re-enumerate does put a device last (Throttle, VKB Black Box: seen).
 The wheel was vetoed by DaisysApp and SimHub: Fanatec's `FAWForceFeedbackDrv64.dll` (loaded by DirectInput in any process
 that reads the wheel) keeps a handle until the device is *disposed*, `Unacquire` isn't enough, and an idle `ControllerFeed`

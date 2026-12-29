@@ -2,6 +2,9 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.34.0q (Gaming → Devices → restart closed programs; the Fanatec's parts):** on the rig the card says the FANATEC
+  Wheel's parts are mixed up: Force Racing Order (Close Programs for SimHub) → Col03 and TinyUSB HID drop out, the wheel is
+  joystick 3 again, ForzaWheel and games find it; **Restart SimHubWPF** starts SimHub as administrator, as it was.
 - **4.34.0n (Gaming → Devices → Force past the Fanatec):** on the rig: close SimHub (it has the wheel open too; or tick
   Close Programs), Force Racing Order → the two FANATEC Wheels and TinyUSB HID drop out in turn, the card goes; the VKB
   Black Box is joystick 5 in an older game again (the Devices log says "Joystick number 5 taken from 0EB7:0004").

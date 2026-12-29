@@ -254,11 +254,49 @@ internal sealed class DevicesHub : IDisposable
             Logging.Log.Here.Info("Profile Default: " + Order(now));
         }
         devices = now;
+        mixed = Mixed(list);
+        KeepPlaces();
         live.Follow(list);
         Compare();
         settings.Save();
         ShowBadge();
         Changed?.Invoke();
+    }
+
+    /// <summary>The devices (by key) whose parts Windows has out of their own order, so games know the wrong part by the
+    /// id they saved. Force puts them right.</summary>
+    private HashSet<string> mixed = new();
+
+    public bool IsMixed(string key) => mixed.Contains(key);
+
+    private static HashSet<string> Mixed(List<ControllerInfo> list)
+    {
+        if (FakeDevices.On) return FakeDevices.Mixed;
+        try
+        {
+            var wrong = OrderPlan.Mixed(list.Where(c => c.Path.Length > 0).Select(c => JoyOrder.InstanceId(c.Path)), ReorderTask.HidList());
+            return list.Where(c => wrong.Contains(JoyOrder.InstanceId(c.Path))).Select(c => c.Instance.ToString()).ToHashSet();
+        }
+        catch (Exception ex)
+        {
+            Logging.Log.Here.Warn("The devices' parts: " + ex.Message);
+            return new();
+        }
+    }
+
+    /// <summary>A profile's devices of one VID and PID in the order DirectInput always has them (<see cref="JoyOrder.Places"/>),
+    /// in the places they have between them: one saved while a wheel's parts were mixed up could never be made.</summary>
+    private void KeepPlaces()
+    {
+        foreach (var p in settings.Profiles)
+            foreach (var g in p.Slots.Select(s => (Slot: s, Known: settings.Known.FirstOrDefault(k => k.Key == s.Key))).Where(x => x.Known != null)
+                         .GroupBy(x => (x.Known!.Vid, x.Known.Pid)).Where(g => g.Count() > 1))
+            {
+                var places = JoyOrder.Places(g.Key.Vid, g.Key.Pid);
+                var slots = g.Select(x => x.Slot).ToList();
+                if (slots.Any(s => !Guid.TryParse(s.Key, out var id) || !places.ContainsKey(id))) continue;
+                foreach (var (slot, position) in slots.OrderBy(s => places[Guid.Parse(s.Key)]).Zip(slots.Select(s => s.Position).Order().ToList()).ToList()) slot.Position = position;
+            }
     }
 
     /// <summary>The devices plugged in, and the ones in the profile in use that aren't (greyed), in number order.</summary>
@@ -324,7 +362,7 @@ internal sealed class DevicesHub : IDisposable
         foreach (var w in want) w.When = settings.Alerts.FirstOrDefault(a => a.Id == w.Id)?.When ?? DateTime.Now;
         settings.Alerts = want;
         foreach (var a in fresh) Logging.Log.Here.Warn($"{settings.Profile}: {a.Text}");
-        if (fresh.Count == 0) return;
+        if (fresh.Count == 0 || applying) return;
         Logging.Log.Here.Info("Order now: " + Order(connected));
         Notifications.Show(T("Devices"), fresh.Any(a => a.Order) ? T("The order of your game controllers changed") : fresh[0].Text);
     }
@@ -391,6 +429,8 @@ internal sealed class DevicesHub : IDisposable
             }
             if (d.Number != s.Number)
                 want.Add(new DeviceAlert { Id = $"number:{s.Key}:{s.Number}:{d.Number}", Key = s.Key, Order = true, Text = F("{0}: number {1} → {2}", d.Name, Show(s.Number), Show(d.Number)) });
+            if (mixed.Contains(s.Key))
+                want.Add(new DeviceAlert { Id = $"mixed:{s.Key}", Key = s.Key, Order = true, Text = F("{0}: its parts are mixed up", d.Name) });
             if (moved.Contains(s.Key))
                 want.Add(new DeviceAlert { Id = $"order:{s.Key}", Key = s.Key, Order = true, Text = F("{0}: DirectInput order {1} → {2}", d.Name, s.Position, d.Position) });
         }
@@ -503,52 +543,74 @@ internal sealed class DevicesHub : IDisposable
 
     // ---------------------------------------------------------------- the order
 
+    /// <summary>The programs closed because they had a device open, until they're started again or dismissed.</summary>
+    public IReadOnlyList<ClosedProgram> Closed => closedPrograms;
+    private readonly List<ClosedProgram> closedPrograms = new();
+
+    /// <summary>Starts these again, each as it was. What went wrong, or null.</summary>
+    public async Task<string?> StartAgain(IReadOnlyList<ClosedProgram> programs)
+    {
+        var problems = new List<string>();
+        foreach (var p in programs.Where(p => p.CanStart))
+        {
+            if (await Task.Run(p.Start) is { } problem) problems.Add(problem);
+            else closedPrograms.Remove(p);
+        }
+        // (ones that can't be started from here were only there to be named)
+        if (!closedPrograms.Any(p => p.CanStart)) closedPrograms.Clear();
+        Changed?.Invoke();
+        return problems.Count > 0 ? string.Join("\n", problems) : null;
+    }
+
+    public void ForgetClosed()
+    {
+        closedPrograms.Clear();
+        Changed?.Invoke();
+    }
+
     /// <summary>
     /// Puts what's plugged in back as the profile has it: DirectInput's order, then the numbers. Devices it has that aren't
-    /// plugged in are left out, and ones it hasn't only make room. Returns what went wrong, or null, and the programs closed.
+    /// plugged in are left out, and ones it hasn't only make room. Returns what went wrong, or null; the programs closed
+    /// are in <see cref="Closed"/>.
     /// </summary>
-    public async Task<(string? Problem, List<string> Closed)> Restore(DeviceProfile p, bool force)
+    public async Task<string?> Restore(DeviceProfile p, bool force)
     {
         var connected = devices.Where(d => d.Connected).ToList();
         picked = (p, Set(connected));
         settings.Profile = p.Name;
         var slots = p.Slots.Where(s => Alerting(s.Key)).ToList();
-        var numbers = OrderPlan.Numbers(slots.Where(s => s.Number != null).ToDictionary(s => s.Key, s => s.Number!.Value),
-            connected.Where(d => d.Number != null).Select(d => (d.Key, d.Number!.Value)));
         var order = slots.OrderBy(s => s.Position).Select(s => connected.FirstOrDefault(d => d.Key == s.Key)).OfType<Device>().ToList();
         // (ones that aren't in it go after it, so its places are 1, 2, 3…)
         order.AddRange(connected.Where(d => d.Known.Alert && slots.All(s => s.Key != d.Key)).OrderBy(d => d.Position));
-        Logging.Log.Here.Info($"Restoring {p.Name}: {string.Join(", ", order.Select(d => $"{numbers.GetValueOrDefault(d.Key)}: {d.Name}"))}");
-        var result = await Change(numbers, order, force);
-        if (result.Problem == null && settings.Alerts.Count == 0) Notifications.Show(T("Devices"), F("{0}: everything in place", p.Name));
-        return result;
+        Logging.Log.Here.Info($"Restoring {p.Name}: {string.Join(", ", order.Select(d => d.Name))}");
+        // (asked once the order is made: a wheel whose parts were mixed up has its own id, and so its number, back then)
+        var problem = await Change(() => OrderPlan.Numbers(p.Slots.Where(s => Alerting(s.Key) && s.Number != null).ToDictionary(s => s.Key, s => s.Number!.Value),
+            devices.Where(d => d.Connected && d.Number != null).Select(d => (d.Key, d.Number!.Value))), order, force);
+        picked = (p, Set(devices.Where(d => d.Connected)));
+        if (problem == null && settings.Alerts.Count == 0) Notifications.Show(T("Devices"), F("{0}: everything in place", p.Name));
+        return problem;
     }
 
     /// <summary>
     /// Gives devices these numbers (by key; the rest keep theirs). Worked and matching no profile, it's the new order of the
     /// profile in use if that has the same devices (else the alert stays, to save one).
     /// </summary>
-    public async Task<(string? Problem, List<string> Closed)> ApplyOrder(IReadOnlyDictionary<string, int> numbers, bool force)
+    public async Task<string?> ApplyOrder(IReadOnlyDictionary<string, int> numbers, bool force)
     {
-        var result = await Change(numbers, new(), force);
-        if (result.Problem == null && settings.Alerts.Count > 0 && settings.Active is { } active && SameDevices(active)) SaveProfile(active.Name);
-        return result;
+        var problem = await Change(() => numbers, new(), force);
+        if (problem == null && settings.Alerts.Count > 0 && settings.Active is { } active && SameDevices(active)) SaveProfile(active.Name);
+        return problem;
     }
 
     /// <summary>
     /// DirectInput's order (none given: left as it is), by <see cref="ReorderTask"/> as administrator; then the numbers:
     /// DirectInput is asked, then, if they didn't change, the devices that have to move are switched off and on in order, as
     /// administrator. What's returned is what Windows says afterwards. <paramref name="force"/>: the programs that keep a
-    /// device from being switched off are closed, and named in what's returned with the problem.
+    /// device from being switched off are closed (<see cref="Closed"/>).
     /// </summary>
-    private async Task<(string? Problem, List<string> Closed)> Change(IReadOnlyDictionary<string, int> numbers, List<Device> order, bool force)
+    private async Task<string?> Change(Func<IReadOnlyDictionary<string, int>> numbering, List<Device> order, bool force)
     {
-        var closed = new List<string>();
-        if (applying) return (null, closed);
-        var wanted = devices.Where(d => d.Info != null && d.Number != null)
-            .Select(d => new JoyOrder.Move(d.Info!.Instance, JoyOrder.InstanceId(d.Info.Path), (numbers.TryGetValue(d.Key, out int n) ? n : d.Number!.Value) - 1)).ToList();
-        var inOrder = order.Select(d => new JoyOrder.Move(d.Info!.Instance, JoyOrder.InstanceId(d.Info.Path), 0)).ToList();
-        Logging.Log.Here.Info("Changing the numbers: " + string.Join(", ", numbers.Select(p => $"{p.Key} → {p.Value}")));
+        if (applying) return null;
         while (listing) await Task.Delay(50);
         applying = true;
         string? problem = null;
@@ -556,28 +618,36 @@ internal sealed class DevicesHub : IDisposable
         {
             if (FakeDevices.On)
             {
-                foreach (var m in wanted) FakeDevices.Move(m.Instance, m.Id);
-                if (order.Count > 0) FakeDevices.Reorder(inOrder.Select(m => m.Instance).ToList());
+                foreach (var m in Moves(numbering())) FakeDevices.Move(m.Instance, m.Id);
+                if (order.Count > 0) FakeDevices.Reorder(order.Select(d => d.Info!.Instance).ToList());
+                if (force) FakeDevices.Closed(closedPrograms);
                 await Task.Delay(1500);
             }
             else
             {
-                if (!InOrder(inOrder)) problem = await Reorder("order", inOrder, force, closed);
+                var inOrder = order.Select(d => new JoyOrder.Move(d.Info!.Instance, JoyOrder.InstanceId(d.Info.Path), 0)).ToList();
+                if (inOrder.Count > 0 && !await InOrder(inOrder)) problem = await Reorder("order", inOrder, force);
                 await FreeNumbers();
+                // (DirectInput can be a few seconds behind Windows)
+                for (int i = 0; problem == null && inOrder.Count > 0 && !await InOrder(inOrder); i++)
+                {
+                    if (i == 6) { problem = T("Windows kept its own order"); break; }
+                    await Task.Delay(1000);
+                    await GameControllers.RefreshAsync();
+                }
+                // the devices by the ids they have now
+                var (list, slots) = await Task.Run(() => ReadList(true));
+                Apply(list, slots);
+                var numbers = numbering();
+                var wanted = Moves(numbers);
+                Logging.Log.Here.Info("The numbers wanted: " + string.Join(", ", numbers.Select(p => $"{NameOf(p.Key)} {p.Value}")));
                 if (problem == null && (await NotThere(wanted)).Count > 0)
                 {
                     await Task.Run(() => { lock (GameControllers.Gate) JoyOrder.Assign(wanted, window); });
                     var left = await NotThere(wanted);
-                    if (left.Count > 0) problem = await Reorder("numbers", left, force, closed);
+                    if (left.Count > 0) problem = await Reorder("numbers", left, force);
                 }
-            }
-            if (problem == null && (await NotThere(wanted)).Count is > 0 and var kept) problem = F("Windows left {0} where they were", kept);
-            // (DirectInput can be a few seconds behind Windows)
-            for (int i = 0; problem == null && !InOrder(inOrder); i++)
-            {
-                if (i == 6) { problem = T("Windows kept its own order"); break; }
-                await Task.Delay(1000);
-                await GameControllers.RefreshAsync();
+                if (problem == null && (await NotThere(wanted)).Count is > 0 and var kept) problem = F("Windows left {0} where they were", kept);
             }
         }
         catch (Exception ex) { problem = ex.Message; }
@@ -589,8 +659,12 @@ internal sealed class DevicesHub : IDisposable
         await GameControllers.RefreshAsync();
         await Relist(true);
         if (problem != null) Logging.Log.Here.Warn("The order: " + problem);
-        return (problem, closed);
+        return problem;
     }
+
+    /// <summary>Every device with the number it's to have (the ones not given keep theirs).</summary>
+    private List<JoyOrder.Move> Moves(IReadOnlyDictionary<string, int> numbers) => devices.Where(d => d.Info != null && d.Number != null)
+        .Select(d => new JoyOrder.Move(d.Info!.Instance, JoyOrder.InstanceId(d.Info.Path), (numbers.TryGetValue(d.Key, out int n) ? n : d.Number!.Value) - 1)).ToList();
 
     /// <summary>Joystick numbers that went to something that isn't a controller while their device was away, given back
     /// (<see cref="JoyOrder.Free"/>); also after a move that stopped halfway.</summary>
@@ -603,22 +677,28 @@ internal sealed class DevicesHub : IDisposable
             var here = list.Select(c => c.Instance).ToHashSet();
             bool freed = false;
             foreach (var c in list)
-                if (c.JoystickId >= 0 && c.JoystickId < slots.Length && slots[c.JoystickId] is { } by && by != (c.Vid, c.Pid)
-                    && list.All(o => o.JoystickId != c.JoystickId || o.Instance == c.Instance))
-                    freed |= JoyOrder.Free(c.JoystickId, by.Vid, by.Pid, here);
+                if (c.JoystickId >= 0 && c.JoystickId < slots.Length && list.All(o => o.JoystickId != c.JoystickId || o.Instance == c.Instance))
+                {
+                    // (another part of the device itself, too)
+                    freed |= JoyOrder.Free(c.JoystickId, c.Vid, c.Pid, here);
+                    if (slots[c.JoystickId] is { } by && by != (c.Vid, c.Pid)) freed |= JoyOrder.Free(c.JoystickId, by.Vid, by.Pid, here);
+                }
             if (freed) DaisysApp.Shared.Hotkeys.Joystick.ConfigChanged();
         });
     }
 
-    /// <summary>DirectInput lists these in this order, as last listed.</summary>
-    private static bool InOrder(List<JoyOrder.Move> wanted)
+    /// <summary>Windows has these devices, with all their parts, in this order, and DirectInput lists them so. By their
+    /// paths: the instance a device has goes by its place among the parts.</summary>
+    private static Task<bool> InOrder(List<JoyOrder.Move> wanted) => Task.Run(() =>
     {
-        var now = (FakeDevices.On ? FakeDevices.List() : GameControllers.ListAll()).Select(c => c.Instance.ToString()).ToList();
-        return OrderPlan.ToEnd(wanted.Select(m => m.Instance.ToString()).ToList(), now).Count == 0;
-    }
+        var hid = ReorderTask.HidList();
+        var all = OrderPlan.WithParts(wanted.Select(m => m.Path).ToList(), hid);
+        return OrderPlan.ToEnd(all, hid).Count == 0
+            && OrderPlan.ToEnd(all, GameControllers.ListAll().Select(c => JoyOrder.InstanceId(c.Path)).Where(p => p.Length > 0).ToList()).Count == 0;
+    });
 
     /// <summary>Runs <see cref="ReorderTask"/> with every controller let go of. What went wrong, or null.</summary>
-    private async Task<string?> Reorder(string what, List<JoyOrder.Move> moves, bool force, List<string> closed)
+    private async Task<string?> Reorder(string what, List<JoyOrder.Move> moves, bool force)
     {
         Reading();
         string report = Path.Combine(Path.GetTempPath(), $"DaisysApp-Reorder-{Environment.ProcessId}.txt");
@@ -634,7 +714,12 @@ internal sealed class DevicesHub : IDisposable
         }
         var said = File.Exists(report) ? File.ReadAllLines(report) : Array.Empty<string>();
         foreach (var line in said) Logging.Log.Here.Info("Reorder: " + line);
-        closed.AddRange(said.Where(l => l.StartsWith("Closed: ")).Select(l => l["Closed: ".Length..].Trim()));
+        foreach (var line in said.Where(l => l.StartsWith(ReorderTask.ClosedMark)))
+            if (System.Text.Json.JsonSerializer.Deserialize<ClosedProgram>(line[ReorderTask.ClosedMark.Length..]) is { } program)
+            {
+                closedPrograms.RemoveAll(p => p.Name == program.Name && p.Path == program.Path);
+                closedPrograms.Add(program);
+            }
         string? refused = said.FirstOrDefault(l => l.Contains(": refused") || l.Contains(": not found"))?.Split(": ")[0];
         string? lost = said.FirstOrDefault(l => l.EndsWith(": not back"))?.Split(": ")[0];
         // (every program that has it open, so they can all be closed at once)

@@ -85,6 +85,20 @@ internal static class JoyOrder
         return freed;
     }
 
+    /// <summary>DirectInput's place among the devices of its VID and PID for each instance (the first in Windows' HID list
+    /// gets the first, whichever it is).</summary>
+    public static Dictionary<Guid, int> Places(int vid, int pid)
+    {
+        var places = new Dictionary<Guid, int>();
+        using var root = Registry.CurrentUser.OpenSubKey($@"{ReorderTask.Keys}\VID_{vid:X4}&PID_{pid:X4}\Calibration");
+        foreach (var n in root?.GetSubKeyNames() ?? Array.Empty<string>())
+        {
+            using var key = root!.OpenSubKey(n);
+            if (int.TryParse(n, out int place) && key?.GetValue("GUID") is byte[] { Length: 16 } guid) places[new Guid(guid)] = place;
+        }
+        return places;
+    }
+
     /// <summary>A device's interface path as the instance id Windows' device tree knows it by.</summary>
     public static string InstanceId(string path)
     {
@@ -104,7 +118,7 @@ internal static class JoyOrder
 /// <remarks>
 /// "order" is DirectInput's order, the devices given in the order wanted. It's the order of Windows' list of HID
 /// interfaces, where a device replugged or switched off and on keeps its place and only one made anew goes last. So the
-/// ones out of place are uninstalled (as Device Manager does) and found again, one at a time.
+/// ones out of place, with all their parts (<see cref="OrderPlan.WithParts"/>), are uninstalled (as Device Manager does) and found again, one at a time.
 /// </remarks>
 public sealed class ReorderTask : IModuleTask
 {
@@ -186,7 +200,11 @@ public sealed class ReorderTask : IModuleTask
         try
         {
             var names = wanted.ToDictionary(w => w.Move.Path, w => w.Name, StringComparer.OrdinalIgnoreCase);
-            var todo = OrderPlan.ToEnd(wanted.Select(w => w.Move.Path).ToList(), HidList());
+            var before = HidList();
+            var all = OrderPlan.WithParts(wanted.Select(w => w.Move.Path).ToList(), before);
+            for (int i = 0; i < all.Count; i++)
+                if (!names.ContainsKey(all[i])) names[all[i]] = $"{System.Text.RegularExpressions.Regex.Match(all[i], @"(?<=\\)[^\\]+").Value} (part)";
+            var todo = OrderPlan.ToEnd(all, before);
             lines.Add("To the end, in turn: " + string.Join(", ", todo.Select(p => names[p])));
             foreach (var path in todo)
             {
@@ -261,7 +279,7 @@ public sealed class ReorderTask : IModuleTask
     }
 
     /// <summary>Windows' list of the HID devices there, by instance id, in its order: DirectInput's.</summary>
-    private static List<string> HidList()
+    internal static List<string> HidList()
     {
         var hid = new Guid("4d1e55b2-f16f-11cf-88cb-001111000030");
         for (int tries = 0; tries < 5; tries++)
@@ -315,16 +333,20 @@ public sealed class ReorderTask : IModuleTask
     private static readonly HashSet<string> Kept = new(StringComparer.OrdinalIgnoreCase)
         { "System", "Idle", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "svchost", "dwm", "explorer", "fontdrvhost", "Registry", "audiodg" };
 
+    /// <summary>Starts a report's line with a <see cref="ClosedProgram"/>.</summary>
+    internal const string ClosedMark = "Program: ";
+
     /// <summary>Closes the programs in these "Vetoed:" lines; how many were.</summary>
     private static int Close(IEnumerable<string> vetoes, List<string> lines)
     {
         int n = 0;
         string me = Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "");
+        var closing = new List<(System.Diagnostics.Process Process, ClosedProgram Program)>();
         foreach (var id in vetoes.Select(v => System.Text.RegularExpressions.Regex.Match(v, @"process id (\d+)")).Where(m => m.Success).Select(m => int.Parse(m.Groups[1].Value)).Distinct())
         {
             try
             {
-                using var p = System.Diagnostics.Process.GetProcessById(id);
+                var p = System.Diagnostics.Process.GetProcessById(id);
                 string name = p.ProcessName;
                 if (id == Environment.ProcessId || id <= 4 || Kept.Contains(name) || name.Equals(me, StringComparison.OrdinalIgnoreCase)
                     || name.StartsWith("DaisysApp", StringComparison.OrdinalIgnoreCase))
@@ -332,13 +354,22 @@ public sealed class ReorderTask : IModuleTask
                     lines.Add($"Not closed: {name} ({id})");
                     continue;
                 }
-                p.Kill();
-                p.WaitForExit(3000);
-                lines.Add($"Closed: {name} ({id})");
-                n++;
+                closing.Add((p, ClosedProgram.Of(id, name)));
             }
             catch (Exception ex) { lines.Add($"Couldn't close {id}: {ex.Message}"); }
         }
+        // (what each is, for starting it again, is asked before any is closed)
+        foreach (var (p, program) in closing)
+            using (p)
+                try
+                {
+                    p.Kill();
+                    p.WaitForExit(3000);
+                    lines.Add($"Closed: {program.Name} ({p.Id})");
+                    lines.Add(ClosedMark + System.Text.Json.JsonSerializer.Serialize(program));
+                    n++;
+                }
+                catch (Exception ex) { lines.Add($"Couldn't close {program.Name}: {ex.Message}"); }
         return n;
     }
 

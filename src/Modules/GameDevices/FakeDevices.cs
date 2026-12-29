@@ -29,6 +29,17 @@ internal static class FakeDevices
     /// <summary>These in this order, after the rest: what <see cref="ReorderTask"/> does to real ones.</summary>
     public static void Reorder(List<Guid> wanted) => order = wanted;
 
+    /// <summary>Said to have their parts mixed up, until reordered (DAISYSAPP_FAKE_MIXED: their keys).</summary>
+    public static HashSet<string> Mixed => order.Count > 0 ? new() : (Environment.GetEnvironmentVariable("DAISYSAPP_FAKE_MIXED") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+
+    /// <summary>Programs said to have been closed (DAISYSAPP_FAKE_CLOSED: their files).</summary>
+    public static void Closed(List<ClosedProgram> into)
+    {
+        foreach (var path in (Environment.GetEnvironmentVariable("DAISYSAPP_FAKE_CLOSED") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+            into.Add(new(System.IO.Path.GetFileNameWithoutExtension(path), path, "", System.IO.Path.GetDirectoryName(path) ?? "", false,
+                path.Contains("Service") ? ClosedProgram.Not.Service : ClosedProgram.Not.None));
+    }
+
     public static List<ControllerInfo> List() => Made().OrderBy(c => order.IndexOf(c.Instance)).ToList();
 
     private static List<ControllerInfo> Made() => Table.Select((t, i) =>

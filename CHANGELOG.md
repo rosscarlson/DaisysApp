@@ -3,6 +3,14 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0q** (local)
+- **Gaming → Devices:** programs closed to force an order have a **Restart** button each, and **Restart All**: started
+  again as they were (the same options and folder, as administrator only if they were). × leaves them closed. A Windows
+  service, a Store app or part of a program that's still running is greyed, and its tooltip says why.
+- **Gaming → Devices:** Force moves a wheel with all its parts. Moved without its third, the Fanatec got another joystick
+  number and another id, so games could lose it, and some orders couldn't be made ("Windows kept its own order"). A wheel
+  mixed up this way is shown, and Force puts it and the profiles right.
+
 **4.34.0p** (local)
 - **Gaming → ButtonBox:** the System profile's pages of inputs are widgets now: **All inputs**, **Switches** and
   **Knobs** (2 × 2, under Tools), so they go on any page of any profile, and the System profile's pages are ordinary
