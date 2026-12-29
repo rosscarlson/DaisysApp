@@ -91,7 +91,7 @@ internal sealed class ButtonBoxView : UserControl
             // off lets go of the box and the knob (their ports free for anything else)
             engine.Link.Off = knob.Link.Off = !settings.Enabled;
             engine.Refresh();
-            if (map != null) map.Showing = settings.Enabled;
+            if (map != null) map.Showing = MapShown;
             ShowStatus();
         };
         var look = Ui.IconButton("\uE72C", "", T("Look for the box again"), engine.Link.LookAgain);
@@ -171,7 +171,7 @@ internal sealed class ButtonBoxView : UserControl
         Content = grid;
 
         Ui.Every(this, 40, Tick, shown: on => { touch.Live.Previewing = on; if (on) Render(); else SetTabPause(false); });
-        engine.ActiveChanged += () => { knob.Update(this.profiles); touch.Update(this.profiles); touchPage = touch.Shown; touchSub = touch.Sub; if (IsVisible) Render(); };
+        engine.ActiveChanged += () => { if (map != null) map.Showing = MapShown; knob.Update(this.profiles); touch.Update(this.profiles); touchPage = touch.Shown; touchSub = touch.Sub; if (IsVisible) Render(); };
         engine.Link.Changed += ShowStatus;
         knob.Link.Changed += ShowStatus;
         knob.Picked += Choose;
@@ -213,7 +213,7 @@ internal sealed class ButtonBoxView : UserControl
         if (settings.MapWidget is not { } place) return null;
         map = new BindingMapWidget(place, engine, () => Showing, settings.Save, DeleteMap);
         map.Show();
-        map.Showing = settings.Enabled;
+        map.Showing = MapShown;
         return map;
     }
 
@@ -224,6 +224,9 @@ internal sealed class ButtonBoxView : UserControl
         settings.MapWidget = null;
         settings.Save();
     }
+
+    /// <summary>(4.34.0zb) The binding map shows: the box on, and the profile in use wants it.</summary>
+    private bool MapShown => settings.Enabled && Showing.ShowMap;
 
     /// <summary>Closes the binding map (the app closing; it opens again next time).</summary>
     public void CloseWidgets() { map?.Close(); map = null; }
@@ -747,6 +750,21 @@ internal sealed class ButtonBoxView : UserControl
         filling = false;
     }
 
+    /// <summary>(4.34.0zb) Whether the binding map widget shows while this profile is in use.</summary>
+    private FrameworkElement MapToggle(BoxProfile p)
+    {
+        var t = new System.Windows.Controls.Primitives.ToggleButton { Content = T("Map widget"), IsChecked = p.ShowMap, Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = T("The binding map widget shows while this profile is in use (off: hidden for this profile)") };
+        AutomationProperties.SetName(t, "Map widget");
+        t.Click += (_, _) =>
+        {
+            p.ShowMap = t.IsChecked == true;
+            Save(p);
+            if (map != null) map.Showing = MapShown;
+        };
+        return t;
+    }
+
     private void ShowProfile()
     {
         var p = Showing;
@@ -754,7 +772,13 @@ internal sealed class ButtonBoxView : UserControl
         deleteButton.IsEnabled = !p.IsSystem && profiles.Count > 1;
         if (p.IsSystem)
         {
-            s.Children.Add(Ui.Header(p.Name));
+            var head = new DockPanel();
+            var toggle = MapToggle(p);
+            toggle.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(toggle, Dock.Right);
+            head.Children.Add(toggle);
+            head.Children.Add(Ui.Header(p.Name));
+            s.Children.Add(head);
             s.Children.Add(Ui.Note(T("The box's own profile: no joystick buttons, and the inputs do the box's own commands (knob 1: the screen's brightness, its press the screen off / on; knob 2 the same for the round knob's screen). Its pages are like any profile's. The All inputs, Switches and Knobs widgets (under Tools) light up what's pressed, to check the box by: while a page with one is showing, the inputs do nothing else, and on Switches or Knobs knob 8's press inverts the switch or knob used last."), 4));
         }
         else
@@ -777,6 +801,7 @@ internal sealed class ButtonBoxView : UserControl
             ConfirmButton.Arm(all, () => { p.AllJoystick(); Save(p); Render(); });
             row.Children.Add(pick);
             row.Children.Add(all);
+            row.Children.Add(MapToggle(p));
             parent.Children.Insert(at, row);
         }
         s.Children.Add(games);
@@ -1373,7 +1398,7 @@ internal sealed class ButtonBoxView : UserControl
         {
             int b = c.Number - 1;
             var screen = p.Page(b, sub);
-            s.Children.Add(Ui.Note(T("Its push button under the screen shows its first page; pressed again, the next one; twice quickly, the first again. The screen above shows the one picked here: click a cell to add a widget."), 4));
+            s.Children.Add(Ui.Note(T("Its push button under the screen shows its first page; pressed again, the next one (after the last, the first again); twice quickly, the first again. The screen above shows the one picked here: click a cell to add a widget."), 4));
             s.Children.Add(PageList(p, b, sub));
             var labelRow = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
             var label = new TextBlock { Text = T("Page name:"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };

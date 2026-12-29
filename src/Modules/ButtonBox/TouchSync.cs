@@ -88,7 +88,8 @@ internal sealed class TouchSync
             long now = Environment.TickCount64;
             int sub = 0;
             if (page == Shown)
-                sub = page == lastPage && now - lastPageAt < DoublePressMs ? 0 : Math.Min(Sub + 1, inUse.PagesOf(page).Count - 1);
+                // (4.34.0zb) after its last page: its first again
+                sub = page == lastPage && now - lastPageAt < DoublePressMs ? 0 : (Sub + 1) % Math.Max(1, inUse.PagesOf(page).Count);
             lastPage = page;
             lastPageAt = now;
             Show(page, sub);

@@ -96,6 +96,9 @@ public sealed class BoxProfile
     /// binding map and the screen's header in place of that shortcut's own name.</summary>
     public Dictionary<string, string> LinkNames { get; set; } = new();
 
+    /// <summary>(4.34.0zb) The binding map widget shows while this profile is in use (the toggle beside All2Joy).</summary>
+    public bool ShowMap { get; set; } = true;
+
     /// <summary>(4.34.0w) A linked input's words: the user's (<see cref="LinkNames"/>), else the shortcut's name; null:
     /// not linked.</summary>
     public string? LinkedName(string inputId)

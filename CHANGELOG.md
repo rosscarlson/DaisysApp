@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0zb** (local)
+- **Gaming → ButtonBox:** **Map widget** beside All2Joy (in the System profile, beside its name): the binding map
+  widget shows while that profile is in use, or not (on at first).
+- **Gaming → ButtonBox:** a push button under the screen pressed on its last page goes back to its first (it stayed on
+  the last).
+
 **4.34.0za** (local)
 - **Gaming → ButtonBox:** a name shown on the round knob puts each word on a line of its own, each centred.
 - **Updates:** LAN builds go on after z with za, zb, zc… (a build from before takes 4.34.0za as 4.34.0z built later,
