@@ -123,6 +123,7 @@
   "Automatic": "Automatic",
   "On": "On",
   "Off": "Off",
+  "ButtonBox is on": "ButtonBox is on",
   "Disconnected": "Disconnected",
   "Connected: {0} ({1})": "Connected: {0} ({1})",
   "Plug its USB-C into this PC": "Plug its USB-C into this PC",

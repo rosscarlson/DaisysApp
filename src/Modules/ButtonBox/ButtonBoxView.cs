@@ -671,6 +671,8 @@ internal sealed class ButtonBoxView : UserControl
     {
         onOff.IsChecked = settings.Enabled;
         onOff.Content = settings.Enabled ? T("On") : T("Off");
+        // (4.35.1) the green ButtonBox bubble in the title bar while it's on
+        DaisysApp.Shell.TitleBadges.Set("ButtonBox", settings.Enabled ? "ButtonBox" : null, T("ButtonBox is on"));
         string none = settings.Enabled ? T("Disconnected") : T("Off");
         connection.Text = engine.Link.Port is { } port ? F("Connected: {0} ({1})", port, engine.Link.Firmware ?? "?") : none;
         connection.ToolTip = engine.Link.Port != null ? null : engine.Link.Problem ?? T("Plug its USB-C into this PC");

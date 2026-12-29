@@ -1,6 +1,6 @@
 # Daisy's App
 
-**Version 4.35.0** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
+**Version 4.35.1** · [Download the latest release](https://github.com/rosscarlson/DaisysApp/releases/latest) · [What's new](CHANGELOG.md)
 
 A multitool app for Windows: one window of small tools, each on its own tab: hardware monitoring, audio levels and
 EQ, window and screen tools, recording, network monitoring, file tools, controller mapping and racing, and AI coding
@@ -84,10 +84,10 @@ the update tasks.
   named pipe of the user's) and exits, and Core's `Shell/OpenFiles` gives it to the module. Started with a file, the
   main window stays in the tray (when that's on).
 - **Title bar bubbles**: a green bubble after the app's name and version while something is running: **ForzaWheel**
-  (its emulator), **B2K: profile** (Button2Key, the profile in use), **Shaker: profile** (SimEffects → Shaker while it's on, since 3.16.3), **Overlay: profile** (SimEffects → Input Overlay, since 3.17.0), **Arduino** and **AmbiLight** (while on), **Button2Key Remote** (while it's on), **DiskMark** (while a disk test runs, since 3.21.0), **Stress Test** (while Support's stress tests run, since 3.22.0), **Devices: order changed** (red) or **Devices: check** (amber) when your game controllers match none of Devices' profiles (since 3.35.0; profiles since 4.29.0) and **Webcam** (Video's virtual webcam; red while it's muted); the AI's **Coding** while a session works (a bubble per session when several do, since 3.16.1; in its status colour,
+  (its emulator), **B2K: profile** (Button2Key, the profile in use), **Shaker: profile** (SimEffects → Shaker while it's on, since 3.16.3), **Overlay: profile** (SimEffects → Input Overlay, since 3.17.0), **Arduino** and **AmbiLight** (while on), **Button2Key Remote** (while it's on), **ButtonBox** (while it's on, since 4.35.1), **DiskMark** (while a disk test runs, since 3.21.0), **Stress Test** (while Support's stress tests run, since 3.22.0), **Devices: order changed** (red) or **Devices: check** (amber) when your game controllers match none of Devices' profiles (since 3.35.0; profiles since 4.29.0) and **Webcam** (Video's virtual webcam; red while it's muted); the AI's **Coding** while a session works (a bubble per session when several do, since 3.16.1; in its status colour,
   since 3.7.0), and its amber or red one when your Claude plan is near or at
-  its limit, while a Claude Code session is working. The AI's bubbles always come after every other module's (since
-  3.18.2). Every module's bubble goes through one piece of code (Core's
+  its limit, while a Claude Code session is working. The bubbles are in alphabetical order (since 4.35.1; the AI's
+  came last before). Every module's bubble goes through one piece of code (Core's
   `Shell/TitleBadges`, with its named colours), drawn by `Shell/TitleBadgeStrip`. Each tool has a setting to leave its bubble out.
   **Click a bubble** to go to its module's tab and sub-tab (the Webcam's: Video → Overlay; the AI's: the AI tab; since
   3.13.0); dragging one moves the window, as the title bar does. The tray icon's

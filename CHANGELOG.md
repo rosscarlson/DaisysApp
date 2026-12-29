@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1**
+- **Gaming → ButtonBox:** a green **ButtonBox** bubble in the title bar while it's on.
+- **Title bar bubbles** are in alphabetical order.
+- **Gaming → ButtonBox:** new icons for Forza Horizon (a checkered flag) and Elite Dangerous (an eagle).
+
 **4.35.0**
 - **Gaming → ButtonBox:** a **binding map widget** on your monitor (the switches and knobs as on the box, each part's
   Description, lit as they're used), shown only for the profiles you turn it on for (the 4 × 4 grid icon beside

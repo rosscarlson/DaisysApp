@@ -64,6 +64,7 @@ public sealed class ButtonBoxApplet : IApplet
     public void Dispose()
     {
         Shared.Hotkeys.BoxInputs.Provided = false;
+        TitleBadges.Set("ButtonBox", null);
         Shared.Hotkeys.BoxInputs.LinksChanged -= engine.Refresh;
         Shared.Hotkeys.Hotkeys.Changed -= touch.Refresh;
         view.CloseWidgets();

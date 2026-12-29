@@ -32,7 +32,7 @@ public static class TitleBadges
     /// <summary>Raised (on whichever thread changed them) when a bubble appears, changes or goes.</summary>
     public static event Action? Changed;
 
-    /// <summary>Shows a bubble (by id: one per module, in the order they first appear), or removes it (null text).
+    /// <summary>Shows a bubble (by id: one per module, shown in alphabetical order), or removes it (null text).
     /// Clicking it opens the module or sub-tab with the same id.</summary>
     public static void Set(string id, string? text, string? tip = null, string? color = null) => Set(id, text, tip, color, id);
 
@@ -72,8 +72,6 @@ public static class TitleBadges
     /// <summary>Whether a bubble is red (<see cref="Red"/>): the tray icon goes red while one is.</summary>
     public static bool IsRed(Badge b) => string.Equals(b.Color, Red, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The bubbles showing now, in order: the AI's (Coding, Claude's usage) after every other (since 3.18.2).</summary>
-    public static IReadOnlyList<Badge> All { get { lock (gate) return badges.OrderBy(Ai).ToList(); } }
-
-    private static bool Ai(Badge b) => string.Equals(b.Open, "AI", StringComparison.OrdinalIgnoreCase);
+    /// <summary>The bubbles showing now, in alphabetical order of their text (since 4.35.1; the AI's were last).</summary>
+    public static IReadOnlyList<Badge> All { get { lock (gate) return badges.OrderBy(b => b.Text, StringComparer.CurrentCultureIgnoreCase).ToList(); } }
 }
