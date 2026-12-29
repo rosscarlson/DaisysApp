@@ -160,6 +160,18 @@ public sealed class Hotkey : IDisposable
         Hotkeys.Apply();
     }
 
+    /// <summary>(Core 0.79) Takes one value off it, its value or an extra (the first extra, if any, becomes its value).</summary>
+    public void Unbind(string value)
+    {
+        var extras = Hotkeys.ExtrasOf(Id);
+        int i = extras.ToList().FindIndex(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase));
+        if (i >= 0) { BindExtra(i, null); return; }
+        if (!string.Equals(Value, value, StringComparison.OrdinalIgnoreCase)) return;
+        string? next = extras.Count > 0 ? extras[0] : null;
+        if (next != null) Hotkeys.SetExtra(Id, 0, null);
+        Bind(next);
+    }
+
     /// <summary>After the module changed the value itself (an import, a profile switch).</summary>
     public void Refresh() => Hotkeys.MarkDirty();
 
@@ -307,6 +319,8 @@ public static class Hotkeys
             BoxInputs.Pressed += OnPressed;
             BoxInputs.Released += OnLetGo;
         }
+        // (Core 0.79) the box's inputs bound for every profile before: the profile in use's
+        if (BoxInputs.Profile != null) Rename(BoxInputs.Upgrade, "is now");
         var bound = all.Where(h => h.Enabled).SelectMany(h => h.Values.Select(v => (H: h, V: (string?)v))).ToList();
         if (suspended > 0)
         {
@@ -389,6 +403,12 @@ public static class Hotkeys
     private static void Upgrade()
     {
         if (Rename(ControllerButtons.Upgrade, "is now")) MarkDirty();
+    }
+
+    /// <summary>(Core 0.79) Renames values (<see cref="Rename"/>) and registers them.</summary>
+    internal static void RenameValues(Func<string, string?> now, string what)
+    {
+        if (Rename(now, what)) Apply();
     }
 
     /// <summary>Stores a new name for each binding <paramref name="now"/> gives one for; true if any was.</summary>

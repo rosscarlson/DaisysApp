@@ -42,6 +42,7 @@ public sealed class ButtonBoxApplet : IApplet
         Shared.Hotkeys.BoxInputs.Names = BoxLayout.Describe;
         Shared.Hotkeys.BoxInputs.JoystickName = "ButtonBox";
         Shared.Hotkeys.BoxInputs.Provided = true;
+        Shared.Hotkeys.BoxInputs.Profile = settings.Active;
         Shared.Hotkeys.BoxInputs.LinksChanged += engine.Refresh;
         view = new ButtonBoxView(settings, engine, knob, touch, profiles);
     }

@@ -234,7 +234,6 @@ internal sealed class ButtonBoxView : UserControl
     private static string LinksKey() => string.Join("\n", Shared.Hotkeys.Hotkeys.All.Where(h => Shared.Hotkeys.BoxInputs.Is(h.Value)).Select(h => h.Id + "=" + h.Value));
 
     /// <summary>Another module's shortcut linked to an input ("SimEffects · Volume up"), or null.</summary>
-    private static string? LinkOf(string input) => Shared.Hotkeys.BoxInputs.LinksOf(input) is { Count: > 0 } l ? string.Join(", ", l.Select(h => h.Label)) : null;
 
     public IReadOnlyList<BoxProfile> Profiles => profiles;
 
@@ -1329,10 +1328,12 @@ internal sealed class ButtonBoxView : UserControl
             text.Children.Add(new TextBlock { Text = set ? BoxEngine.Describe(a!) : T("Nothing"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0) });
             if (set && !string.IsNullOrWhiteSpace(a!.Description)) text.Children.Add(Ui.Secondary(F("On the screen: {0}", a.Description)));
             // linked straight to another module's shortcut (Core's BoxInputs): that's what it does, this left alone
-            foreach (var h in Shared.Hotkeys.BoxInputs.LinksOf(i.Id))
+            // (4.34.0y) this profile's only (Core 0.79): each profile has its own links
+            foreach (var h in Shared.Hotkeys.BoxInputs.LinksOf(i.Id, p.Name))
             {
                 var link = new DockPanel { Margin = new Thickness(0, 3, 8, 0) };
-                var unlink = Ui.IconButton("\uE711", "", T("Unlink it (the shortcut is cleared there)"), () => h.Bind(null));
+                var linkedId = i.Id;
+                var unlink = Ui.IconButton("\uE711", "", T("Unlink it from this profile (its links in other profiles stay)"), () => Shared.Hotkeys.BoxInputs.Unlink(h, linkedId, p.Name));
                 unlink.Margin = new Thickness(6, 0, 0, 0);
                 DockPanel.SetDock(unlink, Dock.Right);
                 link.Children.Add(unlink);
@@ -1587,6 +1588,8 @@ internal sealed class ButtonBoxView : UserControl
         BoxProfileStore.Delete(p.Name);
         string old = p.Name;
         p.Name = name;
+        // (4.34.0y) its links to other modules' shortcuts follow it
+        Shared.Hotkeys.BoxInputs.RenameProfile(old, name);
         // Switch profile actions follow it
         foreach (var x in profiles)
             foreach (var a in x.Inputs.Values.Concat(x.KnobFunctions.SelectMany(fn => new[] { fn.Press, fn.Left, fn.Right })))
@@ -1694,6 +1697,8 @@ internal sealed class ButtonBoxView : UserControl
         if (profiles.Count < 2 || p.IsSystem) return;
         profiles.Remove(p);
         BoxProfileStore.Delete(p.Name);
+        // (4.34.0y) its links to other modules' shortcuts go with it
+        Shared.Hotkeys.BoxInputs.DropProfile(p.Name);
         engine.SetProfiles(profiles);
         Choose(profiles[0].Name);
     }

@@ -182,7 +182,7 @@
   "Clear": "Clear",
   "Nothing": "Nothing",
   "On the screen: {0}": "On the screen: {0}",
-  "Unlink it (the shortcut is cleared there)": "Unlink it (the shortcut is cleared there)",
+  "Unlink it from this profile (its links in other profiles stay)": "Unlink it from this profile (its links in other profiles stay)",
   "Description: what it shows on the knob, the binding map and the screen (empty: the shortcut's name)": "Description: what it shows on the knob, the binding map and the screen (empty: the shortcut's name)",
   "Description": "Description",
   "What {0} shows on the knob, the binding map and the screen (empty: \"{1}\")": "What {0} shows on the knob, the binding map and the screen (empty: \"{1}\")",

@@ -96,7 +96,7 @@ public sealed class BoxProfile
     /// not linked.</summary>
     public string? LinkedName(string inputId)
     {
-        if (Shared.Hotkeys.BoxInputs.LinksOf(inputId) is not { Count: > 0 } links) return null;
+        if (Shared.Hotkeys.BoxInputs.LinksOf(inputId, Name) is not { Count: > 0 } links) return null;
         return LinkNames.TryGetValue(inputId, out var n) && !string.IsNullOrWhiteSpace(n) ? n.Trim() : links[0].Spec.Name;
     }
 

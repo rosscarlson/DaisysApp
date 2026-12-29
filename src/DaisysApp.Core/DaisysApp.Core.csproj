@@ -60,7 +60,9 @@
          0.76 (4.33.0g): SerialLink.SetDtr / SetRts (DTR / RTS, for flashing an ESP32);
          0.77 (4.33.0n): SimReading.Vars (iRacing's own variables), SimCar.BestLap / LastLap;
          0.78 (4.34.0l): Hotkey.Extras / Values / BindExtra / ExtraFailed / ClashesOf (more keys or buttons for one binding, kept by Core in Shortcuts.json), ShortcutBox's + -->
-    <AssemblyVersion>0.78.0.0</AssemblyVersion>
+    <!-- 0.79 (4.34.0y): BoxInputs per profile: Profile, Value(input, profile), ProfileOf, InProfile, LinksOf(input, profile),
+         ValuesOf, Unlink, RenameProfile, DropProfile; Hotkey.Unbind(value) -->
+    <AssemblyVersion>0.79.0.0</AssemblyVersion>
   </PropertyGroup>
 
   <ItemGroup>

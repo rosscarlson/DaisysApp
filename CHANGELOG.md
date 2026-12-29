@@ -3,6 +3,15 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0y** (local)
+- **Gaming → ButtonBox:** a box input picked in another module's shortcut window (SimEffects → Shaker's volume, say) is
+  linked in the box's **profile in use** only, and acts only while that profile is in use; for another profile, switch
+  to it and add a second binding (the shortcut's +). Unlinking (the × in the box's tab) takes it off that profile only.
+  A renamed profile keeps its links; a deleted one's go. Links made before this belong to the profile in use when DA
+  starts. The shortcut window shows the profile: "ButtonBox Knob 1 — Turn right (Forza)".
+- **Core 0.79:** `BoxInputs` per profile (`Profile`, `Value(input, profile)`, `ProfileOf`, `LinksOf(input, profile)`,
+  `Unlink`, `RenameProfile`, `DropProfile`); `Hotkey.Unbind(value)` takes one value off a binding.
+
 **4.34.0x** (local)
 - **Gaming → Devices:** **Update** *profile* is there too when a wheel's parts are mixed up: it accepts them as they are,
   for every profile, and Force keeps them so. If Windows changes them again, the card says so.

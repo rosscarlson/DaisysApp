@@ -271,6 +271,8 @@ internal sealed class BoxEngine : IDisposable
             turns.Clear();
             pulses.Clear();
             var p = Active();
+            // (4.34.0y) links to other modules' shortcuts are per profile (Core 0.79): this one's act
+            Shared.Hotkeys.BoxInputs.Profile = p?.Name;
             bool paused = Volatile.Read(ref this.paused) != 0, on = settings.Enabled && !paused;
             // the System profile: the box's own commands even while the tab is in front (they send nothing to other
             // programs); a page with an inputs widget showing: nothing (it's for checking the box; 4.34.0p)
