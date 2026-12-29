@@ -89,11 +89,12 @@ internal sealed class BindingsWidget : LiveWidget
     public override void Draw(DrawingContext d, Rect r, LiveData data)
     {
         Card(d, r);
-        double pad = Math.Max(3, r.Height * 0.015), gap = Math.Max(2, r.Width * 0.006);
+        // (4.34.0ze) little room around the text: one size for every line, as big as the most lines in a box fit
+        double pad = 2, gap = 2;
         double colW = (r.Width - pad * 2) / 4, rowH = (r.Height - pad * 2) / 4;
-        // one size for every line: 4 lines (a named knob) fit a box's height
-        double size = Math.Clamp((rowH - gap * 2 - 6) / 4 / 1.33, 7, 24);
-        double lineH = size * 1.33;
+        int most = Controls.Max(c => c.Inputs.Length + (data.Names.TryGetValue(c.Id, out var n) && !string.IsNullOrWhiteSpace(n) ? 1 : 0));
+        double size = Math.Clamp((rowH - gap - 4) / most / 1.12, 7, 30);
+        double lineH = size * 1.12;
         for (int k = 0; k < Controls.Length && k < 16; k++)
         {
             var c = Controls[k];
@@ -111,12 +112,15 @@ internal sealed class BindingsWidget : LiveWidget
             double y = box.Y + (box.Height - lines.Count * lineH) / 2;
             foreach (var (text, face, colour) in lines)
             {
-                var t = Text(text, size, face, colour);
-                t.MaxTextWidth = Math.Max(1, box.Width - 6);
+                // a long line a little smaller to fit (to 70%), only then cut short with …
+                double sz = size, room = box.Width - 4;
+                while (sz > size * 0.7 && Text(text, sz, face, colour).WidthIncludingTrailingWhitespace > room) sz -= 0.5;
+                var t = Text(text, sz, face, colour);
+                t.MaxTextWidth = Math.Max(1, room);
                 t.MaxLineCount = 1;
                 t.Trimming = TextTrimming.CharacterEllipsis;
                 t.TextAlignment = TextAlignment.Center;
-                d.DrawText(t, new Point(box.X + 3, y + (lineH - t.Height) / 2));
+                d.DrawText(t, new Point(box.X + 2, y + (lineH - t.Height) / 2));
                 y += lineH;
             }
         }

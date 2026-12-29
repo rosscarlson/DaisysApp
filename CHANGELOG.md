@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0ze** (local)
+- **Gaming → ButtonBox:** the binding map widget and the screen's Bindings widget have less room around the text, so
+  the text is larger in the same boxes (on the screen: as large as the most lines in a box allow).
+
 **4.34.0zd** (local)
 - **Gaming → ButtonBox:** the screen's **Bindings** widget is drawn like the desktop binding map: each switch and knob
   a box with your name for it (if any) and what each part does (its Description, or a linked shortcut's words; "—"),

@@ -100,26 +100,32 @@ internal sealed class BindingMapWidget : Widget
             string shown = p.NameOf(c);
             if (shown != c.Name)
             {
-                var name = new TextBlock { Text = shown, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) };
+                // (4.34.0ze) bigger text, lines close together: less room around it in the same box
+                var name = new TextBlock { Text = shown, FontSize = 15, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center,
+                    LineStackingStrategy = LineStackingStrategy.BlockLineHeight, LineHeight = 17 };
                 name.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
-                cell.Children.Add(name);
+                cell.Children.Add(Fit(name));
             }
             foreach (var i in c.Inputs)
             {
                 // (4.34.0v) only its Description, centred, no arrows; "—" without one
                 string what = Binding.Display(p, i);
-                var t = new TextBlock { Text = what, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center,
+                var t = new TextBlock { Text = what, FontSize = 14.5, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center,
+                    LineStackingStrategy = LineStackingStrategy.BlockLineHeight, LineHeight = 16.5,
                     Tag = what == "—" ? "TextSecondaryBrush" : "TextBrush" };
                 Light(t, false);
                 lines[i.Id] = t;
-                cell.Children.Add(t);
+                cell.Children.Add(Fit(t));
             }
-            var box = new Border { Child = cell, Padding = new Thickness(3, 3, 3, 3), Margin = new Thickness(1.5), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Height = CellH - 4 };
+            var box = new Border { Child = cell, Padding = new Thickness(2, 1, 2, 1), Margin = new Thickness(1), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Height = CellH - 2 };
             box.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
             boxes[c.Id] = (box, c);
             grid.Children.Add(box);
         }
     }
+
+    /// <summary>(4.34.0ze) A line made smaller to fit its box when it's long (never larger).</summary>
+    private static Viewbox Fit(TextBlock t) => new() { Child = t, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, MaxWidth = CellW - 8 };
 
     private void Tick()
     {
