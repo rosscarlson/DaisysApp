@@ -122,6 +122,8 @@ internal sealed class LiveScreen : IDisposable
         public bool Drawn;
         /// <summary>(4.33.0n) Why it has nothing to show (null: it has).</summary>
         public string? Problem;
+        /// <summary>(4.34.0r) Its problem is only standby (the game running, nothing for it now).</summary>
+        public bool Idle;
     }
 
     private void Loop()
@@ -134,7 +136,8 @@ internal sealed class LiveScreen : IDisposable
         long hwAt = 0, second = Environment.TickCount64;
         int connection = -1, bytes = 0;
         long fallbackAt = 0;
-        bool repaint = false, pageError = false;
+        bool repaint = false;
+        int pageError = 0;  // the whole page as one icon: 0 no, 1 the error icon, 2 standby (4.34.0r)
         while (!stop)
         {
             try
@@ -157,7 +160,7 @@ internal sealed class LiveScreen : IDisposable
                 if (!ReferenceEquals(j, built))
                 {
                     items = Build(j.Screen);
-                    pageError = false;
+                    pageError = 0;
                     lock (bgraGate) Array.Clear(bgra);
                     Array.Clear(frame);
                     built = j;
@@ -224,9 +227,10 @@ internal sealed class LiveScreen : IDisposable
                 var widgets = items.Where(i => i.Placed.Kind != "header").ToList();
                 bool allBad = widgets.Count > 0 && widgets.All(i => i.Problem != null);
                 bool whole = false;
-                if (allBad) { ErrorPage(); whole = true; }
-                else if (pageError) { foreach (var i in items) Place(i); whole = true; }
-                pageError = allBad;
+                int state = !allBad ? 0 : widgets.All(i => i.Idle) ? 2 : 1;
+                if (state != 0) { ErrorPage(state == 2); whole = true; }
+                else if (pageError != 0) { foreach (var i in items) Place(i); whole = true; }
+                pageError = state;
                 Problems = widgets.Where(i => i.Problem != null)
                     .Select(i => (WidgetCatalog.Find(i.Placed.Kind)?.Name ?? i.Placed.Kind) + ": " + i.Problem).Distinct().ToList();
                 DrawMs = System.Diagnostics.Stopwatch.GetElapsedTime(drawStart).TotalMilliseconds;
@@ -301,6 +305,7 @@ internal sealed class LiveScreen : IDisposable
         {
             d.DrawRectangle(Brushes.Black, null, new Rect(0, 0, a.Width, a.Height));
             i.Problem = WDraw.Show(i.Widget, d, new Rect(0, 0, a.Width, a.Height), data);
+            i.Idle = WDraw.LastIdle;
         }
         i.Bitmap.Clear();
         i.Bitmap.Render(visual);
@@ -309,29 +314,32 @@ internal sealed class LiveScreen : IDisposable
     }
 
     // (4.33.0n) the whole page as the error icon (BGRA), made once
-    private int[]? errorPage;
+    private int[]? errorPage, idlePage;
 
-    /// <summary>Puts the page-sized error icon on the page (both copies).</summary>
-    private void ErrorPage()
+    /// <summary>Puts the page-sized error icon (or the standby icon, 4.34.0r) on the page (both copies).</summary>
+    private void ErrorPage(bool standby = false)
     {
-        if (errorPage == null)
+        ref int[]? page = ref standby ? ref idlePage : ref errorPage;
+        if (page == null)
         {
             var v = new DrawingVisual();
             using (var d = v.RenderOpen())
             {
                 d.DrawRectangle(Brushes.Black, null, new Rect(0, 0, W, H));
-                WDraw.ErrorIcon(d, new Point(W / 2.0, H / 2.0), 44);
+                if (standby) WDraw.StandbyIcon(d, new Point(W / 2.0, H / 2.0), 44);
+                else WDraw.ErrorIcon(d, new Point(W / 2.0, H / 2.0), 44);
             }
             var bmp = new RenderTargetBitmap(W, H, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(v);
             var px = new int[W * H];
             bmp.CopyPixels(px, W * 4, 0);
-            errorPage = px;
+            page = px;
         }
-        lock (bgraGate) Array.Copy(errorPage, bgra, W * H);
+        var src = page;
+        lock (bgraGate) Array.Copy(src, bgra, W * H);
         for (int k = 0; k < W * H; k++)
         {
-            int c = errorPage[k];
+            int c = src[k];
             frame[k] = (ushort)((c >> 8 & 0xF800) | (c >> 5 & 0x07E0) | (c >> 3 & 0x001F));
         }
     }

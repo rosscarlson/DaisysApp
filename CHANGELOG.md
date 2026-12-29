@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0r** (local)
+- **Gaming → ButtonBox:** a Star Citizen widget with nothing to show while the game is running (loading, in the
+  menus, not at a ship's controls) shows a blue standby icon (a ring with a dot) instead of the red error icon; red
+  is kept for the game not running or not reachable. Why is still shown in the tab.
+
 **4.34.0q** (local)
 - **Gaming → Devices:** programs closed to force an order have a **Restart** button each, and **Restart All**: started
   again as they were (the same options and folder, as administrator only if they were). × leaves them closed. A Windows

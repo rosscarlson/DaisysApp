@@ -185,25 +185,44 @@ internal static class WDraw
 
     // (4.33.0n) why the widget being drawn has nothing to show (one widget at a time on each thread)
     [ThreadStatic] private static string? problem;
+    // (4.34.0r) the game is running, the widget just has nothing to show yet (not in a ship…): the standby icon
+    [ThreadStatic] private static bool idle;
 
     /// <summary>The widget has nothing to show (no data): it's drawn as the red error icon only, and
     /// <paramref name="s"/> (why) is shown in the module's tab, not on the box (4.33.0n; it was text on the widget).</summary>
     public static void Note(DrawingContext d, Rect r, string s) => problem ??= s;
+
+    /// <summary>(4.34.0r) The game is running but the widget has nothing to show now (loading, in the menus, not at a
+    /// ship's controls): drawn as the blue standby icon, <paramref name="s"/> shown in the tab.</summary>
+    public static void Standby(DrawingContext d, Rect r, string s)
+    {
+        if (problem != null) return;
+        problem = s;
+        idle = true;
+    }
+
+    /// <summary>(4.34.0r) Whether the last widget <see cref="Show"/> drew was on standby (not an error).</summary>
+    [ThreadStatic] public static bool LastIdle;
 
     /// <summary>(4.33.0n) Draws a widget: as it draws itself, or, when it has nothing to show (<see cref="Note"/>),
     /// black with the red error icon in its middle; why, or null.</summary>
     public static string? Show(LiveWidget w, DrawingContext d, Rect r, LiveData data)
     {
         problem = null;
+        idle = false;
         var g = new DrawingGroup();
         using (var gd = g.Open()) w.Draw(gd, r, data);
         string? why = problem;
+        LastIdle = why != null && idle;
         problem = null;
+        idle = false;
         if (why == null) d.DrawDrawing(g);
         else
         {
             d.DrawRectangle(Brushes.Black, null, r);
-            ErrorIcon(d, new Point(r.X + r.Width / 2, r.Y + r.Height / 2), Math.Clamp(Math.Min(r.Width, r.Height) * 0.16, 9, 40));
+            var c = new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
+            double radius = Math.Clamp(Math.Min(r.Width, r.Height) * 0.16, 9, 40);
+            if (LastIdle) StandbyIcon(d, c, radius); else ErrorIcon(d, c, radius);
         }
         return why;
     }
@@ -216,6 +235,14 @@ internal static class WDraw
         double bar = Math.Max(2, radius * 0.17);
         d.DrawRoundedRectangle(B(Red), null, new Rect(c.X - bar / 2, c.Y - radius * 0.52, bar, radius * 0.66), bar / 2, bar / 2);
         d.DrawEllipse(B(Red), null, new Point(c.X, c.Y + radius * 0.42), bar * 0.62, bar * 0.62);
+    }
+
+    /// <summary>(4.34.0r) The standby icon: a cyan ring on a dark cyan tint, a cyan dot in its middle.</summary>
+    public static void StandbyIcon(DrawingContext d, Point c, double radius)
+    {
+        double w = Math.Max(1.5, radius * 0.1);
+        d.DrawEllipse(B(Over(Cyan, 0.22)), P(Cyan, w), c, radius - w / 2, radius - w / 2);
+        d.DrawEllipse(B(Cyan), null, c, radius * 0.22, radius * 0.22);
     }
 
     /// <summary>A quiet note in an area of a widget that's otherwise showing (an empty list: "No weapons").</summary>

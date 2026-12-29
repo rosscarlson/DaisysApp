@@ -23,7 +23,12 @@ internal abstract class ScWidget : LiveWidget
     protected ScReading? Begin(DrawingContext d, Rect r, LiveData data, string title, out double top)
     {
         top = Titled(d, r, title);
-        if (Why(data) is { } why) { Note(d, r, why); return null; }
+        if (Why(data) is { } why)
+        {
+            // (4.34.0r) the game sending, the widget just not for now (loading, menus, on foot): standby, not an error
+            if (data.Sc != null) Standby(d, r, why); else Note(d, r, why);
+            return null;
+        }
         return data.Sc;
     }
 
