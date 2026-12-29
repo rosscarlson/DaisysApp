@@ -68,6 +68,8 @@ Read only when working in this folder. Keep it short.
 - **4.34.0z:** `ButtonBoxSettings.ShownPages` (profile → [button, sub]; TouchSync `Restore` on a profile coming into use,
   `Remember` in `Show`/tpage); face right-click `FillMenu` (Copy/Paste via static `copied`, Clear, MakeJoystick;
   links via Core `BoxInputs.Link`). Not tried in DA.
+- **4.34.0zb–zf:** `BoxProfile.MapOn` (Enable Widget chip, `MapToggle`; `SyncMap` after every Active change); the screen's
+  Bindings widget draws `TouchSync.DisplayKey` words; `KnobSync.Showing` from firmware 2.0's `showing` → `ShowKnobPage`.
 - **DaisysDev testing:** `%TEMP%\bbtest\uia.ps1` (-Path, -Click, -Shot), `scripts/mouse.ps1 X Y` and
   `scripts/drag.ps1` for real clicks (the face's push buttons ignore UIA; a notice banner shifts the layout ~65 px).
   Copy the built module dll/pdb into `%TEMP%\DaisysDev\modules\ButtonBox`; the window takes ~25 s to appear.
