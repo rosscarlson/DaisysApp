@@ -394,7 +394,9 @@ internal sealed class DevicesView : Grid
         {
             restoreForce.Visibility = restoreNote != null ? Visibility.Visible : Visibility.Collapsed;
             buttons.Add(restoreForce);
-            if (p == settings.Active && mixed.Count == 0) buttons.Add(ConfirmButton.Make(F("Update {0}", p.Name), () => hub.SaveProfile(p.Name), F("{0} takes the order as it is now", p.Name)));
+            if (p == settings.Active)
+                buttons.Add(ConfirmButton.Make(F("Update {0}", p.Name), () => { restoreNote = null; hub.SaveProfile(p.Name); },
+                    F("{0} takes the order as it is now", p.Name) + (mixed.Count > 0 ? "\n" + T("A game that can't find the wheel needs it set up again") : "")));
             var make = Ui.IconButton(Restore, F("Force {0} Order", p.Name), T("Puts the devices in this profile's order. Each one moved drops out for a few seconds"), () => RestoreProfile(p), accent: true);
             make.IsEnabled = !applying;
             buttons.Add(make);
@@ -424,7 +426,7 @@ internal sealed class DevicesView : Grid
         {
             var note = Ui.Note(F("{0}: Windows mixed up its parts, so games may not find it", string.Join(", ", mixed.Select(r => r.Name).Distinct())), 10);
             note.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
-            note.ToolTip = T("Force puts them back in order");
+            note.ToolTip = T("Force puts them back in order, Update keeps them as they are");
             alertBody.Children.Add(note);
         }
         // the numbering that's wrong as a picture, one that's all right as a line over it

@@ -43,6 +43,9 @@ public sealed class KnownDevice
     /// <summary>Alert on Change: off, it has no alerts of its own (missing, new, moved) and isn't counted in the others'
     /// order; the others still alert if their numbers change.</summary>
     public bool Alert { get; set; } = true;
+    /// <summary>The order of its parts in Windows' list ("3 1 2") accepted with Update or Save as Profile (null: their own).
+    /// Every profile's: Windows has one list.</summary>
+    public string? Parts { get; set; }
 }
 
 /// <summary>A device's place in a profile.</summary>

@@ -113,7 +113,7 @@ internal static class JoyOrder
 /// the numbers kept for them set, and they're switched on lowest first, each taking the lowest number free. Not lasting:
 /// a device left off comes back with a replug or a restart. Arguments: the file to write what went wrong to, "force"
 /// (the programs keeping a device on are closed, "Closed: name (id)" lines) or "ask", "numbers" or "order", then
-/// instance|path|number|name, a device each.
+/// instance|path|number|name, a device each; for "order" also "Parts: path|3 1 2", a device's parts kept in that order.
 /// </summary>
 /// <remarks>
 /// "order" is DirectInput's order, the devices given in the order wanted. It's the order of Windows' list of HID
@@ -125,6 +125,7 @@ public sealed class ReorderTask : IModuleTask
     public const int Done = 0, Refused = 2, NotBack = 3, NoEffect = 4;
 
     internal const string Keys = @"System\CurrentControlSet\Control\MediaProperties\PrivateProperties\DirectInput";
+    internal const string PartsMark = "Parts: ";
     private const int NoUi = 4, Absolute = 1;
     private const int Settle = 1500;
 
@@ -134,9 +135,10 @@ public sealed class ReorderTask : IModuleTask
         bool force = args[1] == "force";
         var lines = new List<string>();
         bool order = args[2] == "order";
-        var moves = args.Skip(3).Select(a => a.Split('|', 4)).Select(p => (Move: new JoyOrder.Move(Guid.Parse(p[0]), p[1], int.Parse(p[2])), Name: p.Length > 3 ? p[3] : p[1]))
+        var kept = args.Skip(3).Where(a => a.StartsWith(PartsMark)).Select(a => a[PartsMark.Length..].Split('|')).ToDictionary(p => p[0], p => p[1], StringComparer.OrdinalIgnoreCase);
+        var moves = args.Skip(3).Where(a => !a.StartsWith(PartsMark)).Select(a => a.Split('|', 4)).Select(p => (Move: new JoyOrder.Move(Guid.Parse(p[0]), p[1], int.Parse(p[2])), Name: p.Length > 3 ? p[3] : p[1]))
             .Where(m => m.Move.Path.StartsWith(@"HID\", StringComparison.OrdinalIgnoreCase) && (order || m.Move.Id is >= 0 and < 16)).ToList();
-        if (order) return Order(moves, force, report, lines);
+        if (order) return Order(moves, kept, force, report, lines);
         moves = moves.OrderBy(m => m.Move.Id).ToList();
         var off = new List<(string Name, int Node)>();
         var since = DateTime.Now.AddSeconds(-1);
@@ -193,7 +195,7 @@ public sealed class ReorderTask : IModuleTask
 
     /// <summary>DirectInput's order (the remarks above). Only one device is off at a time, and it stops at the first that
     /// can't be, or if Windows doesn't put it last after all.</summary>
-    private static int Order(List<(JoyOrder.Move Move, string Name)> wanted, bool force, string report, List<string> lines)
+    private static int Order(List<(JoyOrder.Move Move, string Name)> wanted, Dictionary<string, string> kept, bool force, string report, List<string> lines)
     {
         var since = DateTime.Now.AddSeconds(-1);
         int result = Done;
@@ -201,7 +203,7 @@ public sealed class ReorderTask : IModuleTask
         {
             var names = wanted.ToDictionary(w => w.Move.Path, w => w.Name, StringComparer.OrdinalIgnoreCase);
             var before = HidList();
-            var all = OrderPlan.WithParts(wanted.Select(w => w.Move.Path).ToList(), before);
+            var all = OrderPlan.WithParts(wanted.Select(w => w.Move.Path).ToList(), before, kept);
             for (int i = 0; i < all.Count; i++)
                 if (!names.ContainsKey(all[i])) names[all[i]] = $"{System.Text.RegularExpressions.Regex.Match(all[i], @"(?<=\\)[^\\]+").Value} (part)";
             var todo = OrderPlan.ToEnd(all, before);

@@ -2,6 +2,9 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.34.0x (Gaming → Devices → Update with a wheel's parts mixed up):** on the rig: **Update Flight** (Confirm?) → the card
+  says Everything in place and stays so after a restart of the app; Racing is fine too. After a PC restart: still, or the
+  card says the parts are mixed up again (Windows put them back): Update once more.
 - **4.34.0q (Gaming → Devices → restart closed programs; the Fanatec's parts):** on the rig the card says the FANATEC
   Wheel's parts are mixed up: Force Racing Order (Close Programs for SimHub) → Col03 and TinyUSB HID drop out, the wheel is
   joystick 3 again, ForzaWheel and games find it; **Restart SimHubWPF** starts SimHub as administrator, as it was.

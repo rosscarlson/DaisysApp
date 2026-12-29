@@ -50,6 +50,11 @@ on a switch, if the user wants it.
 trash can, or a double-click on the name (an inline TextBox, as a device's rename); `RenameProfile` refuses empty or
 another's name (the edit just closes) and moves `Profile` with it. Tested by UIA (`da-devprofiles-tmp\rename.ps1`).
 
+**4.34.0x (2026-12-28, "no way to accept this"):** Update was hidden while a wheel's parts were mixed up. Now it (and Save as
+Profile) accepts them: `KnownDevice.Parts` = the order of the collections in the HID list ("3 1 2"; null = their own), what
+`Mixed` compares with and `WithParts` keeps (passed to the task as "Parts: path|3 1 2"). If Windows goes back to the parts'
+own order later, that alerts too, and Update accepts it. `ApplyOrder`'s own save doesn't accept them.
+
 **4.34.0q (2026-12-28, restart what Force closed; a wheel's parts):** `ClosedPrograms.cs`: before a kill the elevated task
 keeps file, arguments, folder and elevation ("Program: {json}" in the report); `Start` runs it as it was (runas, plain, or
 Explorer's token when only the app is elevated); services, Store apps and helpers of a running program are greyed.

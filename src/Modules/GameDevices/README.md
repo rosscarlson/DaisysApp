@@ -80,7 +80,9 @@ Windows says afterwards is what counts, and a problem is said in the card.
 - **The numbers** go as below.
 - Devices that aren't in the profile go after its own.
 - A device with several parts (a Fanatec wheel is three) moves with all of them, in their own order: Windows gives out the
-  ids games know a wheel by in that order. If they're mixed up, the card says so, and Force puts them right.
+  ids games know a wheel by in that order. If they're mixed up, the card says so: Force puts
+  them right, **Update** accepts them as they are (for every profile; Force then keeps them so). A game that can't find
+  the wheel after that needs it set up again.
 - A program with a device open stops it, and is named; tick **Close Programs** and press it again to close such programs.
 - What was closed is listed in the card: **Restart** *program* or **Restart All** starts it again as it was (its options
   and folder, as administrator only if it was), × leaves it closed. One that can't be started from here (a Windows service,

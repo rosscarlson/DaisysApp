@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0x** (local)
+- **Gaming → Devices:** **Update** *profile* is there too when a wheel's parts are mixed up: it accepts them as they are,
+  for every profile, and Force keeps them so. If Windows changes them again, the card says so.
+
 **4.34.0w** (local)
 - **Gaming → ButtonBox:** an input linked to another module's shortcut has a pencil beside its link: its
   **Description**, shown on the round knob, the binding map widget and the screen's header in place of the

@@ -264,17 +264,39 @@ internal sealed class DevicesHub : IDisposable
     }
 
     /// <summary>The devices (by key) whose parts Windows has out of their own order, so games know the wrong part by the
-    /// id they saved. Force puts them right.</summary>
+    /// id they saved. Force puts them right, saving a profile accepts them (<see cref="KnownDevice.Parts"/>).</summary>
     private HashSet<string> mixed = new();
 
     public bool IsMixed(string key) => mixed.Contains(key);
 
-    private static HashSet<string> Mixed(List<ControllerInfo> list)
+    /// <summary>The order accepted for the parts of the devices that have one, by path.</summary>
+    private Dictionary<string, string> KeptParts(IEnumerable<ControllerInfo> list)
     {
-        if (FakeDevices.On) return FakeDevices.Mixed;
+        var kept = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in list)
+            if (c.Path.Length > 0 && settings.Known.FirstOrDefault(k => k.Key == c.Instance.ToString())?.Parts is { } parts) kept[JoyOrder.InstanceId(c.Path)] = parts;
+        return kept;
+    }
+
+    /// <summary>The parts of what's plugged in are fine in the order Windows has them now.</summary>
+    private void AcceptParts()
+    {
+        if (mixed.Count == 0) return;
+        var hid = FakeDevices.On ? new() : ReorderTask.HidList();
+        foreach (var d in devices.Where(d => d.Info != null && mixed.Contains(d.Key)))
+        {
+            d.Known.Parts = FakeDevices.On ? "2 1" : OrderPlan.Parts(JoyOrder.InstanceId(d.Info!.Path), hid);
+            Logging.Log.Here.Info($"{d.Name}: its parts accepted as they are ({d.Known.Parts ?? "their own order"})");
+        }
+        mixed = new();
+    }
+
+    private HashSet<string> Mixed(List<ControllerInfo> list)
+    {
+        if (FakeDevices.On) return FakeDevices.Mixed.Where(key => settings.Known.All(k => k.Key != key || k.Parts == null)).ToHashSet();
         try
         {
-            var wrong = OrderPlan.Mixed(list.Where(c => c.Path.Length > 0).Select(c => JoyOrder.InstanceId(c.Path)), ReorderTask.HidList());
+            var wrong = OrderPlan.Mixed(list.Where(c => c.Path.Length > 0).Select(c => JoyOrder.InstanceId(c.Path)), ReorderTask.HidList(), KeptParts(list));
             return list.Where(c => wrong.Contains(JoyOrder.InstanceId(c.Path))).Select(c => c.Instance.ToString()).ToHashSet();
         }
         catch (Exception ex)
@@ -489,9 +511,10 @@ internal sealed class DevicesHub : IDisposable
             .First(n => settings.Profiles.All(p => !p.Name.Equals(n, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>What's plugged in now, in this order, saved as this profile (one with its name is replaced) and the one in
-    /// use: the alerts go.</summary>
-    public void SaveProfile(string name)
+    /// use: the alerts go. <paramref name="parts"/>: a wheel's parts that are mixed up are accepted too.</summary>
+    public void SaveProfile(string name, bool parts = true)
     {
+        if (parts) AcceptParts();
         name = string.IsNullOrWhiteSpace(name) ? NextName() : name.Trim();
         var connected = devices.Where(d => d.Connected).ToList();
         var p = settings.Profiles.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -598,7 +621,7 @@ internal sealed class DevicesHub : IDisposable
     public async Task<string?> ApplyOrder(IReadOnlyDictionary<string, int> numbers, bool force)
     {
         var problem = await Change(() => numbers, new(), force);
-        if (problem == null && settings.Alerts.Count > 0 && settings.Active is { } active && SameDevices(active)) SaveProfile(active.Name);
+        if (problem == null && settings.Alerts.Count > 0 && settings.Active is { } active && SameDevices(active)) SaveProfile(active.Name, parts: false);
         return problem;
     }
 
@@ -625,11 +648,12 @@ internal sealed class DevicesHub : IDisposable
             }
             else
             {
+                var parts = KeptParts(order.Select(d => d.Info!));
                 var inOrder = order.Select(d => new JoyOrder.Move(d.Info!.Instance, JoyOrder.InstanceId(d.Info.Path), 0)).ToList();
-                if (inOrder.Count > 0 && !await InOrder(inOrder)) problem = await Reorder("order", inOrder, force);
+                if (inOrder.Count > 0 && !await InOrder(inOrder, parts)) problem = await Reorder("order", inOrder, force, parts);
                 await FreeNumbers();
                 // (DirectInput can be a few seconds behind Windows)
-                for (int i = 0; problem == null && inOrder.Count > 0 && !await InOrder(inOrder); i++)
+                for (int i = 0; problem == null && inOrder.Count > 0 && !await InOrder(inOrder, parts); i++)
                 {
                     if (i == 6) { problem = T("Windows kept its own order"); break; }
                     await Task.Delay(1000);
@@ -689,22 +713,24 @@ internal sealed class DevicesHub : IDisposable
 
     /// <summary>Windows has these devices, with all their parts, in this order, and DirectInput lists them so. By their
     /// paths: the instance a device has goes by its place among the parts.</summary>
-    private static Task<bool> InOrder(List<JoyOrder.Move> wanted) => Task.Run(() =>
+    private static Task<bool> InOrder(List<JoyOrder.Move> wanted, Dictionary<string, string> kept) => Task.Run(() =>
     {
         var hid = ReorderTask.HidList();
-        var all = OrderPlan.WithParts(wanted.Select(m => m.Path).ToList(), hid);
-        return OrderPlan.ToEnd(all, hid).Count == 0
+        var all = OrderPlan.WithParts(wanted.Select(m => m.Path).ToList(), hid, kept);
+        // (a hidden part further up the list is no reason to move anything while the parts are in order)
+        return (OrderPlan.ToEnd(all, hid).Count == 0 || OrderPlan.InPlace(wanted.Select(m => m.Path).ToList(), hid, kept))
             && OrderPlan.ToEnd(all, GameControllers.ListAll().Select(c => JoyOrder.InstanceId(c.Path)).Where(p => p.Length > 0).ToList()).Count == 0;
     });
 
     /// <summary>Runs <see cref="ReorderTask"/> with every controller let go of. What went wrong, or null.</summary>
-    private async Task<string?> Reorder(string what, List<JoyOrder.Move> moves, bool force)
+    private async Task<string?> Reorder(string what, List<JoyOrder.Move> moves, bool force, Dictionary<string, string>? kept = null)
     {
         Reading();
         string report = Path.Combine(Path.GetTempPath(), $"DaisysApp-Reorder-{Environment.ProcessId}.txt");
         File.Delete(report);
         string Name(JoyOrder.Move m) => devices.FirstOrDefault(d => d.Info?.Instance == m.Instance)?.Name ?? m.Path;
-        var args = new[] { report, force ? "force" : "ask", what }.Concat(moves.Select(m => $"{m.Instance}|{m.Path}|{m.Id}|{Name(m)}"));
+        var args = new[] { report, force ? "force" : "ask", what }.Concat(moves.Select(m => $"{m.Instance}|{m.Path}|{m.Id}|{Name(m)}"))
+            .Concat((kept ?? new()).Select(k => $"{ReorderTask.PartsMark}{k.Key}|{k.Value}"));
         int? code;
         using (GameControllers.LetGo())
         {
