@@ -48,8 +48,9 @@ and a running game feels it. It needs neither the tab nor the window open.
 When it matches no profile, it's compared with the one that has the most nearly the same devices (plug in the racing
 set and it's Racing it's held against, whichever was in use before), and the card on top shows what changed:
 
-- **The picture**: **Now** on the left, the profile on the right, each in DirectInput's order with the joystick numbers. A
-  device that moved is red on the left, with a green arrow to its place on the right; a number that changed is red on
+- **The picture**: **Now** on the left, the profile on the right, each in the order of the joystick numbers. A device
+  that moved is red on the left, with a green arrow to where it is on the right; when it's DirectInput's order that
+  changed, its place in that is beside its name on both sides (**DirectInput 10** → **DirectInput 5**); a number that changed is red on
   the left, green on the right; grey lines are where they belong. Amber: **Not plugged in**, or **Not in** the profile.
   Only the devices that moved count, not the ones they moved past.
 - **Restore** *profile* puts them back ([below](#restore)).

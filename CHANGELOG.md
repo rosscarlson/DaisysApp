@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0j** (local)
+- **Gaming → Devices:** the picture of what changed is in the order of the joystick numbers, on both sides. A device that
+  moved in DirectInput's order has its place in it beside its name.
+
 **4.34.0i** (local)
 - **Gaming → ButtonBox:** a knob's settings have a **Reset Position** button beside its name: turn the real knob to
   its 0, click it, and the knob's pointer on the picture goes back to the top to match.

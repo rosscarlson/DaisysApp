@@ -385,16 +385,16 @@ internal sealed class DevicesHub : IDisposable
     }
 
     /// <summary>A device on one side of the tab's picture of what changed.</summary>
-    internal sealed record Row(string Key, string Name, int? Number, bool Moved, bool Renumbered, bool Other);
+    internal sealed record Row(string Key, string Name, int? Number, int Position, bool Moved, bool Renumbered, bool Other);
 
-    /// <summary>What's plugged in now and the profile in use, each in DirectInput's order (Other: not on the other side).</summary>
+    /// <summary>What's plugged in now and the profile in use, each by joystick number (Other: not on the other side).</summary>
     public (List<Row> Now, List<Row> Profile) Sides()
     {
         bool Is(string key, string what) => settings.Alerts.Any(a => a.Key == key && a.Id.StartsWith(what));
-        var slots = (settings.Active?.Slots ?? new()).Where(s => Alerting(s.Key)).OrderBy(s => s.Position).ToList();
-        var here = devices.Where(d => d.Connected && d.Known.Alert).OrderBy(d => d.Position).ToList();
-        return (here.Select(d => new Row(d.Key, d.Name, d.Number, Is(d.Key, "order:"), Is(d.Key, "number:"), slots.All(s => s.Key != d.Key))).ToList(),
-            slots.Select(s => new Row(s.Key, NameOf(s.Key), s.Number, Is(s.Key, "order:"), Is(s.Key, "number:"), here.All(d => d.Key != s.Key))).ToList());
+        var slots = (settings.Active?.Slots ?? new()).Where(s => Alerting(s.Key)).OrderBy(s => s.Number ?? int.MaxValue).ThenBy(s => s.Position).ToList();
+        var here = devices.Where(d => d.Connected && d.Known.Alert).OrderBy(d => d.Number ?? int.MaxValue).ThenBy(d => d.Position).ToList();
+        return (here.Select(d => new Row(d.Key, d.Name, d.Number, d.Position, Is(d.Key, "order:"), Is(d.Key, "number:"), slots.All(s => s.Key != d.Key))).ToList(),
+            slots.Select(s => new Row(s.Key, NameOf(s.Key), s.Number, s.Position, Is(s.Key, "order:"), Is(s.Key, "number:"), here.All(d => d.Key != s.Key))).ToList());
     }
 
     /// <summary>The device's Alert on Change is on (one not known: on).</summary>

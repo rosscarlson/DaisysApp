@@ -8,9 +8,9 @@ using DaisysApp.Shell;
 namespace DaisysApp.Applets.GameDevices;
 
 /// <summary>
-/// What changed, as a picture: what's plugged in now on the left, the profile on the right, each in DirectInput's order,
-/// a line from each device to its place there. Grey: where it belongs; red, with an arrow to green: it moved; amber: it's
-/// only on one side.
+/// What changed, as a picture: what's plugged in now on the left, the profile on the right, each by joystick
+/// number, a line from each device to its place there. Grey: where it belongs; red, with an arrow to green: it moved (in
+/// DirectInput's order: its place there is beside its name, as the number can be the same); amber: it's only on one side.
 /// </summary>
 internal sealed class ChangeMap : Grid
 {
@@ -32,8 +32,8 @@ internal sealed class ChangeMap : Grid
         var left = new StackPanel();
         var right = new StackPanel();
         var lines = new Canvas { Width = LinesW, IsHitTestVisible = false };
-        foreach (var r in now) left.Children.Add(Line(r, r.Moved || r.Renumbered ? "DangerBrush" : null, r.Other ? F("Not in {0}", name) : ""));
-        foreach (var r in profile) right.Children.Add(Line(r, r.Moved || r.Renumbered ? "SuccessBrush" : null, r.Other ? T("Not plugged in") : ""));
+        foreach (var r in now) left.Children.Add(Line(r, r.Moved || r.Renumbered ? "DangerBrush" : null, r.Other ? F("Not in {0}", name) : Place(r)));
+        foreach (var r in profile) right.Children.Add(Line(r, r.Moved || r.Renumbered ? "SuccessBrush" : null, r.Other ? T("Not plugged in") : Place(r)));
         // (the ones that moved last, over the rest)
         foreach (var (r, i) in now.Select((r, i) => (r, i)).OrderBy(x => x.r.Moved || x.r.Renumbered))
         {
@@ -45,6 +45,9 @@ internal sealed class ChangeMap : Grid
         Put(right, 1, 2);
     }
 
+    /// <summary>Its place in DirectInput's order, if that's what changed.</summary>
+    private static string Place(DevicesHub.Row r) => r.Moved ? F("DirectInput {0}", r.Position) : "";
+
     private static double Middle(int row) => row * (RowH + Gap) + RowH / 2;
 
     private void Put(UIElement e, int row, int column)
@@ -54,7 +57,7 @@ internal sealed class ChangeMap : Grid
         Children.Add(e);
     }
 
-    /// <summary>A device: its number, its name and, if it's only on this side, that.</summary>
+    /// <summary>A device: its number, its name and, if it's only on this side or moved, that.</summary>
     private static Border Line(DevicesHub.Row r, string? brush, string note)
     {
         var number = new TextBlock { Text = DevicesHub.Show(r.Number), FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -66,7 +69,9 @@ internal sealed class ChangeMap : Grid
         row.Children.Add(chip);
         if (note.Length > 0)
         {
-            var why = new TextBlock { Text = note, FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0), Foreground = Ui.Brush(TitleBadges.Amber) };
+            var why = new TextBlock { Text = note, FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
+            if (r.Other) why.Foreground = Ui.Brush(TitleBadges.Amber);
+            else why.SetResourceReference(TextBlock.ForegroundProperty, brush == "SuccessBrush" ? brush : "ErrorTextBrush");
             DockPanel.SetDock(why, Dock.Right);
             row.Children.Add(why);
         }

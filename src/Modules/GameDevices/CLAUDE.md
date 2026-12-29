@@ -18,7 +18,8 @@ seen on real hardware**: read `Reorder:` lines in the rig's log after the user's
 (no sticky ones); `Closest` picks the profile by devices, `picked` = the one restored while the same set is plugged in;
 `OrderPlan.Moved` = all but the longest common order. That day's case: numbers all right, only PXN-HB (new port) and TinyUSB
 moved. Tested off screen with fakes (`%TEMP%\da-devrestore-tmp`: `go.sh`; `DAISYSAPP_FAKE_ONLY=1`). Worktree
-`%TEMP%\da-devrestore`, branch `devices-restore`. Not done: restoring by itself at the start (offer).
+`%TEMP%\da-devrestore`, branch `devices-restore`. 4.34.0j (asked): the picture sorted by joystick number on both sides,
+the DirectInput place beside a moved device. Not done: restoring by itself at the start (offer).
 
 **4.31.1a (local, 2026-12-14; asked: a toggle left of Refresh, green while on, every input on Core's Status overlay
 with the device's name and axis/button, the Device Widget merged into it and removed; right-click to rename, a red
