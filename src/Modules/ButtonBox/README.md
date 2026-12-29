@@ -247,6 +247,7 @@ after the knob's `more` (firmware 1.5: its USB port drops what comes faster than
 | PC | `time <seconds>` | the PC's local time as if it were UTC, on connecting and every 10 minutes: the clock shown without the app (1.6) |
 | PC | `dir <1/-1>` | which way turning goes (1.3) |
 | PC | `bright <5-100>`, `screen off` / `screen on` | the backlight in percent (kept on the knob); off: backlight 0 and the panel asleep (1.7: sent only to 1.7 on) |
+| PC | `name <text>` | a switch or knob of the box was just used: its name (the profile's, else its own; ASCII) fades in over the page's icon, stays 3 s and fades out (1.8: sent only to 1.8 on) |
 | PC | `mode fn` / `mode home` | its functions (sent when a profile comes into use; home when it has none) or the profiles |
 | Knob | `pick <i>` | page i was pressed |
 | Knob | `fn <i>`, `turn <i> <-1/1>`, `home` | a function pressed, a dial's click left / right, HOME touched |

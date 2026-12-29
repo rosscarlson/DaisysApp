@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0g** (local)
+- **Gaming → ButtonBox: round knob firmware 1.8.** Using a switch or knob on the box shows its name (the one you gave
+  it in the profile, else "Knob 3") on the round knob, in place of the page's icon: it fades in, stays 3 seconds and
+  fades out. Flash it from the gear (Knob → Download).
+
 **4.34.0f** (local)
 - **Gaming → Devices → Restore:** when a restart or another USB port has shuffled your devices, one button puts them back
   as the profile has them: DirectInput's order as well as the joystick numbers. Every profile's row has it too.

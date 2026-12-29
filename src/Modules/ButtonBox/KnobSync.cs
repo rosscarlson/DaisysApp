@@ -16,7 +16,7 @@ namespace DaisysApp.Applets.ButtonBox;
 internal sealed class KnobSync : IDisposable
 {
     /// <summary>The firmware in the module's folder (<c>Firmware\knob.bin</c>, the ButtonBox repo's <c>firmware/knob</c>).</summary>
-    public const string BundledFirmware = "1.7";
+    public const string BundledFirmware = "1.8";
 
     private static readonly Logging.Logger log = Logging.Log.Here;
 
@@ -49,6 +49,16 @@ internal sealed class KnobSync : IDisposable
 
     /// <summary>Settings changed (which way it turns): sent again.</summary>
     public void Resend() => Push();
+
+    /// <summary>(4.34.0g) What was just pressed on the box, by its name: the knob fades it in over the page's icon for
+    /// 3 seconds (firmware 1.8 on; an older one would answer it as a command). Letters the knob's fonts don't have are
+    /// left out.</summary>
+    public void ShowName(string name)
+    {
+        if (!Version.TryParse(Link.Firmware, out var v) || v < new Version(1, 8)) return;
+        var text = new string(name.Where(ch => ch >= ' ' && ch <= '~').ToArray()).Trim();
+        if (text.Length > 0) Link.Send("name " + (text.Length > 60 ? text[..60] : text));
+    }
 
     /// <summary>The profiles (in order), the one in use, or what's on a page changed.</summary>
     public void Update(IEnumerable<BoxProfile> profiles)

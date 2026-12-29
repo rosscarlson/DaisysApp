@@ -48,6 +48,10 @@ internal sealed class BoxEngine : IDisposable
     /// <summary>(4.33.0b) One of the box's commands was done (":brighter"…), on the UI thread.</summary>
     public event Action<string>? Commanded;
 
+    /// <summary>(4.34.0g) A switch or knob was pressed or turned: its name in the profile in use (the user's, else its
+    /// own), on the link's thread.</summary>
+    public event Action<string>? Named;
+
     /// <summary>(4.33.0b) The System profile's Tools page is showing: its inputs do what they're set to there (and
     /// nothing on its other pages).</summary>
     public bool ToolsShown
@@ -97,6 +101,7 @@ internal sealed class BoxEngine : IDisposable
             if (down && BoxLayout.IsTurn(id)) detents.AddOrUpdate(id[..^(id.EndsWith("Left") ? 4 : 5)], id.EndsWith("Right") ? 1 : -1, (_, n) => n + (id.EndsWith("Right") ? 1 : -1));
             // (4.33.0b) to anything linked to it directly (another module's shortcut: Core's BoxInputs)
             Shared.Hotkeys.BoxInputs.Raise(id, down);
+            if (down && Named != null && BoxLayout.ControlOf(id) is { Kind: not ControlKind.Button } c && Active() is { } p) Named(p.NameOf(c));
             events.Enqueue((id, down));
             wake.Set();
         };
