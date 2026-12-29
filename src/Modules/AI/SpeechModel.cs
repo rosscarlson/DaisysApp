@@ -12,7 +12,7 @@ using SherpaOnnx;
 namespace DaisysApp.Applets.AI;
 
 /// <summary>
-/// Speech to text on this PC (since 4.35.1d): NVIDIA's Parakeet TDT 0.6B v2 (English, CC-BY-4.0) in sherpa-onnx's 8-bit
+/// Speech to text on this PC (since 4.35.1e): NVIDIA's Parakeet TDT 0.6B v2 (English, CC-BY-4.0) in sherpa-onnx's 8-bit
 /// export, downloaded the first time it's needed (660 MB). It runs in a second copy of the app (<see cref="SpeechTask"/>):
 /// its memory goes when it isn't used, a crash in it can't take the sessions down, and its ONNX Runtime can't clash with
 /// another module's. Safe from any thread.

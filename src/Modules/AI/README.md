@@ -319,7 +319,7 @@ Each tab is a session with one AI.
   and a second one ends it. It records from the app's input (Settings → General → Audio; Windows' default microphone
   unless one's picked there). If nothing is heard, nothing is sent; if there was no sound at all, a line names the microphone.
   **The words are sent as heard, with no chance to fix them**: for something that matters, type it.
-- **The speech model** (`SpeechModel.cs`, since 4.35.1d; 🎤's and [DI](#di)'s) is NVIDIA's Parakeet TDT 0.6B v2, on this PC:
+- **The speech model** (`SpeechModel.cs`, since 4.35.1e; 🎤's and [DI](#di)'s) is NVIDIA's Parakeet TDT 0.6B v2, on this PC:
   no sound is uploaded, only the text goes to the AI. It's downloaded once, the first time it's needed (660 MB, into
   `%LOCALAPPDATA%\DaisysApp\Speech`), and runs on the processor in a second DaisysApp.exe with about 0.8 GB of memory, which
   ends after 10 minutes without use. A question takes about half a second. It knows only English: with Windows in another

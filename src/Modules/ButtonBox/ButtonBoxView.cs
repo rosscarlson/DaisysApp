@@ -1734,10 +1734,11 @@ internal sealed class ButtonBoxView : UserControl
         p.Inputs.TryGetValue(i.Id, out var action);
         // the System profile: no joystick buttons (its Tools page's inputs only)
         if (p.IsSystem && action == null) action = new J2KAction { Kind = ActionKind.Profile, Profile = ":brighter" };
-        // a new one: the input's own joystick button; and for keys (from nothing or a joystick button) the press that
-        // suits it: a button repeats while held, a knob's click taps
-        action = action?.Clone() ?? new J2KAction { Kind = ActionKind.Joystick, Joystick = 1, JoyButton = BoxLayout.Inputs.ToList().FindIndex(x => x.Id == i.Id) + 1 };
-        if (action.Kind == ActionKind.Joystick)
+        // a new one: keys (since 4.35.1d; the input's own joystick button before, still the number offered there); and for
+        // keys (from nothing or a joystick button) the press that suits it: a button repeats while held, a knob's click taps
+        bool isNew = action == null;
+        action = action?.Clone() ?? new J2KAction { Joystick = 1, JoyButton = BoxLayout.Inputs.ToList().FindIndex(x => x.Id == i.Id) + 1 };
+        if (isNew || action.Kind == ActionKind.Joystick)
             action.Mode = BoxLayout.IsTurn(i.Id) ? PressMode.Tap : i.Id.StartsWith("Button") ? PressMode.Repeat : PressMode.Hold;
         int joysticks = p.IsSystem ? 0 : engine.Link.Port != null ? engine.Link.Joysticks : 4;
         var w = new BindingWindow(BoxLayout.Describe(i.Id), action, profiles.Select(x => x.Name), Choice, joysticks: joysticks, commands: BoxEngine.Commands)

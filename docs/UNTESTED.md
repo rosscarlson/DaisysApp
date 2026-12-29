@@ -2,9 +2,11 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
-- **4.35.1d (the speech model):** open DI: it counts the download once (660 MB), then Ready; click, "can you hear me", click →
+- **4.35.1e (the speech model):** open DI: it counts the download once (660 MB), then Ready; click, "can you hear me", click →
   the right words beside the flower. While it listens it names the microphone: is it yours? If words are still wrong, the AI log's
   `Dictation:` line has the microphone and level. Checked with synthesised voices (clean, noisy, very quiet), not with a person's voice.
+- **4.35.1d (Press a media key):** ButtonBox, Button2Key or Button2Key Remote → Change… → Press a media key → Play /
+  pause: a real button plays and pauses the music; Volume up steps once for a quick press and keeps going while held.
 - **4.35.1c (AI → DI, the 🌼 button):** tried in a copy of the app: a real click listens and the next one stops, F24 bound to
   Talk / Mute, the gear and its window, real answers with web search on the whiteboard (list, table, links, a picture).
   Not tried: a question really spoken into a microphone, the answer heard aloud (tested muted), over a game (Star Citizen

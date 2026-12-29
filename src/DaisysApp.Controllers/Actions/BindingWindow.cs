@@ -8,18 +8,25 @@ namespace DaisysApp.Controllers;
 /// <summary>What one input does: keys (held, tapped, repeated or toggled, and other keys for a long press), mouse
 /// movement, a program to run, or a profile to switch to. <see cref="Result"/> is null for "nothing". Button2Key Remote
 /// (linked into its project) uses it for its buttons, with <paramref name="switchTexts"/> making the last choice "Show a
-/// ButtScreen", and <c>joysticks</c> adding "Press a joystick button" (a button box's own joysticks) first.</summary>
+/// ButtScreen", and <c>joysticks</c> adding "Press a joystick button" (a button box's own joysticks) second.</summary>
 public sealed class BindingWindow : Window
 {
     private readonly J2KAction a;
     private readonly ComboBox kind = new() { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly StackPanel keysPanel = new(), macroPanel = new(), mousePanel = new(), runPanel = new(), profilePanel = new(), joyPanel = new();
+    private readonly StackPanel keysPanel = new(), macroPanel = new(), mousePanel = new(), runPanel = new(), profilePanel = new(), joyPanel = new(), mediaPanel = new();
     // the "What it does" list, in its order (the last entry, after these, is "Nothing")
-    private readonly List<ActionKind> kinds = new() { ActionKind.Keys, ActionKind.Macro, ActionKind.Mouse, ActionKind.Run, ActionKind.Profile };
+    private readonly List<ActionKind> kinds = new() { ActionKind.Keys, MediaKey, ActionKind.Macro, ActionKind.Mouse, ActionKind.Run, ActionKind.Profile };
+    /// <summary>"Press a media key", this window's own choice: saved as Keys with that one key, so whatever reads or
+    /// presses an action needs nothing new.</summary>
+    private const ActionKind MediaKey = (ActionKind)100;
+    private readonly ComboBox media = new() { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly CheckBox mediaRepeat = new() { Content = T("Repeat while it's held") };
+    private static readonly List<KeyDef> mediaKeys = KeyCatalog.All.Where(k => k.Group == KeyGroup.Media).ToList();
     private readonly StackPanel stepList = new();
     private readonly ScrollViewer stepScroll = new() { MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private List<MacroStep> steps = new();
     private int macroHold;
+    private readonly bool mediaRepeated;
     private KeyPicker? firstPicker;
     private readonly CheckBox sameGap = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox mode = new() { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
@@ -42,7 +49,7 @@ public sealed class BindingWindow : Window
     /// <param name="switchTexts">The Switch profile choice's own words (its name in the list, its label and its hint), when
     /// it switches something else.</param>
     /// <param name="joysticks">How many joysticks the device has (the button box's): above 0 offers "Press a joystick
-    /// button" first.</param>
+    /// button" second.</param>
     /// <param name="commands">The device's own commands, offered beside switching profile under its choice (a "Does"
     /// list: Select profile, then these); one picked is kept as the action's Profile (its Value, which no profile's name
     /// can be).</param>
@@ -63,13 +70,16 @@ public sealed class BindingWindow : Window
         var panel = new StackPanel { Margin = new Thickness(20) };
         panel.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12), TextTrimming = TextTrimming.CharacterEllipsis });
 
+        foreach (var s in new[] { T("Press keys"), T("Press a media key"), T("Play a macro (keys in order)"), T("Move the mouse"), T("Run a program"), switchTexts?.Choice ?? T("Switch profile"), T("Nothing") }) kind.Items.Add(s);
         if (joysticks > 0)
         {
-            kinds.Insert(0, ActionKind.Joystick);
-            kind.Items.Add(T("Press a joystick button"));
+            kinds.Insert(1, ActionKind.Joystick);
+            kind.Items.Insert(1, T("Press a joystick button"));
         }
-        foreach (var s in new[] { T("Press keys"), T("Play a macro (keys in order)"), T("Move the mouse"), T("Run a program"), switchTexts?.Choice ?? T("Switch profile"), T("Nothing") }) kind.Items.Add(s);
-        kind.SelectedIndex = action == null || action.IsEmpty && action.Kind == ActionKind.Keys ? 0 : kinds.IndexOf(a.Kind);
+        // one media key, tapped or repeated, is the media choice's own (anything more to it stays under Press keys)
+        int mediaKey = a.Keys.Count == 1 ? mediaKeys.FindIndex(k => k.Id.Equals(a.Keys[0], StringComparison.OrdinalIgnoreCase)) : -1;
+        bool isMedia = a.Kind == ActionKind.Keys && mediaKey >= 0 && a.LongMs <= 0 && a.Mode is (PressMode.Tap or PressMode.Repeat);
+        kind.SelectedIndex = action == null || action.IsEmpty && action.Kind == ActionKind.Keys ? 0 : kinds.IndexOf(isMedia ? MediaKey : a.Kind);
         description.Text = a.Description ?? "";
         description.ToolTip = T("Optional: shown on the box's screen while it's pressed (empty: nothing)");
         System.Windows.Automation.AutomationProperties.SetName(description, T("Description"));
@@ -130,6 +140,17 @@ public sealed class BindingWindow : Window
         longPress.Unchecked += (_, _) => { a.LongMs = 0; Update(); };
         mode.SelectionChanged += (_, _) => { a.Mode = (PressMode)Math.Max(mode.SelectedIndex, 0); Update(); };
         panel.Children.Add(keysPanel);
+
+        // media key: once a press, the volume over and over while it's held
+        foreach (var k in mediaKeys) media.Items.Add(k.Name);
+        media.SelectedIndex = Math.Max(mediaKey, 0);
+        bool IsVolume() => mediaKeys[Math.Max(media.SelectedIndex, 0)].Id is "VolumeUp" or "VolumeDown";
+        mediaRepeat.IsChecked = mediaRepeated = isMedia && a.Mode == PressMode.Repeat;
+        if (!isMedia) mediaRepeat.IsChecked = IsVolume();
+        media.SelectionChanged += (_, _) => mediaRepeat.IsChecked = IsVolume();
+        mediaPanel.Children.Add(Row(T("Key"), media));
+        mediaPanel.Children.Add(Row("", mediaRepeat));
+        panel.Children.Add(mediaPanel);
 
         // macro
         BuildMacro();
@@ -241,6 +262,7 @@ public sealed class BindingWindow : Window
     {
         var k = SelectedKind;
         keysPanel.Visibility = k == ActionKind.Keys ? Visibility.Visible : Visibility.Collapsed;
+        mediaPanel.Visibility = k == MediaKey ? Visibility.Visible : Visibility.Collapsed;
         macroPanel.Visibility = k == ActionKind.Macro ? Visibility.Visible : Visibility.Collapsed;
         mousePanel.Visibility = k == ActionKind.Mouse ? Visibility.Visible : Visibility.Collapsed;
         runPanel.Visibility = k == ActionKind.Run ? Visibility.Visible : Visibility.Collapsed;
@@ -264,6 +286,15 @@ public sealed class BindingWindow : Window
     private void Save()
     {
         if (SelectedKind is not { } k) { Result = null; DialogResult = true; return; }
+        if (k == MediaKey)
+        {
+            k = ActionKind.Keys;
+            longPress.IsChecked = false;
+            a.Keys = new() { mediaKeys[Math.Max(media.SelectedIndex, 0)].Id };
+            a.Mode = mediaRepeat.IsChecked == true ? PressMode.Repeat : PressMode.Tap;
+            // a quick press is one step (the times of one that repeated already are kept)
+            if (a.Mode == PressMode.Repeat && !mediaRepeated) (a.PressMs, a.RepeatMs, a.RepeatDelayMs) = (50, 100, 400);
+        }
         a.Kind = k;
         if (longPress.IsChecked != true) { a.LongMs = 0; a.LongKeys = new(); }
         // keep only what this kind uses, so the saved file stays readable

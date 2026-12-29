@@ -57,7 +57,7 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
   streams in; `Split` enforces brevity whatever the AI writes. No Read tool on purpose: it reads web pages and loads
   pictures by address, so local files would be a way out. The widget is pre-sized (`Di.Place`), else Core makes a new one
   click-through. Board pictures are files: WPF's undo throws on a decoded one.
-- **Speech model (4.35.1d; the user: Windows' dictation "AWFUL", never got "can you hear me"; Claude takes no audio):** Parakeet
+- **Speech model (4.35.1e; the user: Windows' dictation "AWFUL", never got "can you hear me"; Claude takes no audio):** Parakeet
   v2 int8 through sherpa-onnx in `SpeechTask` (named pipe, `ModuleTasks`): all test phrases right, clean, at 10 dB of noise
   and at -46 dB, ~0.4 s; Whisper small.en as good but ~3 s. Own process: Music has another ONNX Runtime, System32 an older
   one. PLEX's default input is Voicemeeter Out B2 (the log's `Dictation:` line names it, with its level). Harness `%TEMP%\da-di-probe\stt`.

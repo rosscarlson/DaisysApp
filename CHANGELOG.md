@@ -3,12 +3,17 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
-**4.35.1d** (local)
+**4.35.1e** (local)
 - **AI → DI and 🎤 understand you:** what you say is now turned into text by a modern speech model (NVIDIA's Parakeet) instead
   of Windows' old dictation. It still runs on this PC, so nothing you say is uploaded. It's downloaded once, the first time DI is
   opened or 🎤 is held (660 MB), and takes about 0.8 GB of memory while in use (unloaded after 10 minutes without). English
   only: with Windows in another language, Windows' dictation is used as before.
 - **AI → DI** shows the microphone it's listening to, and says so when no sound came from it.
+
+**4.35.1d** (local)
+- **Button2Key, Button2Key Remote, ButtonBox:** **Press a media key** in What it does: Play / pause, Stop, Next and
+  Previous track, Volume up and down, Mute (they were only in the keys box's right-click menu).
+- **Gaming → ButtonBox:** a new assignment starts on **Press keys**; Press a joystick button is second in the list.
 
 **4.35.1c** (local)
 - **AI → DI** (the 🌼 button between Auto-Compact and Search): an assistant to talk to over a game or anything else. A
