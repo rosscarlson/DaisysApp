@@ -65,6 +65,9 @@ Read only when working in this folder. Keep it short.
   `Profile` set by `BoxEngine` on reload, presses raised with it, `Linked`/`LinksOf(input, profile)`, `Unlink`,
   `RenameProfile`/`DropProfile` from the view's Rename/Delete, `Hotkey.Unbind(value)`; unscoped old values go to the
   profile in use in `Hotkeys.Apply`). `BoxProfile.LinkNames` (pencil) overrides the shortcut's name. Not tried in DA.
+- **4.34.0z:** `ButtonBoxSettings.ShownPages` (profile → [button, sub]; TouchSync `Restore` on a profile coming into use,
+  `Remember` in `Show`/tpage); face right-click `FillMenu` (Copy/Paste via static `copied`, Clear, MakeJoystick;
+  links via Core `BoxInputs.Link`). Not tried in DA.
 - **DaisysDev testing:** `%TEMP%\bbtest\uia.ps1` (-Path, -Click, -Shot), `scripts/mouse.ps1 X Y` and
   `scripts/drag.ps1` for real clicks (the face's push buttons ignore UIA; a notice banner shifts the layout ~65 px).
   Copy the built module dll/pdb into `%TEMP%\DaisysDev\modules\ButtonBox`; the window takes ~25 s to appear.
