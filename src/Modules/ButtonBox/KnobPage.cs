@@ -85,17 +85,29 @@ internal static class KnobPage
     /// <summary>
     /// (4.34.0h) A name as the knob fades it in over the icon (<see cref="NameX"/>…): the letters' coverage, 0–255 per
     /// pixel of the rectangle, as runs (count 1–255, coverage). Segoe UI Light (the title's family, thin), 20 px or less
-    /// to fit, its capitals centred halfway between the top and the profile's name.
+    /// to fit, its capitals centred halfway between the top and the profile's name. (4.34.0za) Each word on a line of its
+    /// own, every line centred, the lines together centred there.
     /// </summary>
     public static byte[] NameRuns(string name)
     {
+        var words = name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) words = new[] { name };
         double size = 20;
-        while (size > 10 && Text(name, size, Light, White).WidthIncludingTrailingWhitespace > NameW - 8) size--;
-        var t = Text(Fit(name, size, Light, NameW - 8), size, Light, White);
-        double capsMid = 92 - NameY, baseline = capsMid + Light.CapsHeight * size / 2;
+        static double Spacing(double sz) => Light.FontFamily.LineSpacing * sz * 0.92;
+        while (size > 10 && (words.Max(w => Text(w, size, Light, White).WidthIncludingTrailingWhitespace) > NameW - 8
+            || (words.Length - 1) * Spacing(size) + Light.CapsHeight * size + 0.25 * size > NameH - 2)) size--;
+        double line = Spacing(size), caps = Light.CapsHeight * size, capsMid = 92 - NameY;
+        // the first line's baseline: the capitals of the first to the last line's baseline centred on capsMid, in the rectangle
+        double first = capsMid - (words.Length - 1) * line / 2 + caps / 2;
+        first = Math.Min(first, NameH - 0.25 * size - (words.Length - 1) * line);
+        first = Math.Max(first, caps + 1);
         var visual = new DrawingVisual();
         using (var d = visual.RenderOpen())
-            d.DrawText(t, new Point(NameW / 2.0 - t.WidthIncludingTrailingWhitespace / 2, baseline - t.Baseline));
+            for (int k = 0; k < words.Length; k++)
+            {
+                var t = Text(Fit(words[k], size, Light, NameW - 8), size, Light, White);
+                d.DrawText(t, new Point(NameW / 2.0 - t.WidthIncludingTrailingWhitespace / 2, first + k * line - t.Baseline));
+            }
         var bmp = new RenderTargetBitmap(NameW, NameH, 96, 96, PixelFormats.Pbgra32);
         bmp.Render(visual);
         var px = new byte[NameW * NameH * 4];

@@ -36,9 +36,9 @@ public partial class MainWindow : Window
         noticeTimer.Tick += (_, _) => FadeNotice();
         Step("built");
         var v = UpdateService.CurrentVersion;
-        // (a LAN build's letter after it: v4.23.1a)
+        // (a LAN build's letters after it: v4.23.1a, v4.34.0za)
         Title = $"{AppPaths.DisplayName} v{v.Major}.{v.Minor}" + (v.Build > 0 || UpdateService.CurrentLabel != UpdateService.Display(v) ? $".{v.Build}" : "")
-            + (UpdateService.CurrentLabel is { Length: > 0 } label && char.IsAsciiLetterLower(label[^1]) ? label[^1].ToString() : ""); // e.g. "Daisy's App v0.4"
+            + new string(UpdateService.CurrentLabel.Reverse().TakeWhile(char.IsAsciiLetterLower).Reverse().ToArray()); // e.g. "Daisy's App v0.4"
         // modules' status bubbles after the title (ForzaWheel running, a Joy2Key profile in use)
         _ = new TitleBadgeStrip(this);
         // modules' notifications: from the tray icon, or a notice in the window without one

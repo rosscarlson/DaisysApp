@@ -63,18 +63,24 @@ public static class UpdateService
 
     /// <summary>"4.23.1a" or "4.23.1" as given, null if it's neither.</summary>
     public static string? Label(string? text) =>
-        text != null && System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^\d+\.\d+\.\d+[a-z]?$") ? text.Trim() : null;
+        text != null && System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^\d+\.\d+\.\d+[a-z]{0,2}$") ? text.Trim() : null;
 
     /// <summary>
     /// Whether version <paramref name="a"/> comes after <paramref name="b"/> (negative before, 0 the same): the numbers,
     /// then the letter LAN builds carry (4.23.1 &lt; 4.23.1a &lt; 4.23.1b &lt; 4.23.2): a LAN build is the release it's
-    /// numbered as plus local changes, and a GitHub release always takes a new number.
+    /// numbered as plus local changes, and a GitHub release always takes a new number. After z: za, zb… (4.34.0za).
     /// </summary>
     public static int Compare(string a, string b)
     {
         int byNumber = (ParseVersion(a) ?? new Version(0, 0, 0)).CompareTo(ParseVersion(b) ?? new Version(0, 0, 0));
-        return byNumber != 0 ? byNumber : Letter(a).CompareTo(Letter(b));
-        static char Letter(string v) => v.Length > 0 && char.IsAsciiLetterLower(v[^1]) ? v[^1] : ' ';
+        return byNumber != 0 ? byNumber : string.CompareOrdinal(Letters(a), Letters(b));
+        static string Letters(string v)
+        {
+            v = v.Trim();
+            int n = v.Length;
+            while (n > 0 && char.IsAsciiLetterLower(v[n - 1])) n--;
+            return v[n..];
+        }
     }
 
     public static string Display(Version v) => $"{v.Major}.{v.Minor}.{Math.Max(v.Build, 0)}";

@@ -51,17 +51,21 @@ if (-not $Version) {
 
 # a LAN build's letter (since 4.23.1a): the program says 4.23.1a, every assembly 4.23.1
 $letter = ''
-if ($Version -match '^(\d+\.\d+\.\d+)([a-z])$') { $Version = $Matches[1]; $letter = $Matches[2] }
+if ($Version -match '^(\d+\.\d+\.\d+)([a-z]|z[a-z])$') { $Version = $Matches[1]; $letter = $Matches[2] }
 if ($letter -and -not $Lan) { throw "A version with a letter ($Version$letter) is a LAN build's only: -Lan" }
 if ($Lan -and -not $letter) {
     # the next after the share's builds of this number (the newest three are kept, so the last is there)
-    $letter = 'a'
+    # (a..z, then za..zz since 4.34.0za: each a number, 1-52)
+    function Rank([string]$s) { if ($s.Length -eq 1) { [int][char]$s - 96 } else { 26 + [int][char]$s[1] - 96 } }
+    function Letters([int]$r) { if ($r -le 26) { [string][char](96 + $r) } else { 'z' + [string][char](96 + $r - 26) } }
+    $next = 1
     foreach ($m in Get-ChildItem $Share -Filter manifest.json -Recurse -Depth 1 -ErrorAction SilentlyContinue) {
         $b = Get-Content $m.FullName -Raw | ConvertFrom-Json
-        $v = if ($b.Label) { $b.Label } else { $b.Version }
-        if ($v -match "^$([regex]::Escape($Version))([a-z])$" -and [char]$Matches[1] -ge [char]$letter) { $letter = [string][char]([int][char]$Matches[1] + 1) }
+        $v = if ($b.FullLabel) { $b.FullLabel } elseif ($b.Label) { $b.Label } else { $b.Version }
+        if ($v -match "^$([regex]::Escape($Version))([a-z]|z[a-z])$" -and (Rank $Matches[1]) -ge $next) { $next = (Rank $Matches[1]) + 1 }
     }
-    if ([int][char]$letter -gt [int][char]'z') { throw "$Version has had 26 LAN builds: bump the version" }
+    if ($next -gt 52) { throw "$Version has had 52 LAN builds: bump the version" }
+    $letter = Letters $next
 }
 $label = "$Version$letter"
 # (the program's informational version carries the letter: UpdateService.CurrentLabel)

@@ -14,12 +14,15 @@ public sealed record LanFile(string Path, long Size, string Sha256);
 public sealed record LanCommit(string Hash, string Subject);
 
 /// <summary>A LAN build's manifest (manifest.json; installed as build.json beside the program). <paramref name="Version"/>
-/// is its numbers (4.23.1), what 4.23.0–4.23.1 read; <paramref name="Label"/> (since 4.23.1a) the version with its letter.</summary>
-public sealed record LanBuild(string Id, string Version, DateTime Built, string? Commit, List<LanCommit> Commits, List<LanFile> Files, string? Label = null)
+/// is its numbers (4.23.1), what 4.23.0–4.23.1 read; <paramref name="Label"/> (since 4.23.1a) the version with its letter.
+/// <paramref name="FullLabel"/> (since 4.34.0za): a version with two letters (4.34.0za, after 4.34.0z), with
+/// <paramref name="Label"/> its first letter's (4.34.0z) for a build from before, which takes one letter only: to it,
+/// the same version built later, so still an update.</summary>
+public sealed record LanBuild(string Id, string Version, DateTime Built, string? Commit, List<LanCommit> Commits, List<LanFile> Files, string? Label = null, string? FullLabel = null)
 {
-    /// <summary>The version as shown and compared: 4.23.1a (4.23.1 for a build from before letters).</summary>
+    /// <summary>The version as shown and compared: 4.23.1a (4.23.1 for a build from before letters; 4.34.0za).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public string Name => Label ?? Version;
+    public string Name => FullLabel ?? Label ?? Version;
 }
 
 /// <summary>A LAN build newer than this one: where it is, and the files that differ from the installed ones.</summary>
@@ -380,7 +383,9 @@ public static class LanUpdates
             File.Copy(path, to, true);
             files.Add(new LanFile(rel, new FileInfo(path).Length, Sha256(path)));
         }
-        byte[] manifest = JsonSerializer.SerializeToUtf8Bytes(new LanBuild(id, version, built, commit, commits, files, label == version ? null : label), Json);
+        byte[] manifest = JsonSerializer.SerializeToUtf8Bytes(new LanBuild(id, version, built, commit, commits, files,
+            label == version ? null : label.Length > version.Length + 1 ? label[..(version.Length + 1)] : label,
+            label.Length > version.Length + 1 ? label : null), Json);
         File.WriteAllBytes(Path.Combine(dir, "manifest.json"), manifest);
         File.WriteAllText(Path.Combine(dir, "manifest.sig"), Convert.ToBase64String(key.SignData(manifest, HashAlgorithmName.SHA256)));
 

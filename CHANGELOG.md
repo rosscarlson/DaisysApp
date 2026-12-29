@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0za** (local)
+- **Gaming → ButtonBox:** a name shown on the round knob puts each word on a line of its own, each centred.
+- **Updates:** LAN builds go on after z with za, zb, zc… (a build from before takes 4.34.0za as 4.34.0z built later,
+  so it's still offered).
+
 **4.34.0z** (local)
 - **Gaming → ButtonBox:** each profile's screen comes back on the page it showed last (Star Citizen's On foot page
   after DA starts again, or when the profile comes back into use), not its first.
