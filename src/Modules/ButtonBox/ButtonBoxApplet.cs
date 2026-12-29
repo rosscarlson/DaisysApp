@@ -31,8 +31,9 @@ public sealed class ButtonBoxApplet : IApplet
         ScFeed.Passphrase = settings.ScPassphrase;
         ScFeed.Port = settings.ScPort;
         engine.Link.Off = knob.Link.Off = !settings.Enabled;
-        // the System profile's Tools page: its inputs work there; the box's commands to the screen
-        touch.ToolsShown += on => engine.ToolsShown = on;
+        // (4.34.0p) a page with an inputs widget: the inputs only light it; the widgets read what's lit from the engine
+        touch.CheckingChanged += on => engine.Checking = on;
+        touch.Live.IsLit = engine.IsLit;
         engine.Commanded += touch.Commanded;
         engine.Commanded += name => { if (name.StartsWith(":knob", StringComparison.Ordinal)) knob.Resend(); };
         // (4.34.0g) what was just pressed, by its name, on the round knob

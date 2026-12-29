@@ -21,8 +21,8 @@ internal sealed record TouchPicture(BitmapSource Normal, BitmapSource Lit, List<
 /// The 3.5" touchscreen's pages (480 × 320), drawn here in the round knob's look (<see cref="KnobPage"/>: black, cyan
 /// #1EB2E6 and navy, red #FF3020 for what's pressed, Segoe UI Black / Bold): a profile's 4 pages of buttons (since
 /// 4.32.0j: the push button under the screen shows its page), each with its name across the top ("Page 2" if it has
-/// none; 4.32.0k), its grid of buttons, and the strip along the bottom (the pages' names, this one marked); the System
-/// profile's 3 pages show the box's inputs instead (<see cref="Status"/>), lit while they're held.
+/// none; 4.32.0k), its grid of buttons, and the strip along the bottom (the pages' names, this one marked). (The System
+/// profile's 3 pages of inputs drawn here until 4.34.0o are <see cref="BoxInputsWidget"/>s now.)
 /// </summary>
 internal static class TouchPage
 {
@@ -73,19 +73,13 @@ internal static class TouchPage
         return new TouchPicture(Draw(false), Draw(true), zones);
     }
 
-    /// <summary>The System profile's pages of inputs (Buttons 2–4 show them; Button 1 its Tools page, since 4.33.0b).</summary>
-    public static string[] SystemPages => new[] { T("All inputs"), T("Switches"), T("Knobs") };
-
-    /// <summary>The pages' names (each page's own, or "Page 2"; the System profile's Tools page, then its 3 of inputs):
-    /// at a page's top left and on the strip.</summary>
-    public static List<string> PageNames(BoxProfile p) => p.IsSystem
-        ? SystemPages.Prepend(p.Screens.Count > 0 && !string.IsNullOrWhiteSpace(p.Screens[0].Name) ? p.Screens[0].Name.Trim() : T("Tools")).ToList()
-        : Enumerable.Range(0, BoxProfile.PageCount).Select(i => i < p.Screens.Count && !string.IsNullOrWhiteSpace(p.Screens[i].Name) ? p.Screens[i].Name.Trim() : F("Page {0}", i + 1)).ToList();
+    /// <summary>The pages' names (each page's own, or "Page 2"): at a page's top left and on the strip.</summary>
+    public static List<string> PageNames(BoxProfile p) => Enumerable.Range(0, BoxProfile.PageCount).Select(i => i < p.Screens.Count && !string.IsNullOrWhiteSpace(p.Screens[i].Name) ? p.Screens[i].Name.Trim() : F("Page {0}", i + 1)).ToList();
 
     /// <summary>(4.33.0k) Push button b's page n: its own name, or "Page 2" (its first) / "Page 2.3" (its third).</summary>
     public static string PageName(BoxProfile p, int b, int n)
     {
-        if (p.IsSystem || n <= 0) return PageNames(p)[b];
+        if (n <= 0) return PageNames(p)[b];
         var s = p.Page(b, n);
         return !string.IsNullOrWhiteSpace(s.Name) ? s.Name.Trim() : DefaultName(b, n);
     }
@@ -113,80 +107,6 @@ internal static class TouchPage
             while (size > 8 && Text(b.Name, size, Black, White).WidthIncludingTrailingWhitespace > r.Width - 12) size--;
             Centred(d, Text(b.Name, size, Black, White), r.X + r.Width / 2, nameY);
         }
-    }
-
-    /// <summary>The System profile's pages of inputs (<paramref name="page"/>): every input (0), the switches (1), the
-    /// knobs (2), each part lit while it's held (red), or for a moment when a knob's turned (cyan), to check them by; on
-    /// the switches' and knobs' pages the inverted ones marked (<paramref name="flippedSwitches"/>,
-    /// <paramref name="flippedKnobs"/>: a bit each). <paramref name="index"/> is its place among the pages (1–3).</summary>
-    public static TouchPicture Status(BoxProfile p, int page, int index, int flippedSwitches, int flippedKnobs)
-    {
-        var zones = new List<(char, string, Rect)>();
-        var names = PageNames(p);
-        BitmapSource Draw(bool lit) => Render(d =>
-        {
-            Header(d, names[index]);
-
-            void Part(string id, Rect r, string label, bool turn, bool inverted = false)
-            {
-                if (!lit) zones.Add(('l', id, r));
-                var fill = lit ? (turn ? Sec : Acc) : Tile;
-                d.DrawRoundedRectangle(Brush(fill), new Pen(Brush(lit ? fill : inverted ? Sec : Navy), inverted && !lit ? 2 : 1.2), Inset(r, 0.6), 6, 6);
-                double s = Math.Min(page == 0 ? 16 : 22, r.Height * 0.5);
-                var c = lit ? (turn ? Colors.Black : White) : inverted ? Sec : Grey;
-                double cy = r.Y + r.Height / 2 - (inverted ? 6 : 0);
-                Centred(d, Text(label, s, Black, c), r.X + r.Width / 2, cy);
-                if (inverted) Centred(d, Text(T("INV"), 9, Bold, c), r.X + r.Width / 2, cy + s * 0.5 + 8);
-            }
-            void Hint(string text) => Spaced(d, text.ToUpperInvariant(), W / 2.0, 270, 8, Grey, 1.1);
-
-            bool SwitchInv(int i) => page == 1 && (flippedSwitches >> i & 1) != 0;
-            bool KnobInv(int i) => page == 2 && (flippedKnobs >> i & 1) != 0;
-
-            if (page == 0)
-            {
-                const double x0 = 100, width = W - x0 - 10;
-                double sw = (width - 7 * 6) / 8;
-                Label(d, T("Switches"), 97);
-                for (int i = 0; i < 8; i++)
-                {
-                    double x = x0 + i * (sw + 6);
-                    Part($"Toggle{i + 1}Up", new Rect(x, 58, sw, 36), $"{i + 1}▲", false);
-                    Part($"Toggle{i + 1}Down", new Rect(x, 97, sw, 36), $"{i + 1}▼", false);
-                }
-                Label(d, T("Knobs"), 208);
-                for (int i = 0; i < 8; i++)
-                {
-                    double x = x0 + i * (sw + 6);
-                    Part($"Knob{i + 1}Right", new Rect(x, 152, sw, 34), "▶", true);
-                    Part($"Knob{i + 1}Press", new Rect(x, 189, sw, 38), (i + 1).ToString(CultureInfo.InvariantCulture), false);
-                    Part($"Knob{i + 1}Left", new Rect(x, 230, sw, 34), "◀", true);
-                }
-            }
-            else
-            {
-                const double x0 = 10, width = W - 20;
-                double sw = (width - 7 * 6) / 8;
-                for (int i = 0; i < 8; i++)
-                {
-                    double x = x0 + i * (sw + 6);
-                    if (page == 1)
-                    {
-                        Part($"Toggle{i + 1}Up", new Rect(x, 52, sw, 100), $"{i + 1}▲", false, SwitchInv(i));
-                        Part($"Toggle{i + 1}Down", new Rect(x, 156, sw, 100), $"{i + 1}▼", false, SwitchInv(i));
-                    }
-                    else
-                    {
-                        Part($"Knob{i + 1}Right", new Rect(x, 52, sw, 64), "▶", true, KnobInv(i));
-                        Part($"Knob{i + 1}Press", new Rect(x, 120, sw, 68), (i + 1).ToString(CultureInfo.InvariantCulture), false, KnobInv(i));
-                        Part($"Knob{i + 1}Left", new Rect(x, 192, sw, 64), "◀", true, KnobInv(i));
-                    }
-                }
-                Hint(page == 1 ? T("Move a switch, then press knob 8 to invert it") : T("Turn a knob, then press knob 8 to invert it"));
-            }
-            Strip(d, names, index, lit, lit ? null : zones);
-        });
-        return new TouchPicture(Draw(false), Draw(true), zones);
     }
 
     /// <summary>A page's name at its top left, over a line (a red mark under the name; 4.33.0b, centred before).</summary>
@@ -217,8 +137,6 @@ internal static class TouchPage
             Centred(d, Text(name, size, Black, lit || here ? White : Sec), r.X + r.Width / 2, r.Y + r.Height / 2);
         }
     }
-
-    private static void Label(DrawingContext d, string s, double y) => Spaced(d, s.ToUpperInvariant(), 16, y, 9, Grey, 1.2, centre: false);
 
     private static BitmapSource Render(Action<DrawingContext> draw)
     {

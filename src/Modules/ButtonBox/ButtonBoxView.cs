@@ -708,7 +708,7 @@ internal sealed class ButtonBoxView : UserControl
         if (p.IsSystem)
         {
             s.Children.Add(Ui.Header(p.Name));
-            s.Children.Add(Ui.Note(T("The box's own profile, always last. Page 1 is its Tools page: widgets, and the inputs do what's set here (knob 1: the screen's brightness, its press the screen off / on; knob 2 the same for the round knob's screen). Pages 2–4 light up what's pressed, to check the box by (all, switches, knobs; there, knob 8's press inverts the switch or knob used last), and the inputs do nothing."), 4));
+            s.Children.Add(Ui.Note(T("The box's own profile: no joystick buttons, and the inputs do the box's own commands (knob 1: the screen's brightness, its press the screen off / on; knob 2 the same for the round knob's screen). Its pages are like any profile's. The All inputs, Switches and Knobs widgets (under Tools) light up what's pressed, to check the box by: while a page with one is showing, the inputs do nothing else, and on Switches or Knobs knob 8's press inverts the switch or knob used last."), 4));
         }
         else
         {
@@ -787,26 +787,19 @@ internal sealed class ButtonBoxView : UserControl
     }
 
     /// <summary>The screen as it is on the box: the page being changed (the one showing there), live; click a cell for
-    /// its widget (or to place one), and, on the System profile, a page's name along the bottom for that page.</summary>
+    /// its widget (or to place one).</summary>
     private FrameworkElement TouchFace()
     {
         const double w = 368, h = w * TouchPage.H / TouchPage.W;
         var p = Showing;
         if (touchPage >= BoxProfile.PageCount) touchPage = 0;
-        // the System profile's pages of inputs (Buttons 2–4) are pictures; every other page is widgets
-        bool picture = p.IsSystem && touchPage > 0;
         var box = new Grid { Width = w + 8, Height = h + 8, Margin = new Thickness(0, 4, 0, 14), HorizontalAlignment = HorizontalAlignment.Center,
-            Cursor = Cursors.Hand, ToolTip = picture ? T("The screen: what's pressed lights up; click a page's name along the bottom for that page") : T("The screen: click a widget to change it, or an empty cell to add one") };
+            Cursor = Cursors.Hand, ToolTip = T("The screen: click a widget to change it, or an empty cell to add one") };
         var frame = new Border { CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(selected == TouchId ? 3 : 1), Background = Brushes.Black };
         frame.SetResourceReference(Border.BorderBrushProperty, selected == TouchId ? "AccentBrush" : "CardBorderBrush");
         box.Children.Add(frame);
         var canvas = new Canvas { Width = w, Height = h, ClipToBounds = true, Background = Brushes.Transparent };
         double k = w / TouchPage.W;
-        if (picture)
-        {
-            if (touch.Picture(touchPage) is { } pic) canvas.Children.Add(new Image { Source = pic.Normal, Width = w, Height = h });
-        }
-        else
         {
             var screen = p.Page(touchPage, touchSub);
             canvas.Children.Add(new Image { Source = preview, Width = w, Height = h });
@@ -842,17 +835,6 @@ internal sealed class ButtonBoxView : UserControl
             var at = e.GetPosition(canvas);
             double x = at.X / k, y = at.Y / k;
             selected = TouchId;
-            if (picture)
-            {
-                if (y >= TouchPage.StripY)
-                {
-                    touchPage = Math.Clamp((int)(x / (TouchPage.W / (double)BoxProfile.PageCount)), 0, BoxProfile.PageCount - 1);
-                    touchSub = 0;
-                    touchCell = -1;
-                    touch.Show(touchPage);
-                }
-            }
-            else
             {
                 var s = p.Page(touchPage, touchSub);
                 int top = WidgetCatalog.Top(s);
@@ -875,16 +857,6 @@ internal sealed class ButtonBoxView : UserControl
     {
         var s = new StackPanel();
         s.Children.Add(Ui.Header(T("Screen")));
-        if (p.IsSystem && touchPage > 0)
-        {
-            var sys = Ui.Choice(TouchPage.PageNames(p).Select((x, i) => (PageLabel(i, x), i)), Math.Min(touchPage, BoxProfile.PageCount - 1),
-                v => { touchPage = v; touchSub = 0; touchCell = -1; touch.Show(v); Render(); }, 240);
-            AutomationProperties.SetName(sys, T("Page"));
-            s.Children.Add(sys);
-            s.Children.Add(Ui.Note(T("In the System profile, pages 2–4 show the box's inputs, lit while they're used: all of them (page 2), the switches (page 3), the knobs (page 4). On the switches' or knobs' page, move a switch or turn a knob, then press knob 8: it's inverted in the box itself, so it stays right without the app too."), 10));
-            details.Child = s;
-            return;
-        }
         // every button's pages, in order (4.33.0k: a button can have more than one)
         var choices = Enumerable.Range(0, BoxProfile.PageCount)
             .SelectMany(b => Enumerable.Range(0, p.PagesOf(b).Count).Select(n => (PageLabel(b, n, TouchPage.PageName(p, b, n)), b * 1000 + n))).ToList();
@@ -1268,7 +1240,7 @@ internal sealed class ButtonBoxView : UserControl
         var c = BoxLayout.Controls.First(x => x.Id == selected);
         var s = new StackPanel();
         // (4.33.0k) a push button's: the name of its page being changed
-        bool ownPages = c.Kind == ControlKind.Button && !p.IsSystem;
+        bool ownPages = c.Kind == ControlKind.Button;
         int sub = ownPages && touchPage == c.Number - 1 ? Math.Clamp(touchSub, 0, p.PagesOf(c.Number - 1).Count - 1) : 0;
         var header = Ui.Header(ownPages ? TouchPage.PageName(p, c.Number - 1, sub) : c.Name);
         if (c.Kind == ControlKind.Knob)
@@ -1290,7 +1262,6 @@ internal sealed class ButtonBoxView : UserControl
                     if (v.Length > 0) p.Names[c.Id] = v; else p.Names.Remove(c.Id);
                     touch.Update(profiles);
                 }, p, top: 0));
-        if (p.IsSystem && c.Kind != ControlKind.Button) s.Children.Add(Ui.Note(T("In the System profile these work on its Tools page (page 1) only."), 4));
         bool pageButton = c.Kind == ControlKind.Button;
         foreach (var i in pageButton ? Array.Empty<BoxInput>() : c.Inputs)
         {
@@ -1330,9 +1301,7 @@ internal sealed class ButtonBoxView : UserControl
             detailRows[i.Id] = lit;
             s.Children.Add(lit);
         }
-        if (pageButton && p.IsSystem && c.Number > 1)
-            s.Children.Add(Ui.Note(F("Shows the screen's {0} page.", TouchPage.PageNames(p)[c.Number - 1]), 4));
-        else if (pageButton)
+        if (pageButton)
         {
             int b = c.Number - 1;
             var screen = p.Page(b, sub);
@@ -1519,8 +1488,8 @@ internal sealed class ButtonBoxView : UserControl
     {
         var p = Showing;
         int i = profiles.IndexOf(p), j = i + by;
-        // the System profile stays last
-        if (j < 0 || j >= profiles.Count || p.IsSystem || profiles[j].IsSystem) return;
+        // (the System profile too since 4.34.0p: it was kept last)
+        if (j < 0 || j >= profiles.Count) return;
         (profiles[i], profiles[j]) = (profiles[j], profiles[i]);
         // the order is each profile's place (saved where it changed)
         for (int k = 0; k < profiles.Count; k++)
@@ -1535,6 +1504,13 @@ internal sealed class ButtonBoxView : UserControl
     {
         p.Normalize();
         p.Order = profiles.Count == 0 ? 0 : profiles.Max(x => x.Order) + 1;
+        // (4.34.0p) before the System profile when that's last
+        if (profiles.Count > 0 && profiles[^1] is { IsSystem: true } sys)
+        {
+            p.Order = sys.Order;
+            sys.Order++;
+            BoxProfileStore.Save(sys);
+        }
         profiles.Add(p);
         profiles = BoxProfileStore.Sort(profiles);
         Save(p);
