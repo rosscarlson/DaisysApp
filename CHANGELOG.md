@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1d** (local)
+- **AI → DI and 🎤 understand you:** what you say is now turned into text by a modern speech model (NVIDIA's Parakeet) instead
+  of Windows' old dictation. It still runs on this PC, so nothing you say is uploaded. It's downloaded once, the first time DI is
+  opened or 🎤 is held (660 MB), and takes about 0.8 GB of memory while in use (unloaded after 10 minutes without). English
+  only: with Windows in another language, Windows' dictation is used as before.
+- **AI → DI** shows the microphone it's listening to, and says so when no sound came from it.
+
 **4.35.1c** (local)
 - **AI → DI** (the 🌼 button between Auto-Compact and Search): an assistant to talk to over a game or anything else. A
   see-through crystal daisy on the desktop (a widget) that opens, bends and spins with what it's doing: click it to talk,

@@ -316,10 +316,14 @@ Each tab is a session with one AI.
   go, then what you said is sent as if you'd typed it (with anything already in the box, and queued if the session is
   busy). Talking stops anything being said. **Hold to talk** in Settings → AI sets a key or a controller button that does
   the same from any program, for the session showing in the AI tab. The keyboard or a screen reader's click starts it,
-  and a second one ends it. It's Windows' own speech recognizer (its desktop dictation, in Windows' language), on this
-  PC, from the app's input (Settings → General → Audio; Windows' default microphone unless one's picked there): nothing
-  is uploaded and only the text goes to the AI. **The words are sent as heard, with no chance to fix them**, and that
-  recognizer is old, so some will be wrong: for something that matters, type it. If nothing is heard, nothing is sent.
+  and a second one ends it. It records from the app's input (Settings → General → Audio; Windows' default microphone
+  unless one's picked there). If nothing is heard, nothing is sent; if there was no sound at all, a line names the microphone.
+  **The words are sent as heard, with no chance to fix them**: for something that matters, type it.
+- **The speech model** (`SpeechModel.cs`, since 4.35.1d; 🎤's and [DI](#di)'s) is NVIDIA's Parakeet TDT 0.6B v2, on this PC:
+  no sound is uploaded, only the text goes to the AI. It's downloaded once, the first time it's needed (660 MB, into
+  `%LOCALAPPDATA%\DaisysApp\Speech`), and runs on the processor in a second DaisysApp.exe with about 0.8 GB of memory, which
+  ends after 10 minutes without use. A question takes about half a second. It knows only English: with Windows in another
+  language, Windows' own dictation is used instead. The log says how long and how loud each recording was, and from which microphone.
   [A message spoken is answered aloud](#a-voice).
 - **Stop** (or **Esc**) stops what it's doing.
 - **Context** (above Pause and Stop, while it works; since 3.1.1, `ContextWindow.cs`) opens a small box to tell it more about
@@ -579,8 +583,9 @@ opens and closes it; it never opens by itself.
   paste into it, pictures too; what you changed goes with your next question ("add X to that"). **Copy** copies the selection or
   everything as plain text; right-click for **Copy Line** (without its bullet), **Copy Link** and **Copy Picture**. **‹ ›** go
   through the earlier answers (the last 30, until DI is closed).
-- **Speech** is Windows' own recognizer, as [🎤](#sessions)'s is, on this PC, with its mistakes: what was heard shows
-  beside the flower, and DI is told that names may be misheard. The voice is Settings → AI's; with 🔇 on, the answer only
+- **Speech** is understood on this PC, as [🎤](#sessions)'s is, by the same speech model (the widget counts its download the
+  first time). While it listens it shows the microphone it's using (Settings → General → Audio → Input changes it), then
+  what it heard; DI is told that names may be misheard. The voice is Settings → AI's; with 🔇 on, the answer only
   shows.
 
 ## Your plan's usage
@@ -829,7 +834,8 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 | `Di/DiAssistant.cs` | DI's talk: listening, its own conversation with the AI, what it's told, the answer split into what's said and what's on the board |
 | `Di/DiFlower.cs` | The crystal daisy, drawn and moved by what DI is doing |
 | `Di/DiBoard.cs` | The whiteboard: its pages, pictures, copying, its window |
-| `Dictation.cs` | Hold to talk (and DI): the app's input recorded (Core's `AppAudio`), then recognized by Windows (System.Speech dictation) |
+| `Dictation.cs` | Hold to talk (and DI): the app's input recorded (Core's `AppAudio`), its level and name, then recognized by the speech model, or by Windows (System.Speech dictation) when it isn't in English |
+| `SpeechModel.cs` | The speech model: its download, and its process (`SpeechTask`, a second copy of the app, over a pipe), loaded when needed and ended when unused |
 | `RequestLog.cs` | REQUESTS.md: each request sent appended by the app, under the day's date |
 | `SaidWindow.cs` | Everything I've said: this session's and the project's messages, with Ctrl+F find |
 | `PromptsWindow.cs` | My prompts: the session's prompts as a chat, each with only the final reply |

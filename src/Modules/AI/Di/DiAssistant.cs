@@ -53,8 +53,9 @@ internal sealed class DiAssistant : IDisposable
 
     public DiState State { get; private set; }
 
-    /// <summary>What was heard (while it works on it), what it said, or what went wrong.</summary>
-    public string Caption { get; private set; } = "";
+    /// <summary>The microphone (while it listens), what was heard (while it works on it), what it said, or what went wrong.</summary>
+    public string Caption { get => State == DiState.Listening ? dictation.Device : caption; private set => caption = value; }
+    private string caption = "";
 
     public string Doing => State switch
     {
@@ -65,7 +66,7 @@ internal sealed class DiAssistant : IDisposable
         DiState.Answering => T("Writing"),
         DiState.Speaking => T("Speaking"),
         DiState.Error => T("Something went wrong"),
-        _ => T("Ready"),
+        _ => SpeechModel.Percent is { } p ? F("Getting the speech model: {0}%", p) : T("Ready"),
     };
 
     /// <summary>How long it's been at it ("" at rest).</summary>
@@ -89,9 +90,24 @@ internal sealed class DiAssistant : IDisposable
         };
         Directory.CreateDirectory(Folder);
         timer.Tick += (_, _) => Tick();
-        // (started now, so the first question doesn't wait for it)
+        // (started now, so the first question doesn't wait for them)
         Ensure();
+        SpeechModel.Changed += ModelChanged;
+        if (SpeechModel.Fits) GetModel();
     }
+
+    /// <summary>The speech model fetched if it isn't here (once), and loaded.</summary>
+    private async void GetModel()
+    {
+        try
+        {
+            await SpeechModel.Get();
+            if (!disposed) SpeechModel.Warm();
+        }
+        catch (Exception ex) { if (!disposed) Fail(F("Couldn't get the speech model: {0}", ex.Message)); }
+    }
+
+    private void ModelChanged() => ui.BeginInvoke(() => { if (!disposed) Changed?.Invoke(); });
 
     /// <summary>Its working folder: empty, so no project's CLAUDE.md is read with each question.</summary>
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppPaths.ShortName, "DI");
@@ -108,6 +124,15 @@ internal sealed class DiAssistant : IDisposable
     public void Talk()
     {
         if (disposed || dictation.Running || State == DiState.Hearing) return;
+        // (still being fetched: the widget says how far; one that failed starts again)
+        if (SpeechModel.Fits && !SpeechModel.Ready)
+        {
+            if (SpeechModel.Percent != null) return;
+            Caption = "";
+            Set(DiState.Ready);
+            GetModel();
+            return;
+        }
         Voice.Hush();
         try { dictation.Start(); }
         catch (Exception ex)
@@ -138,7 +163,7 @@ internal sealed class DiAssistant : IDisposable
         finally { if (!send) dictation.Dispose(); }
         if (disposed) return;
         if (heard.Trim().Length > 0) { Ask(heard.Trim()); return; }
-        Caption = send ? T("Nothing heard") : T("Stopped listening: 2 minutes");
+        Caption = send ? dictation.Silent ? F("No sound from {0}", dictation.Device) : F("No words heard from {0}", dictation.Device) : T("Stopped listening: 2 minutes");
         // (one asked before this is still being worked on)
         if (busy) Set(DiState.Thinking); else Set(DiState.Ready);
     }
@@ -367,6 +392,7 @@ internal sealed class DiAssistant : IDisposable
         if (disposed) return;
         disposed = true;
         timer.Stop();
+        SpeechModel.Changed -= ModelChanged;
         dictation.Dispose();
         if (State == DiState.Speaking) Voice.Hush();
         // (ending claude.exe can wait up to 1.5 s: not on the UI thread)

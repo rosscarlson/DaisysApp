@@ -47,17 +47,20 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
   name (`brief`). Not seen in a real turn.
 - **Hold to talk (3.36.12; not tried by the user):** the package's `modules\AI\System.Speech.dll` is a stub; the real
   one is in `runtimes\win\lib\net8.0`, tried first by `AppletCatalog.FindDependency`. `Dictation` records, then
-  recognizes (desktop `MS-1033-80-DESK`). Heard text goes through `Dictated` + `SendInput`; `AiSettings.VoiceNote` on
+  recognizes (`SpeechModel`). Heard text goes through `Dictated` + `SendInput`; `AiSettings.VoiceNote` on
   the host, stripped by `WithoutBrief`; the app reads `result` out (`speakReply`), not `--say`. A mic opening cost
   1.6 s of UI in `AudioLevelsView.Refresh` with Voicemeeter: filtered in `DeviceService`. Fixture: DaisysDev,
   `TalkKey` F24, `VoiceMuted`, `keybd_event` 0x87 (it really sends what the mic hears).
-- **DI (4.35.1c, asked 2026-12-29: a talking helper over games; the user's name for it, "crystal", a daisy that morphs, click = talk
-  / click = mute, very brief, a whiteboard to copy from):** `Di/`. Its own Claude process (`ClaudeProcess.Start`'s `more`: `--tools
+- **DI (4.35.1c, asked 2026-12-29: a very brief talking helper over games, a crystal daisy, click = talk / mute):** `Di/`. Its own Claude process (`ClaudeProcess.Start`'s `more`: `--tools
   WebSearch,WebFetch --strict-mcp-config --disable-slash-commands --effort low`; ~9–11 s with a search), folder
   `%LOCALAPPDATA%\DaisysApp\DI`. The answer is `sentence <board>Markdown</board>` (any AI can write it), said as soon as `<board>`
   streams in; `Split` enforces brevity whatever the AI writes. No Read tool on purpose: it reads web pages and loads
   pictures by address, so local files would be a way out. The widget is pre-sized (`Di.Place`), else Core makes a new one
-  click-through. The flower's timer stops at rest. Board pictures are files (`DI pictures`): WPF's undo throws on a decoded one.
+  click-through. Board pictures are files: WPF's undo throws on a decoded one.
+- **Speech model (4.35.1d; the user: Windows' dictation "AWFUL", never got "can you hear me"; Claude takes no audio):** Parakeet
+  v2 int8 through sherpa-onnx in `SpeechTask` (named pipe, `ModuleTasks`): all test phrases right, clean, at 10 dB of noise
+  and at -46 dB, ~0.4 s; Whisper small.en as good but ~3 s. Own process: Music has another ONNX Runtime, System32 an older
+  one. PLEX's default input is Voicemeeter Out B2 (the log's `Dictation:` line names it, with its level). Harness `%TEMP%\da-di-probe\stt`.
 - **Files dropped (3.26.7):** chips (`attached`) above the box, sent as paths (`Attachments.Note`) in `sent` only.
   Remote: `files` [{name, data}] on `send`, the server `Attachments.Save`s them (two weeks). A new remote tab's first
   message (`sendOverride`) doesn't take files.
@@ -87,7 +90,6 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
 ## Offered, waiting on the user
 
 - Antigravity: Providers' Install, Sign in, Fetch, a Workspace account untried; maybe an account picker, plan usage.
-- A local Whisper model for speech, if Windows' dictation proves too inaccurate.
 - A per-session Keep session notes switch (the setting is global).
 - Daisy's App Mobile: handle `daisy_name` (3.16.2), send `compact_after_release`/`brief_replies` on `new` (3.16.5).
 - DI: a picture of the screen with the question ("where do I get *this*"), off by default.

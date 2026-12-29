@@ -395,7 +395,11 @@ internal sealed class SessionView : UserControl
         catch (Exception ex) { TalkFailed(ex); }
         hearing = false;
         ShowSpeak();
-        if (heard.Length == 0) return;
+        if (heard.Length == 0)
+        {
+            if (dictation.Silent) Add(new NoteLine(F("No sound from {0}", dictation.Device), icon: "⚠"));
+            return;
+        }
         Dictated(heard);
         SendInput(voice: settings.Talkativeness);
     }
