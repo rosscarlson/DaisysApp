@@ -254,12 +254,12 @@ internal sealed class KnobLink : IDisposable
             port = SerialPorts.Open(name, 115200, rts: false);
         }
 
-        /// <summary>A picture's bytes (after an <c>img</c> or <c>fimg</c> line) go 1024 at a time, each after the knob's
+        /// <summary>A picture's bytes (after an <c>img</c>, <c>fimg</c> or <c>nimg</c> line) go 1024 at a time, each after the knob's
         /// <c>more</c> (firmware 1.5): its USB port drops what comes faster than it's stored.</summary>
         public override void Write(byte[] data)
         {
             int head = Array.IndexOf(data, (byte)'\n') + 1;
-            bool picture = head > 0 && head < data.Length && (data.AsSpan().StartsWith("img "u8) || data.AsSpan().StartsWith("fimg "u8));
+            bool picture = head > 0 && head < data.Length && (data.AsSpan().StartsWith("img "u8) || data.AsSpan().StartsWith("fimg "u8) || data.AsSpan().StartsWith("nimg "u8));
             if (!picture) { port.Write(data); return; }
             port.Write(data[..head]);
             for (int at = head; at < data.Length; at += 1024)

@@ -184,7 +184,7 @@ right**, until it's pressed again). The actions are Button2Key's (keys, macros, 
 while ButtonBox is on and the app isn't the window in front. The arrows order them, the bin removes one.
 
 A page is drawn here in the look designed for the knob (black, the cyan-to-navy ring, a red marker where the page is
-among the others, its icon, its name, the line under it, a dot per page, PRESS TO LOAD or IN USE) and sent to the knob
+among the others, its icon, its name, the line under it, a dot per page, PRESS TO LOAD or ACTIVE) and sent to the knob
 as a picture; the profile card shows it (its name, **Subtext**; click it for its icon: the icon library Button2Key
 Remote uses), and the box's face shows the page in use. **Knob** in ButtonBox connections (the gear) is how it's connected:
 **USB: Automatic** (the default: every Espressif port in USB-Serial/JTAG mode is asked), a COM port, or **Network
@@ -247,7 +247,7 @@ after the knob's `more` (firmware 1.5: its USB port drops what comes faster than
 | PC | `time <seconds>` | the PC's local time as if it were UTC, on connecting and every 10 minutes: the clock shown without the app (1.6) |
 | PC | `dir <1/-1>` | which way turning goes (1.3) |
 | PC | `bright <5-100>`, `screen off` / `screen on` | the backlight in percent (kept on the knob); off: backlight 0 and the panel asleep (1.7: sent only to 1.7 on) |
-| PC | `name <text>` | a switch or knob of the box was just used: its name (the profile's, else its own; ASCII) fades in over the page's icon, stays 3 s and fades out (1.8: sent only to 1.8 on) |
+| PC | `nimg <bytes>` + bytes | a switch or knob of the box was just used: its name (the profile's, else its own) as DA drew it (Segoe UI Light): the letters' coverage over the icon's rectangle (x 40, y 52, 160 × 66) as runs of (count u8, coverage u8); shown at once over the icon, 3 s, faded out (1.9: sent only to 1.9 on; 1.8 had `name <text>`) |
 | PC | `mode fn` / `mode home` | its functions (sent when a profile comes into use; home when it has none) or the profiles |
 | Knob | `pick <i>` | page i was pressed |
 | Knob | `fn <i>`, `turn <i> <-1/1>`, `home` | a function pressed, a dial's click left / right, HOME touched |

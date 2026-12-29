@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0h** (local)
+- **Gaming → ButtonBox: round knob firmware 1.9.** The name of what you just pressed shows at once (no fade in), in a
+  thin font (Segoe UI Light, the profile name's family), smaller and lower, halfway between the top and the profile's
+  name. The knob's profile pages no longer say PROFILES on top, and the profile in use says ACTIVE (was IN USE).
+
 **4.34.0g** (local)
 - **Gaming → ButtonBox: round knob firmware 1.8.** Using a switch or knob on the box shows its name (the one you gave
   it in the profile, else "Knob 3") on the round knob, in place of the page's icon: it fades in, stays 3 seconds and

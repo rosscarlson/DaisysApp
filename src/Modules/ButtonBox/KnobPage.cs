@@ -9,8 +9,8 @@ namespace DaisysApp.Applets.ButtonBox;
 /// <summary>
 /// A knob page, drawn here and sent to the knob as a picture (240 × 240), in the look chosen for it (the ButtonBox
 /// repo's <c>scripts/knob_mockups.py</c>, v3): black, a thin ring from cyan to navy with a navy ring inside it, a red
-/// half-disc on the ring where this page is among the others, "PROFILES", the profile's icon, its name, the line under
-/// it, a dot per page, and PRESS TO LOAD (IN USE on the one in use), and each function page of the profile in use. Segoe UI Black / Bold stand in for Nunito.
+/// half-disc on the ring where this page is among the others, the profile's icon, its name, the line under
+/// it, a dot per page, and PRESS TO LOAD (ACTIVE on the one in use; 4.34.0h: no PROFILES on top), and each function page of the profile in use. Segoe UI Black / Bold stand in for Nunito.
 /// </summary>
 internal static class KnobPage
 {
@@ -31,11 +31,11 @@ internal static class KnobPage
         count < 2 ? 0 : (index - (count - 1) / 2.0) * Math.Min(60, 240.0 / (count - 1));
 
     /// <summary>A profile's page among the profiles (the knob's home): its name (as typed), its subtext, PRESS TO LOAD
-    /// or IN USE.</summary>
+    /// or ACTIVE.</summary>
     public static BitmapSource Render(BoxProfile p, int index, int count, bool inUse) =>
-        Page("PROFILES", p.KnobIcon, p.Name, p.KnobCaption, index, count, d =>
+        Page("", p.KnobIcon, p.Name, p.KnobCaption, index, count, d =>
         {
-            if (inUse) Spaced(d, "IN USE", 120, 203, 9, Acc, 1.0);
+            if (inUse) Spaced(d, "ACTIVE", 120, 203, 9, Acc, 1.0);
             else Spaced(d, "PRESS TO LOAD", 120, 203, 9, Grey, 1.0);
         });
 
@@ -56,7 +56,7 @@ internal static class KnobPage
         {
             d.DrawRectangle(Brushes.Black, null, new Rect(0, 0, Size, Size));
             Ring(d, Angle(index, count));
-            Spaced(d, Fit(caption, 9.5, Bold, 150), 120, 40, 9.5, Sec, 1.6);
+            if (caption.Length > 0) Spaced(d, Fit(caption, 9.5, Bold, 150), 120, 40, 9.5, Sec, 1.6);
             if (IconLibrary.GeometryOf(iconName) is { } icon && !icon.IsEmpty())
             {
                 d.PushTransform(new MatrixTransform(54 / 24.0, 0, 0, 54 / 24.0, 120 - 27, 86 - 27));
@@ -76,6 +76,43 @@ internal static class KnobPage
         bmp.Render(visual);
         bmp.Freeze();
         return bmp;
+    }
+
+    // (4.34.0h) the name of what was just pressed, over the icon: the knob's rectangle for it (firmware 1.9)
+    public const int NameX = 40, NameY = 52, NameW = 160, NameH = 66;
+    private static readonly Typeface Light = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Light, FontStretches.Normal);
+
+    /// <summary>
+    /// (4.34.0h) A name as the knob fades it in over the icon (<see cref="NameX"/>…): the letters' coverage, 0–255 per
+    /// pixel of the rectangle, as runs (count 1–255, coverage). Segoe UI Light (the title's family, thin), 20 px or less
+    /// to fit, its capitals centred halfway between the top and the profile's name.
+    /// </summary>
+    public static byte[] NameRuns(string name)
+    {
+        double size = 20;
+        while (size > 10 && Text(name, size, Light, White).WidthIncludingTrailingWhitespace > NameW - 8) size--;
+        var t = Text(Fit(name, size, Light, NameW - 8), size, Light, White);
+        double capsMid = 92 - NameY, baseline = capsMid + Light.CapsHeight * size / 2;
+        var visual = new DrawingVisual();
+        using (var d = visual.RenderOpen())
+            d.DrawText(t, new Point(NameW / 2.0 - t.WidthIncludingTrailingWhitespace / 2, baseline - t.Baseline));
+        var bmp = new RenderTargetBitmap(NameW, NameH, 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(visual);
+        var px = new byte[NameW * NameH * 4];
+        bmp.CopyPixels(px, NameW * 4, 0);
+        using var o = new MemoryStream();
+        int run = 0;
+        byte last = 0;
+        for (int i = 0; i < NameW * NameH; i++)
+        {
+            byte a = px[i * 4 + 3];
+            if (run > 0 && (a != last || run == 255)) { o.WriteByte((byte)run); o.WriteByte(last); run = 0; }
+            last = a;
+            run++;
+        }
+        o.WriteByte((byte)run);
+        o.WriteByte(last);
+        return o.ToArray();
     }
 
     /// <summary>The text, cut short with … to fit a width.</summary>
