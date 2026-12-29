@@ -23,6 +23,10 @@ public sealed class NoiseSettings
     /// <summary>Noise suppression on top: -1 off, 0–3 low, moderate, high, very high.</summary>
     public int Noise { get; set; } = 1;
 
+    /// <summary>While you talk over the game: 0 takes out the most (and cuts the voice when the game's as loud), 1 balanced,
+    /// 2 keeps the voice whole and lets more of the game through.</summary>
+    public int KeepVoice { get; set; } = 1;
+
     public bool AutoGain { get; set; }
 
     /// <summary>The cleaned mic's level, 1 = as it is.</summary>

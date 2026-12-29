@@ -28,6 +28,9 @@ the game's device as any program can (shared mode), and plays the cleaned mic to
     input device: **Voicemeeter Out B3** (or *Voicemeeter Aux Output* / *VAIO3 Output*).
   - Without Voicemeeter: a virtual cable (VB-Cable's *CABLE Input*; Discord listens on *CABLE Output*).
   - It can't be the device it's taking out (it would take your voice out too).
+- **Keep my voice**: what happens while you talk over a loud game. **Off** takes out the most, and cuts your voice in and
+  out when the game is as loud as you are at the mic. **Balanced** (the default) keeps the voice and takes out less;
+  **Most** keeps it whole and lets the most through. Still too much game: speakers down or the mic closer.
 - **Noise suppression**: off, low, moderate (the default), high, very high. **Auto level**: WebRTC's gain control.
   **Level**: the cleaned mic ±12 dB.
 - **Start / Stop**: remembered. It starts with the app, and while a device is missing (Voicemeeter not running yet,

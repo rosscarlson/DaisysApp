@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0j** (local)
+- **Audio → Noise: Keep my voice** (Off, **Balanced**, Most): your voice no longer cuts out when you talk over a loud
+  game or music. More of it lets more of the game through. Noise suppression Off keeps the voice best.
+
 **4.34.0i** (local)
 - **Gaming → ButtonBox:** a knob's settings have a **Reset Position** button beside its name: turn the real knob to
   its 0, click it, and the knob's pointer on the picture goes back to the top to match.
