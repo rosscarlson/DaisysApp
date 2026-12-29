@@ -84,6 +84,14 @@ public static class GameControllers
             Shared.DeviceChanges.OnSettled(TimeSpan.FromSeconds(2.5), () => _ = RefreshAsync(), Shared.DeviceChanges.Hid));
 
     private static volatile bool away;
+
+    /// <summary>True while the app lets go of every controller (<see cref="LetGo"/>).</summary>
+    public static bool Away => away;
+
+    /// <summary>Raised by <see cref="LetGo"/>, on its thread: what has a controller open by other means closes it, and
+    /// leaves it closed while <see cref="Away"/> (<see cref="Changed"/> comes after).</summary>
+    public static event Action? LettingGo;
+
     private static readonly List<WeakReference<Reader>> open = new();
 
     /// <summary>
@@ -98,6 +106,10 @@ public static class GameControllers
         List<Reader> readers;
         lock (open) readers = open.Select(w => w.TryGetTarget(out var r) ? r : null).OfType<Reader>().ToList();
         foreach (var r in readers) r.LetGo();
+        // (letting go isn't enough for a wheel: its force-feedback driver, inside the app, has it open until the device
+        // is disposed of, which the feed does)
+        ControllerFeed.Wake();
+        LettingGo?.Invoke();
         return new Back();
     }
 
@@ -131,6 +143,8 @@ public static class GameControllers
     /// </summary>
     public static async Task RefreshAsync()
     {
+        // (listing opens each; whoever had them let go lists them afterwards)
+        if (away) return;
         Task task;
         lock (listGate) task = refreshing ??= Task.Run(() =>
         {

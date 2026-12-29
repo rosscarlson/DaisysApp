@@ -76,7 +76,7 @@
   "Windows left {0} where they were": "Windows left {0} where they were",
   "Windows kept its own order": "Windows kept its own order",
   "Moving them needs administrator rights": "Moving them needs administrator rights",
-  "Windows wouldn't switch {0} off: {1} has it open": "Windows wouldn't switch {0} off: {1} has it open",
+  "Windows wouldn't switch {0} off. It's open in: {1}": "Windows wouldn't switch {0} off. It's open in: {1}",
   "Windows wouldn't switch {0} off": "Windows wouldn't switch {0} off",
   "Windows wouldn't release a device: close what's using it": "Windows wouldn't release a device: close what's using it",
   "{0} didn't come back: unplug it and plug it in again": "{0} didn't come back: unplug it and plug it in again",

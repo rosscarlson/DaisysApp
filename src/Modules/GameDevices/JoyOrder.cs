@@ -64,6 +64,27 @@ internal static class JoyOrder
         return (-1, null);
     }
 
+    /// <summary>
+    /// Takes joystick number <paramref name="id"/> (from 0) from what has it but isn't a game controller here: while a
+    /// device is away its number can go to another part of a wheel (Fanatec's third), and older games don't see the device
+    /// when it's back. The number is that part's own "Joystick Id"; without it Windows gives it to the device that kept it.
+    /// </summary>
+    public static bool Free(int id, int vid, int pid, IReadOnlySet<Guid> here)
+    {
+        bool freed = false;
+        using var root = Registry.CurrentUser.OpenSubKey($@"{ReorderTask.Keys}\VID_{vid:X4}&PID_{pid:X4}\Calibration");
+        foreach (var n in root?.GetSubKeyNames() ?? Array.Empty<string>())
+        {
+            using var key = root!.OpenSubKey(n, writable: true);
+            if (key?.GetValue("GUID") is not byte[] { Length: 16 } guid || here.Contains(new Guid(guid))) continue;
+            if (key.GetValue("Joystick Id") is not byte[] { Length: 4 } number || BitConverter.ToInt32(number) != id) continue;
+            key.DeleteValue("Joystick Id");
+            Logging.Log.Here.Info($"Joystick number {id + 1} taken from {vid:X4}:{pid:X4} {new Guid(guid)}, which isn't a controller here");
+            freed = true;
+        }
+        return freed;
+    }
+
     /// <summary>A device's interface path as the instance id Windows' device tree knows it by.</summary>
     public static string InstanceId(string path)
     {
@@ -89,7 +110,7 @@ public sealed class ReorderTask : IModuleTask
 {
     public const int Done = 0, Refused = 2, NotBack = 3, NoEffect = 4;
 
-    private const string Keys = @"System\CurrentControlSet\Control\MediaProperties\PrivateProperties\DirectInput";
+    internal const string Keys = @"System\CurrentControlSet\Control\MediaProperties\PrivateProperties\DirectInput";
     private const int NoUi = 4, Absolute = 1;
     private const int Settle = 1500;
 

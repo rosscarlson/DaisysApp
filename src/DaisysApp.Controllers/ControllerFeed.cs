@@ -143,6 +143,9 @@ public static class ControllerFeed
         }
     }
 
+    /// <summary>Has the thread look at every device now.</summary>
+    internal static void Wake() => wake.Set();
+
     private static void Loop()
     {
         IDisposable? fine = null;
@@ -177,6 +180,16 @@ public static class ControllerFeed
         {
             Close(e, isKept);
             return long.MaxValue;
+        }
+        // (closed, also one nobody has read for a while, which would never notice: until 4.34.0n an idle lease, as
+        // ForzaWheel's when it's off, kept the wheel's driver, and so the wheel, open)
+        if (GameControllers.Away && !isKept)
+        {
+            Close(e, false);
+            e.NextOpen = now + 250;
+            lock (gate) e.Gone = true;
+            foreach (var l in leases) l.Opened.Set();
+            return e.NextOpen;
         }
         bool force = !isKept && leases.Any(l => l.WantsForce);
         // (a kept reader stays as it is: opening the device again would wait on its driver)
