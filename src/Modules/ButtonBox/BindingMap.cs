@@ -20,6 +20,14 @@ internal static class Binding
         return has ? Short(a!) : "—";
     }
 
+    /// <summary>(4.34.0v) For the binding map: only its Description (or a linked shortcut's name), else "—".</summary>
+    public static string Display(BoxProfile p, BoxInput i)
+    {
+        if (p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty && !string.IsNullOrWhiteSpace(a.Description)) return a.Description.Trim();
+        if (Shared.Hotkeys.BoxInputs.LinksOf(i.Id) is { Count: > 0 } links) return links[0].Spec.Name;
+        return "—";
+    }
+
     /// <summary>The arrow before an input's line: ↑ ↓ for a switch, ↺ ↻ ● for a knob.</summary>
     public static string Prefix(BoxControl c, BoxInput i) =>
         i.Part switch { "Up" => "↑ ", "Down" => "↓ ", "Left" => "↺ ", "Right" => "↻ ", _ => c.Kind == ControlKind.Knob ? "● " : "" };
@@ -77,7 +85,7 @@ internal sealed class BindingMapWidget : Widget
 
     /// <summary>What it shows now (the profile, the names, every input's words), to rebuild only on a change.</summary>
     private string Key(BoxProfile? p) => p == null ? "" :
-        p.Name + "\n" + string.Join("\n", Controls.Select(c => p.NameOf(c) + "|" + string.Join("|", c.Inputs.Select(i => Binding.Text(p, i)))));
+        p.Name + "\n" + string.Join("\n", Controls.Select(c => p.NameOf(c) + "|" + string.Join("|", c.Inputs.Select(i => Binding.Display(p, i)))));
 
     private void Rebuild()
     {
@@ -90,15 +98,16 @@ internal sealed class BindingMapWidget : Widget
         if (p == null) return;
         foreach (var c in Controls)
         {
-            var cell = new StackPanel();
+            var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             string shown = p.NameOf(c);
-            var name = new TextBlock { Text = shown, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 2) };
+            var name = new TextBlock { Text = shown, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) };
             name.SetResourceReference(TextBlock.ForegroundProperty, shown == c.Name ? "TextSecondaryBrush" : "AccentBrush");
             cell.Children.Add(name);
             foreach (var i in c.Inputs)
             {
-                string what = Binding.Text(p, i);
-                var t = new TextBlock { Text = Binding.Prefix(c, i) + what, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis,
+                // (4.34.0v) only its Description, centred, no arrows; "—" without one
+                string what = Binding.Display(p, i);
+                var t = new TextBlock { Text = what, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center,
                     Tag = what == "—" ? "TextSecondaryBrush" : "TextBrush" };
                 Light(t, false);
                 lines[i.Id] = t;
