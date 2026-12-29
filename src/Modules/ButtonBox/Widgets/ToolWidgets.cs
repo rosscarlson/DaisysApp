@@ -93,8 +93,9 @@ internal sealed class BindingsWidget : LiveWidget
         double pad = 2, gap = 2;
         double colW = (r.Width - pad * 2) / 4, rowH = (r.Height - pad * 2) / 4;
         int most = Controls.Max(c => c.Inputs.Length + (data.Names.TryGetValue(c.Id, out var n) && !string.IsNullOrWhiteSpace(n) ? 1 : 0));
-        double size = Math.Clamp((rowH - gap - 4) / most / 1.12, 7, 30);
-        double lineH = size * 1.12;
+        // (4.34.0zg: 80% of that, between 4.34.0zd's and 4.34.0ze's)
+        double size = Math.Clamp((rowH - gap - 4) / most / 1.12 * 0.8, 7, 24);
+        double lineH = size * 1.2;
         for (int k = 0; k < Controls.Length && k < 16; k++)
         {
             var c = Controls[k];

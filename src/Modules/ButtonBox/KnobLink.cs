@@ -137,7 +137,9 @@ internal sealed class KnobLink : IDisposable
                     while (wire.Next() is { } line)
                     {
                         heard = Environment.TickCount64;
-                        if (line is "pick" or "fn" or "turn" or "home" || line.StartsWith("pick ") || line.StartsWith("fn ") || line.StartsWith("turn "))
+                        if (line is "pick" or "fn" or "turn" or "home" || line.StartsWith("pick ") || line.StartsWith("fn ") || line.StartsWith("turn ")
+                            // (4.34.0zg) firmware 2.0's page turned to (4.34.0zf missed it here)
+                            || line.StartsWith("showing "))
                             Post(() => Received?.Invoke(line));
                     }
                     if (!wire.Open) throw new IOException("closed");
