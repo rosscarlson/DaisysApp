@@ -468,6 +468,7 @@
   "{0} (not connected)": "{0} (not connected)",
   " peak": " peak",
   "Clear the shortcut": "Clear the shortcut",
+  "Add another key or button for it": "Add another key or button for it",
   "ButtonBox only: link it to the box's button, switch or knob": "ButtonBox only: link it to the box's button, switch or knob",
   "Listens to the button box alone, linked to it directly (not as a joystick button or a key)": "Listens to the button box alone, linked to it directly (not as a joystick button or a key)",
   "Show its press on the Status overlay": "Show its press on the Status overlay",

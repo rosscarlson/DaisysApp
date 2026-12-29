@@ -7,6 +7,11 @@
             <!-- (Core 0.75) its press shows on the Status overlay; the bell above the column is NotifyHeader -->
             <CheckBox x:Name="NotifyBox" DockPanel.Dock="Right" Width="20" Margin="8,0,0,0" VerticalAlignment="Center"
                       Visibility="Collapsed" Checked="Notify_Click" Unchecked="Notify_Click"/>
+            <!-- (Core 0.78) another key or button that does the same (a row of its own under it, ExtrasPanel) -->
+            <Button x:Name="AddButton" DockPanel.Dock="Right" Padding="7,3" MinHeight="30" Margin="6,0,0,0"
+                    Visibility="Collapsed" ToolTip="{l:Tr 'Add another key or button for it'}" Click="Add_Click">
+                <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="11"/>
+            </Button>
             <Button x:Name="ClearButton" DockPanel.Dock="Right" Padding="7,3" MinHeight="30" Margin="6,0,0,0"
                     ToolTip="{l:Tr 'Clear the shortcut'}" Click="Clear_Click">
                 <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="11"/>
@@ -20,5 +25,6 @@
         <CheckBox x:Name="BoxOnly" Margin="0,5,0,0" Focusable="False" Visibility="Collapsed" Click="BoxOnly_Click"/>
         <!-- bound to a Hotkey: taken by another program, or also used by another binding -->
         <TextBlock x:Name="NoteText" TextWrapping="Wrap" Margin="0,3,0,0" Visibility="Collapsed"/>
+        <StackPanel x:Name="ExtrasPanel"/>
     </StackPanel>
 </UserControl>

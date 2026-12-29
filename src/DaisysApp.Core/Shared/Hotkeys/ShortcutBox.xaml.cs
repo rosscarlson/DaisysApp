@@ -19,6 +19,11 @@ public partial class ShortcutBox : UserControl
     private bool listening;
     private Hotkey? hotkey;
 
+    // (Core 0.78) an extra's row: the box it's under, and which extra it is (-1: the binding's own value)
+    private ShortcutBox? owner;
+    private int extra = -1;
+    private readonly List<ShortcutBox> rows = new();
+
     /// <summary>(Core 0.74) Only the button box's inputs are taken while listening (kept for every box until DA closes).</summary>
     private static bool boxOnly;
 
@@ -39,6 +44,20 @@ public partial class ShortcutBox : UserControl
     }
 
     public ShortcutBox(Hotkey hotkey) : this() => Hotkey = hotkey;
+
+    // (Core 0.78) a row for extra number <index> of owner's binding (its count: a new one, listening)
+    private ShortcutBox(ShortcutBox owner, int index) : this()
+    {
+        this.owner = owner;
+        extra = index;
+        hotkey = owner.hotkey;
+        AllowControllerButtons = owner.AllowControllerButtons;
+        AllowPlainKeys = owner.AllowPlainKeys;
+        Margin = new Thickness(0, 6, 0, 0);
+        if (hotkey != null) System.Windows.Automation.AutomationProperties.SetName(this, hotkey.Spec.Name);
+        value = hotkey != null && index < hotkey.Extras.Count ? hotkey.Extras[index] : null;
+        Show();
+    }
 
     /// <summary>The binding it shows and sets.</summary>
     public Hotkey? Hotkey
@@ -79,7 +98,7 @@ public partial class ShortcutBox : UserControl
 
     private void Watch(bool on)
     {
-        if (hotkey == null || on == watching) return;
+        if (hotkey == null || on == watching || owner != null) return;
         watching = on;
         if (on) hotkey.Changed += Reload; else hotkey.Changed -= Reload;
     }
@@ -89,6 +108,32 @@ public partial class ShortcutBox : UserControl
         if (hotkey == null) return;
         if (!listening) value = hotkey.Value;
         Show();
+        SyncExtras();
+    }
+
+    /// <summary>(Core 0.78) A row per extra, unless one's being picked.</summary>
+    private void SyncExtras()
+    {
+        if (owner != null || rows.Any(r => r.listening)) return;
+        var now = hotkey?.Extras ?? Array.Empty<string>();
+        if (rows.Select(r => r.value).SequenceEqual(now)) return;
+        rows.Clear();
+        ExtrasPanel.Children.Clear();
+        for (int i = 0; i < now.Count; i++) AddRow(new ShortcutBox(this, i));
+    }
+
+    private void AddRow(ShortcutBox row)
+    {
+        rows.Add(row);
+        ExtrasPanel.Children.Add(row);
+    }
+
+    private void Add_Click(object sender, RoutedEventArgs e)
+    {
+        if (hotkey?.Value == null || rows.Any(r => r.value == null)) return;
+        var row = new ShortcutBox(this, hotkey.Extras.Count);
+        AddRow(row);
+        row.Listen();
     }
 
     /// <summary>Raised when the shortcut is set or cleared.</summary>
@@ -129,8 +174,12 @@ public partial class ShortcutBox : UserControl
             : AllowControllerButtons ? T("Press a key combination or controller button… (Esc to cancel)") : T("Press a key combination… (Esc to cancel)");
         CaptureText.Text = listening ? prompt : value is { } v ? ControllerButtons.Describe(v) : T("Click to set a shortcut");
         CaptureText.Opacity = listening || value != null ? 1 : 0.6;
-        ClearButton.IsEnabled = value != null && !listening;
-        NotifyBox.Visibility = hotkey != null ? Visibility.Visible : Visibility.Collapsed;
+        ClearButton.IsEnabled = (value != null || owner != null) && !listening;
+        if (owner != null) ClearButton.Visibility = Visibility.Visible;
+        // (an extra's row: lined up under its box's, without a bell or + of its own)
+        AddButton.Visibility = hotkey == null ? Visibility.Collapsed : owner != null ? Visibility.Hidden : Visibility.Visible;
+        AddButton.IsEnabled = value != null && !listening;
+        NotifyBox.Visibility = hotkey == null ? Visibility.Collapsed : owner != null ? Visibility.Hidden : Visibility.Visible;
         NotifyBox.IsChecked = hotkey?.Notify == true;
         ShowNote();
     }
@@ -162,7 +211,15 @@ public partial class ShortcutBox : UserControl
     {
         string? note = null;
         bool bad = false;
-        if (hotkey?.Value != null && !listening)
+        if (owner != null)
+        {
+            if (hotkey != null && value != null && !listening)
+            {
+                if (hotkey.ExtraFailed(value)) { note = T("Another program has it, so it doesn't work here"); bad = true; }
+                else if (hotkey.ClashesOf(value) is { Count: > 0 } c) note = T("Also:") + "\n" + string.Join("\n", c.Select(Brief).Distinct());
+            }
+        }
+        else if (hotkey?.Value != null && !listening)
         {
             if (hotkey.Failed) { note = T("Another program has it, so it doesn't work here"); bad = true; }
             else if (hotkey.Clashes is { Count: > 0 } c) note = T("Also:") + "\n" + string.Join("\n", c.Select(Brief).Distinct());
@@ -239,7 +296,7 @@ public partial class ShortcutBox : UserControl
     {
         value = shortcut;
         // (bound before listening stops: resuming re-registers and raises Changed, which reloads the stored value)
-        hotkey?.Bind(value);
+        if (owner != null) hotkey?.BindExtra(extra, value); else hotkey?.Bind(value);
         StopListening();
         Changed?.Invoke();
         Show();
@@ -247,7 +304,7 @@ public partial class ShortcutBox : UserControl
 
     private void Store()
     {
-        hotkey?.Bind(value);
+        if (owner != null) hotkey?.BindExtra(extra, value); else hotkey?.Bind(value);
         Changed?.Invoke();
         Show();
     }
@@ -268,10 +325,26 @@ public partial class ShortcutBox : UserControl
         paused?.Dispose();
         paused = null;
         Show();
+        // (a new extra's row not set: goes)
+        owner?.SyncExtras();
     }
 
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
+        // (Core 0.78) an extra's ×: it goes; the binding's own, with extras: the first takes its place
+        if (owner != null)
+        {
+            if (hotkey != null && extra < hotkey.Extras.Count) hotkey.BindExtra(extra, null); else owner.SyncExtras();
+            return;
+        }
+        if (!ClearFirst && hotkey?.Extras is { Count: > 0 } more)
+        {
+            string first = more[0];
+            hotkey.BindExtra(0, null);
+            Value = first;
+            Store();
+            return;
+        }
         Value = null;
         Store();
         if (ClearFirst) Listen();

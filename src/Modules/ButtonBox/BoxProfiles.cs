@@ -56,6 +56,10 @@ public sealed class ButtonBoxSettings
     public string ScPassphrase { get; set; } = "";
     public int ScPort { get; set; } = 2942;
 
+    /// <summary>(4.34.0l) Each knob's clicks from the top (0-11, "Knob3"), kept so its pointer in the tab still matches
+    /// the real knob when DA starts again (Reset Position puts it right if it was turned with DA closed).</summary>
+    public Dictionary<string, int> KnobDetents { get; set; } = new();
+
     /// <summary>The box's COM port ("COM10"), or empty: looked for on every port of Espressif's.</summary>
     public string BoxPort { get; set; } = "";
 

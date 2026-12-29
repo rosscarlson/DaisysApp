@@ -32,6 +32,9 @@ internal sealed class BoxEngine : IDisposable
     private readonly ConcurrentDictionary<string, long> lit = new();
     // each knob's clicks turned since DA started (right +1, left -1), for the pointer drawn on it in the tab
     private readonly ConcurrentDictionary<string, int> detents = new();
+    // (4.34.0l) saves them 2 s after the last turn (settings.KnobDetents), and on closing
+    private readonly Timer detentSave;
+    private volatile bool detentsDirty;
     private readonly Dictionary<string, Turn> turns = new();
     // the knob's functions: an action to do once (a press of PulseMs), and the ones being pressed
     private readonly ConcurrentQueue<J2KAction> fires = new();
@@ -89,6 +92,8 @@ internal sealed class BoxEngine : IDisposable
     public BoxEngine(ButtonBoxSettings settings)
     {
         this.settings = settings;
+        foreach (var (k, n) in settings.KnobDetents) detents[k] = n;
+        detentSave = new Timer(_ => Post(SaveDetents));
         runner.SwitchTo = name =>
         {
             if (name is { Length: > 0 } && name[0] == ':') { Command(name); return; }
@@ -98,7 +103,12 @@ internal sealed class BoxEngine : IDisposable
         Link.Input += (id, down) =>
         {
             if (down) lit[id] = Environment.TickCount64; else if (!BoxLayout.IsTurn(id)) lit.TryRemove(id, out _);
-            if (down && BoxLayout.IsTurn(id)) detents.AddOrUpdate(id[..^(id.EndsWith("Left") ? 4 : 5)], id.EndsWith("Right") ? 1 : -1, (_, n) => n + (id.EndsWith("Right") ? 1 : -1));
+            if (down && BoxLayout.IsTurn(id))
+            {
+                detents.AddOrUpdate(id[..^(id.EndsWith("Left") ? 4 : 5)], id.EndsWith("Right") ? 1 : -1, (_, n) => n + (id.EndsWith("Right") ? 1 : -1));
+                detentsDirty = true;
+                detentSave.Change(2000, Timeout.Infinite);
+            }
             // (4.33.0b) to anything linked to it directly (another module's shortcut: Core's BoxInputs)
             Shared.Hotkeys.BoxInputs.Raise(id, down);
             if (down && Named != null && BoxLayout.ControlOf(id) is { Kind: not ControlKind.Button } c && Active() is { } p) Named(p.NameOf(c));
@@ -126,7 +136,21 @@ internal sealed class BoxEngine : IDisposable
 
     /// <summary>(4.34.0i) The knob's pointer in the tab back to the top (Reset Position: the real knob turned to its
     /// 0 first).</summary>
-    public void ResetDetents(string knobId) => detents.TryRemove(knobId, out _);
+    public void ResetDetents(string knobId)
+    {
+        detents.TryRemove(knobId, out _);
+        detentsDirty = true;
+        SaveDetents();
+    }
+
+    // on the UI thread: each knob's clicks, 0-11 (a turn round is 12), into ButtonBox.json
+    private void SaveDetents()
+    {
+        if (!detentsDirty) return;
+        detentsDirty = false;
+        settings.KnobDetents = detents.Where(kv => kv.Value % 12 != 0).ToDictionary(kv => kv.Key, kv => (kv.Value % 12 + 12) % 12);
+        settings.Save();
+    }
 
     /// <summary>The input pressed last since <paramref name="since"/> (to select it in the tab), or null.</summary>
     public string? PressedSince(long since) => lit.Where(kv => kv.Value > since).OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
@@ -318,6 +342,8 @@ internal sealed class BoxEngine : IDisposable
         gameWatch.Dispose();
         wake.Set();
         thread.Join(500);
+        detentSave.Dispose();
+        SaveDetents();
         Link.Dispose();
     }
 }

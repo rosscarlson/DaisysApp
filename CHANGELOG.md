@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0l** (local)
+- **Shortcuts:** a **+** beside a shortcut's × adds another key or button that does the same, in a row of its own
+  under it (its × removes it). Clearing the shortcut itself puts its first extra in its place. (Core 0.78:
+  `Hotkey.Extras`, kept by Core in Shortcuts.json, so every module's shortcuts have it.)
+- **Gaming → ButtonBox:** each knob's position (its pointer in the tab) is kept, so it still matches the real knob when
+  the app starts again. Reset Position puts it right if a knob was turned while the app was closed.
+
 **4.34.0k** (local)
 - **Gaming → Devices:** the picture of what changed is in the order of the joystick numbers, on both sides. A device that
   moved in DirectInput's order has its place in it beside its name.

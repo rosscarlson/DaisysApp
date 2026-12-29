@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
 using DaisysApp.Logging;
+using DaisysApp.Settings;
 
 namespace DaisysApp.Shared.Hotkeys;
 
@@ -99,6 +100,30 @@ public sealed class Hotkey : IDisposable
     /// <summary>The key combination or controller button, or null.</summary>
     public string? Value => Spec.Get() is { } v && !string.IsNullOrWhiteSpace(v) ? v : null;
 
+    /// <summary>
+    /// (Core 0.78) More keys or buttons that do the same (ShortcutBox's +), kept by Core by the binding's id (the
+    /// module keeps only <see cref="Value"/>); they act only while it has a value.
+    /// </summary>
+    public IReadOnlyList<string> Extras => Value == null ? Array.Empty<string>() : Hotkeys.ExtrasOf(Id);
+
+    /// <summary>(Core 0.78) Its value and its extras.</summary>
+    public IEnumerable<string> Values => Value is { } v ? Hotkeys.ExtrasOf(Id).Prepend(v) : Enumerable.Empty<string>();
+
+    /// <summary>(Core 0.78) Sets extra number <paramref name="index"/> (its count: adds one; null: removes it), saved and
+    /// registered at once.</summary>
+    public void BindExtra(int index, string? value) => Hotkeys.SetExtra(Id, index, string.IsNullOrWhiteSpace(value) ? null : value);
+
+    /// <summary>(Core 0.78) An extra is taken by another program.</summary>
+    public bool ExtraFailed(string value)
+    {
+        Hotkeys.Flush();
+        return failedExtras.Contains(value, StringComparer.OrdinalIgnoreCase);
+    }
+    internal readonly List<string> failedExtras = new();
+
+    /// <summary>(Core 0.78) Pressing <paramref name="shortcut"/> does it: its value or one of its extras.</summary>
+    internal bool Has(string shortcut) => Value is { } v && (ControllerButtons.Same(v, shortcut) || Hotkeys.ExtrasOf(Id).Any(x => ControllerButtons.Same(x, shortcut)));
+
     /// <summary>The value as it's shown (a controller button by its controller's name), or null.</summary>
     public string? Text => Value is { } v ? ControllerButtons.Describe(v) : null;
 
@@ -119,9 +144,10 @@ public sealed class Hotkey : IDisposable
     internal bool FailedNow => failed;
 
     /// <summary>The other bindings on the same key or button (each acts when it's pressed).</summary>
-    public IReadOnlyList<Hotkey> Clashes => Value is { } v
-        ? Hotkeys.All.Where(h => h != this && ControllerButtons.Same(h.Value, v)).ToList()
-        : Array.Empty<Hotkey>();
+    public IReadOnlyList<Hotkey> Clashes => Value is { } v ? ClashesOf(v) : Array.Empty<Hotkey>();
+
+    /// <summary>(Core 0.78) The other bindings on <paramref name="value"/> (one of its extras).</summary>
+    public IReadOnlyList<Hotkey> ClashesOf(string value) => Hotkeys.All.Where(h => h != this && h.Has(value)).ToList();
 
     /// <summary>Raised on the UI thread when its value, or whether it works, changed.</summary>
     public event Action? Changed;
@@ -162,6 +188,31 @@ public static class Hotkeys
     // held down, for bindings that want to know when it's let go (a key's state is read: Windows only reports its press)
     private static readonly List<(string Shortcut, Hotkey Binding, uint Vk)> held = new();
     private static DispatcherTimer? heldWatch;
+    // (Core 0.78) each binding's extras, by its id ("Shortcuts.json")
+    private const string ExtrasFile = "Shortcuts";
+    private static Dictionary<string, List<string>>? extras;
+    private static Dictionary<string, List<string>> Extras => extras ??= new(JsonStore.Load<ExtrasSettings>(ExtrasFile).Extras, StringComparer.OrdinalIgnoreCase);
+
+    private sealed class ExtrasSettings
+    {
+        public Dictionary<string, List<string>> Extras { get; set; } = new();
+    }
+
+    internal static IReadOnlyList<string> ExtrasOf(string id) => Extras.TryGetValue(id, out var l) ? l : Array.Empty<string>();
+
+    internal static void SetExtra(string id, int index, string? value)
+    {
+        if (!Extras.TryGetValue(id, out var l)) Extras[id] = l = new();
+        if (index < 0 || index > l.Count) return;
+        if (value == null) { if (index < l.Count) l.RemoveAt(index); }
+        else if (index == l.Count) l.Add(value);
+        else l[index] = value;
+        if (l.Count == 0) Extras.Remove(id);
+        SaveExtras();
+        Apply();
+    }
+
+    private static void SaveExtras() => JsonStore.Save(ExtrasFile, new ExtrasSettings { Extras = Extras });
 
     /// <summary>Raised on the UI thread when a binding is added, removed or changed.</summary>
     public static event Action? Changed;
@@ -256,7 +307,7 @@ public static class Hotkeys
             BoxInputs.Pressed += OnPressed;
             BoxInputs.Released += OnLetGo;
         }
-        var bound = all.Where(h => h.Enabled).Select(h => (H: h, V: h.Value)).Where(x => x.V != null).ToList();
+        var bound = all.Where(h => h.Enabled).SelectMany(h => h.Values.Select(v => (H: h, V: (string?)v))).ToList();
         if (suspended > 0)
         {
             keys.UnregisterAll();
@@ -270,6 +321,8 @@ public static class Hotkeys
                 bool now = h.Enabled && h.Value is { } v && failed.Contains(v, StringComparer.OrdinalIgnoreCase);
                 if (now && !h.FailedNow) h.Log.Warn($"The shortcut {h.Text} ({h.Label}) is taken by another program");
                 h.Failed = now;
+                h.failedExtras.Clear();
+                if (h.Enabled) h.failedExtras.AddRange(h.Extras.Where(x => failed.Contains(x, StringComparer.OrdinalIgnoreCase)));
             }
             if (bound.Any(x => ControllerButtons.IsButton(x.V))) buttons ??= StartButtons();
             else StopButtons();
@@ -312,7 +365,8 @@ public static class Hotkeys
     {
         bool any = false;
         foreach (var h in all)
-            if (h.Value is { } v && ControllerButtons.IsNumbered(v)) any |= lookedFor.Add(h.Id + "\n" + v);
+            foreach (var v in h.Values)
+                if (ControllerButtons.IsNumbered(v)) any |= lookedFor.Add(h.Id + "\n" + v);
         if (!any) return;
         try
         {
@@ -348,14 +402,20 @@ public static class Hotkeys
             try { h.Spec.Set(name); any = true; }
             catch (Exception ex) { ErrorLog.Write($"Shortcut {h.Label}", ex); }
         }
-        return any;
+        // (Core 0.78) the extras too
+        bool extra = false;
+        foreach (var l in Extras.Values)
+            for (int i = 0; i < l.Count; i++)
+                if (now(l[i]) is { } name) { l[i] = name; extra = true; }
+        if (extra) SaveExtras();
+        return any || extra;
     }
 
     private static void OnPressed(string shortcut)
     {
         if (suspended > 0) return;
         Press++;
-        var hit = all.Where(h => h.Enabled && ControllerButtons.Same(h.Value, shortcut)).ToList();
+        var hit = all.Where(h => h.Enabled && h.Has(shortcut)).ToList();
         // (on the Status overlay: the key, and what it does; only the bindings whose bell is ticked, since Core 0.75)
         var shown = hit.Where(h => h.Notify).ToList();
         if (shown.Count > 0) Shell.StatusOverlay.Shortcut(ControllerButtons.Describe(shortcut), ControllerButtons.IsButton(shortcut) || BoxInputs.Is(shortcut), string.Join(" · ", shown.Select(h => h.Label)));
