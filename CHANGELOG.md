@@ -3,6 +3,15 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0f** (local)
+- **Gaming → Devices → Restore:** when a restart or another USB port has shuffled your devices, one button puts them back
+  as the profile has them: DirectInput's order as well as the joystick numbers. Every profile's row has it too.
+- **Gaming → Devices:** the list of changes is now a picture: what's plugged in now beside the profile, an arrow from each
+  device that moved to where it belongs. Only the ones that really moved are marked, and it's compared with the profile
+  that has the same devices (it was the last one used, so racing gear was held against Flight).
+- **Gaming → Devices:** a new profile is saved with the **+** beside Profiles; **Keep This Order** makes the order as it is
+  now the profile's.
+
 **4.34.0e** (local)
 - **Audio → Noise:** a mic plugged into one input of an audio interface (sound on the left only) is no longer halved:
   the empty side is left out, so the cleaned mic is 6 dB louder. Turn **Level** down if you had turned it up for this.

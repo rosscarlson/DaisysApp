@@ -45,18 +45,39 @@ What's plugged in is compared with the [profiles](#profiles); the first time, it
 device came or went (a HID device, 2.5 seconds after things settle), not on a timer, because listing opens every device
 and a running game feels it. It needs neither the tab nor the window open.
 
-When it matches no profile, it's compared with the one in use:
+When it matches no profile, it's compared with the one that has the most nearly the same devices (plug in the racing
+set and it's Racing it's held against, whichever was in use before), and the card on top shows what changed:
 
-| What differs | Alert | Goes when |
-|---|---|---|
-| A number or the order changed | Red, on the device, on top of the tab and in the title bar (**Devices: order changed**) | A profile matches, or **Save as Profile**: it stays even if the order goes back to one no profile has |
-| A device in the profile isn't plugged in | Amber bubble, **Devices: check** | It's back, a profile matches, or Save as Profile |
-| A device that isn't in the profile | Amber bubble | It's unplugged, a profile matches, or Save as Profile |
+- **The picture**: **Now** on the left, the profile on the right, each in DirectInput's order with the joystick numbers. A
+  device that moved is red on the left, with a green arrow to its place on the right; a number that changed is red on
+  the left, green on the right; grey lines are where they belong. Amber: **Not plugged in**, or **Not in** the profile.
+  Only the devices that moved count, not the ones they moved past.
+- **Restore** *profile* puts them back ([below](#restore)).
+- **Keep This Order** (Confirm? first): the profile takes the order as it is now.
+- **Save as Profile**, when the devices themselves differ: a new profile, its name open to be typed.
+
+The title bar has it too: red (**Devices: order changed**), or amber (**Devices: check**) when a device is only missing or
+new. All of it goes when what's plugged in matches a profile. What changed and when is in the Devices log.
 
 DirectInput's order is compared among the devices that are in both lists, so one coming or going doesn't move the
 others (since 4.2.4). **Alert on Change** (in a device's details, on by default): off, the device has none of these
 alerts and doesn't count in the others' order, for one that comes and goes, such as an Xbox pad. The others still warn
 if their numbers change.
+
+### Restore
+
+New in 4.34.0f. For when a restart or another USB port has shuffled the devices: **Restore** in the card, or on any
+profile's row, puts what's plugged in back as that profile has it. First DirectInput's order, then the numbers; what
+Windows says afterwards is what counts, and a problem is said in the card.
+
+- **DirectInput's order** is the order of Windows' own list of HID devices. A device replugged keeps its place in it until
+  the next restart; only one made anew goes to the end (as one on a port it hasn't been on does). So, as administrator,
+  the devices out of place are uninstalled, as Device Manager would, and found again, one at a time, in the profile's
+  order. Each drops out for a few seconds; calibration, names and settings stay. It stops at the first that can't be
+  moved, or if Windows doesn't put it last.
+- **The numbers** go as below.
+- Devices in the profile that aren't plugged in are left out: plug them in and restore again.
+- A program with a device open stops it, and is named; **Force** then closes such programs and tries again.
 
 ### Changing the numbers
 
@@ -77,7 +98,7 @@ counts:
    and Daisy's App are left alone), and the tab lists what it closed, to start again if needed.
 
 When every number is right and that matches a profile, it's the one in use; matching none, the profile in use takes
-the new order if it has the same devices, else the alert stays, to save one. If Windows didn't move them, the tab says
+the new order if it has the same devices, else the card stays, to save one. If Windows didn't move them, the tab says
 so and the alert stays. Windows can still renumber devices later: the alert shows, and this puts them back.
 
 ### Profiles
@@ -87,10 +108,8 @@ devices and their numbers and order that's known and fine: the rig with the whee
 instead… Whenever what's plugged in matches one (the same devices, the same numbers and DirectInput order; devices
 with Alert on Change off don't count), that's the profile in use and nothing alerts, whichever it was before.
 
-Matching none, the alert shows, with a name (**Profile 2**, 3… to start with) and **Save as Profile** (or Enter):
-what's plugged in now, in this order, is saved as that profile, so it matches from then on. A name that's taken
-replaces that profile. A notification shows when a new alert appears, and each one goes in the log with the whole
-order, as does a profile matched or saved. Click the bubble to come here.
+The **+** saves what's plugged in now as a new profile (**Profile 2**, 3… until its name is typed). A notification shows when
+something new differs. Click the bubble to come here.
 
 A device moved to another USB port gets a new instance from Windows: one with the VID and PID of a device not plugged
 in is taken for that device, so it keeps its name, type and place. Two alike that both move can swap.
@@ -188,14 +207,17 @@ changed it: the Calibration module's file, kept as it was). Log: `GameDevices-<d
 applied and what it was before (`Calibration-<date>.log` until 4.6.7).
 
 To try the tab with nothing plugged in, start the app with the environment variable `DAISYSAPP_FAKE_CONTROLLER=1`:
-one pretend device of each type, moving by themselves (calibrated only in memory).
+one pretend device of each type, moving by themselves (calibrated only in memory). With `DAISYSAPP_FAKE_ONLY=1` too, the
+real ones are left out.
 
 ## Code
 
 | File | |
 |---|---|
 | `GameDevicesApplet.cs` | The module: its sub-tab on the Gaming tab (described in Core's `Shell/TabGroups.cs`), and a hidden window for DirectInput and Windows' device messages |
-| `JoyOrder.cs` | Changing the numbers: `JoyOrder` (DirectInput's way), `ReorderTask` (as administrator, off and on in order) |
+| `JoyOrder.cs` | Changing the numbers: `JoyOrder` (DirectInput's way), `ReorderTask` (as administrator: `numbers`, off and on in order; `order`, DirectInput's order, uninstalled and found again) |
+| `OrderPlan.cs` | Two orders compared: which devices moved, which to send to the end, and each one's number |
+| `ChangeMap.cs` | The picture of what changed |
 | `DevicesHub.cs` | `Device`, `DevicesHub`: the list (Core's `GameControllers.ListAll` in `src/DaisysApp.Controllers`, with winmm's 16 numbers), a device matched to what's kept (`KnownFor`), numbers (`Numbers`), profiles (`Compare` finds the one matching, or the alerts: `Differences`; `SaveProfile`, `RenameProfile`, `DeleteProfile`), the bubble, widgets, the read timer |
 | `LiveDevices.cs` | Every device's readings, from Core's one reading of each (`ControllerFeed` in `src/DaisysApp.Controllers`, since 4.27.0: the same readings ForzaWheel, Button2Key and the Overlays get), looked at on a thread of its own; the green dot |
 | `DeviceKinds.cs` | The types, their roles, the guess, which axis does what (`Assign`) |

@@ -8,6 +8,18 @@ the tick follows); 4.6.7's Calibration (Find Ranges, Apply) on the SimJack pedal
 with real devices; Apply Order with a real veto; thrusters (4.17.25) on a real device. If Apply Order fails, read
 `Reorder:` and `SetConfig` lines in the rig's `GameDevices-<date>.log`.
 
+**4.34.0f (local, 2026-12-28; asked: the alert card was unreadable; show what changed visually, and a button that puts things
+BACK to a profile after a reboot; "most important"):** `Restore(profile, force)` → `Change` (shared with Apply Order): order
+first, then numbers. Findings on the rig: DirectInput's order == `CM_Get_Device_Interface_List` of the HID class; a replug
+or off/on keeps the place, a new instance (another port) is appended, a restart reseeds it. Hence `ReorderTask order`:
+disable (names the vetoer) → `DiUninstallDevice` → `CM_Reenumerate_DevNode(parent)`, one device at a time, stopping with
+`NoEffect` if the first isn't last. **That an uninstalled device comes back last is inferred from new instances, not yet
+seen on real hardware**: read `Reorder:` lines in the rig's log after the user's first Restore. Alerts = what differs now
+(no sticky ones); `Closest` picks the profile by devices, `picked` = the one restored while the same set is plugged in;
+`OrderPlan.Moved` = all but the longest common order. That day's case: numbers all right, only PXN-HB (new port) and TinyUSB
+moved. Tested off screen with fakes (`%TEMP%\da-devrestore-tmp`: `go.sh`; `DAISYSAPP_FAKE_ONLY=1`). Worktree
+`%TEMP%\da-devrestore`, branch `devices-restore`. Not done: restoring by itself at the start (offer).
+
 **4.31.1a (local, 2026-12-14; asked: a toggle left of Refresh, green while on, every input on Core's Status overlay
 with the device's name and axis/button, the Device Widget merged into it and removed; right-click to rename, a red
 reset in edit mode, Windows' name in brackets in the right side's header):** hub `InputsOnStatus` (settings, kept;

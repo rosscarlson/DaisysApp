@@ -8,6 +8,9 @@ internal static class FakeDevices
 {
     public static bool On => GameControllers.Fake;
 
+    /// <summary>Only the pretend ones on the list, on a PC with real ones (DAISYSAPP_FAKE_ONLY=1 as well).</summary>
+    public static bool Only { get; } = On && Environment.GetEnvironmentVariable("DAISYSAPP_FAKE_ONLY") == "1";
+
     private static readonly (string Name, int Pid, int Axes, int Buttons, int Povs)[] Table =
     {
         ("Test Pedals", 0xFA01, 3, 0, 0), ("Test Wheel", 0xFA02, 1, 24, 1), ("Test TPR Rudder", 0xFA03, 3, 0, 0), ("Test Xbox Controller", 0xFA04, 5, 10, 1),
@@ -21,7 +24,14 @@ internal static class FakeDevices
     /// <summary>What a real device gets from <see cref="JoyOrder"/>.</summary>
     public static void Move(Guid instance, int id) => moved[instance] = id;
 
-    public static List<ControllerInfo> List() => Table.Select((t, i) =>
+    private static List<Guid> order = new();
+
+    /// <summary>These in this order, after the rest: what <see cref="ReorderTask"/> does to real ones.</summary>
+    public static void Reorder(List<Guid> wanted) => order = wanted;
+
+    public static List<ControllerInfo> List() => Made().OrderBy(c => order.IndexOf(c.Instance)).ToList();
+
+    private static List<ControllerInfo> Made() => Table.Select((t, i) =>
         new ControllerInfo(new Guid($"6a1c0de0-0000-4000-8000-00000000{t.Pid:x4}"), Guid.Empty, t.Name, 0x1209, t.Pid, 1, 4, t.Buttons, t.Povs,
             Enumerable.Range(0, 8).Select(a => a < t.Axes).ToArray()) { JoystickId = moved.GetValueOrDefault(new Guid($"6a1c0de0-0000-4000-8000-00000000{t.Pid:x4}"), i), ForceFeedback = i == 1 }).ToList();
 

@@ -77,12 +77,17 @@ internal static class JoyOrder
 /// As administrator, the way plugging devices in one at a time would: the devices that have to move are switched off,
 /// the numbers kept for them set, and they're switched on lowest first, each taking the lowest number free. Not lasting:
 /// a device left off comes back with a replug or a restart. Arguments: the file to write what went wrong to, "force"
-/// (the programs keeping a device on are closed, "Closed: name (id)" lines) or "ask", then instance|path|number|name, a
-/// device each.
+/// (the programs keeping a device on are closed, "Closed: name (id)" lines) or "ask", "numbers" or "order", then
+/// instance|path|number|name, a device each.
 /// </summary>
+/// <remarks>
+/// "order" is DirectInput's order, the devices given in the order wanted. It's the order of Windows' list of HID
+/// interfaces, where a device replugged or switched off and on keeps its place and only one made anew goes last. So the
+/// ones out of place are uninstalled (as Device Manager does) and found again, one at a time.
+/// </remarks>
 public sealed class ReorderTask : IModuleTask
 {
-    public const int Done = 0, Refused = 2, NotBack = 3;
+    public const int Done = 0, Refused = 2, NotBack = 3, NoEffect = 4;
 
     private const string Keys = @"System\CurrentControlSet\Control\MediaProperties\PrivateProperties\DirectInput";
     private const int NoUi = 4, Absolute = 1;
@@ -93,8 +98,11 @@ public sealed class ReorderTask : IModuleTask
         string report = args[0];
         bool force = args[1] == "force";
         var lines = new List<string>();
-        var moves = args.Skip(2).Select(a => a.Split('|', 4)).Select(p => (Move: new JoyOrder.Move(Guid.Parse(p[0]), p[1], int.Parse(p[2])), Name: p.Length > 3 ? p[3] : p[1]))
-            .Where(m => m.Move.Path.StartsWith(@"HID\", StringComparison.OrdinalIgnoreCase) && m.Move.Id is >= 0 and < 16).OrderBy(m => m.Move.Id).ToList();
+        bool order = args[2] == "order";
+        var moves = args.Skip(3).Select(a => a.Split('|', 4)).Select(p => (Move: new JoyOrder.Move(Guid.Parse(p[0]), p[1], int.Parse(p[2])), Name: p.Length > 3 ? p[3] : p[1]))
+            .Where(m => m.Move.Path.StartsWith(@"HID\", StringComparison.OrdinalIgnoreCase) && (order || m.Move.Id is >= 0 and < 16)).ToList();
+        if (order) return Order(moves, force, report, lines);
+        moves = moves.OrderBy(m => m.Move.Id).ToList();
         var off = new List<(string Name, int Node)>();
         var since = DateTime.Now.AddSeconds(-1);
         int result = Done;
@@ -115,16 +123,7 @@ public sealed class ReorderTask : IModuleTask
             for (int i = 0; i < moves.Count; i++)
             {
                 var (m, name) = moves[i];
-                int cr = Disable(nodes[i]);
-                // forced: the programs Windows says keep it on are closed, and it's tried again
-                for (int round = 0; cr == VetoedCode && force && round < 3; round++)
-                {
-                    var tried = DateTime.Now;
-                    if (Close(Vetoes(since), lines) == 0) break;
-                    Thread.Sleep(500);
-                    since = tried;
-                    cr = Disable(nodes[i]);
-                }
+                int cr = SwitchOff(nodes[i], force, ref since, lines);
                 if (cr != 0)
                 {
                     lines.Add($"{name}: refused (CR {cr:X}{(cr == VetoedCode ? ", vetoed" : "")})");
@@ -155,6 +154,132 @@ public sealed class ReorderTask : IModuleTask
             if (result == Refused) lines.AddRange(Vetoes(since));
             try { File.WriteAllLines(report, lines); } catch { }
         }
+    }
+
+    /// <summary>DirectInput's order (the remarks above). Only one device is off at a time, and it stops at the first that
+    /// can't be, or if Windows doesn't put it last after all.</summary>
+    private static int Order(List<(JoyOrder.Move Move, string Name)> wanted, bool force, string report, List<string> lines)
+    {
+        var since = DateTime.Now.AddSeconds(-1);
+        int result = Done;
+        try
+        {
+            var names = wanted.ToDictionary(w => w.Move.Path, w => w.Name, StringComparer.OrdinalIgnoreCase);
+            var todo = OrderPlan.ToEnd(wanted.Select(w => w.Move.Path).ToList(), HidList());
+            lines.Add("To the end, in turn: " + string.Join(", ", todo.Select(p => names[p])));
+            foreach (var path in todo)
+            {
+                string name = names[path];
+                int cr = CM_Locate_DevNodeW(out int node, path, 0);
+                int above = 0;
+                if (cr == 0) cr = CM_Get_Parent(out above, node, 0);
+                if (cr != 0)
+                {
+                    lines.Add($"{name}: not found ({path}, CR {cr:X})");
+                    return result = Refused;
+                }
+                // off first: that's what a program with it open stops, and says which
+                cr = SwitchOff(node, force, ref since, lines);
+                if (cr != 0)
+                {
+                    lines.Add($"{name}: refused (CR {cr:X}{(cr == VetoedCode ? ", vetoed" : "")})");
+                    return result = Refused;
+                }
+                int error = Uninstall(path);
+                if (error != 0)
+                {
+                    CM_Enable_DevNode(node, 0);
+                    lines.Add($"{name}: refused (uninstall {error:X})");
+                    return result = Refused;
+                }
+                if (!Back(path, above))
+                {
+                    lines.Add($"{name}: not back");
+                    return result = NotBack;
+                }
+                var now = HidList();
+                if (now.FindIndex(p => p.Equals(path, StringComparison.OrdinalIgnoreCase)) is var at
+                    && now.FindLastIndex(p => names.ContainsKey(p)) != at)
+                {
+                    lines.Add($"{name}: back, but not last");
+                    return result = NoEffect;
+                }
+                lines.Add($"{name}: last");
+            }
+            return Done;
+        }
+        catch (Exception ex)
+        {
+            lines.Add(ex.Message);
+            throw;
+        }
+        finally
+        {
+            JoyOrder.Look();
+            if (result == Refused) lines.AddRange(Vetoes(since));
+            try { File.WriteAllLines(report, lines); } catch { }
+        }
+    }
+
+    /// <summary>Has what the device is on look for it again until it's there and working; after 8 s that is switched off and
+    /// on too, as a replug would.</summary>
+    private static bool Back(string path, int above)
+    {
+        for (int i = 0; i < 50; i++)
+        {
+            if (i % 10 == 0) CM_Reenumerate_DevNode(above, 1);   // (CM_REENUMERATE_SYNCHRONOUS)
+            if (HidList().Contains(path, StringComparer.OrdinalIgnoreCase))
+            {
+                Thread.Sleep(300);
+                return true;
+            }
+            if (i == 20 && Disable(above) == 0) CM_Enable_DevNode(above, 0);
+            Thread.Sleep(400);
+        }
+        return false;
+    }
+
+    /// <summary>Windows' list of the HID devices there, by instance id, in its order: DirectInput's.</summary>
+    private static List<string> HidList()
+    {
+        var hid = new Guid("4d1e55b2-f16f-11cf-88cb-001111000030");
+        for (int tries = 0; tries < 5; tries++)
+        {
+            if (CM_Get_Device_Interface_List_SizeW(out int size, ref hid, null, 0) != 0) break;
+            var buffer = new char[size + 512];
+            if (CM_Get_Device_Interface_ListW(ref hid, null, buffer, buffer.Length, 0) == 0)
+                return new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(JoyOrder.InstanceId).ToList();
+        }
+        throw new InvalidOperationException("Windows wouldn't list the HID devices");
+    }
+
+    /// <summary>What Device Manager's Uninstall Device does (its driver stays). 0, or Windows' error.</summary>
+    private static int Uninstall(string path)
+    {
+        IntPtr set = SetupDiCreateDeviceInfoList(IntPtr.Zero, IntPtr.Zero);
+        if (set == new IntPtr(-1)) return Marshal.GetLastWin32Error();
+        try
+        {
+            var data = new DevInfo { Size = Marshal.SizeOf<DevInfo>() };
+            if (!SetupDiOpenDeviceInfoW(set, path, IntPtr.Zero, 0, ref data)) return Marshal.GetLastWin32Error();
+            return DiUninstallDevice(IntPtr.Zero, set, ref data, 0, out _) ? 0 : Marshal.GetLastWin32Error();
+        }
+        finally { SetupDiDestroyDeviceInfoList(set); }
+    }
+
+    /// <summary>Switches it off; forced, the programs Windows says keep it on are closed, and it's tried again.</summary>
+    private static int SwitchOff(int node, bool force, ref DateTime since, List<string> lines)
+    {
+        int cr = Disable(node);
+        for (int round = 0; cr == VetoedCode && force && round < 3; round++)
+        {
+            var tried = DateTime.Now;
+            if (Close(Vetoes(since), lines) == 0) break;
+            Thread.Sleep(500);
+            since = tried;
+            cr = Disable(node);
+        }
+        return cr;
     }
 
     private const int VetoedCode = 0x17;   // CR_REMOVE_VETOED
@@ -238,4 +363,16 @@ public sealed class ReorderTask : IModuleTask
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] private static extern int CM_Locate_DevNodeW(out int node, string id, int flags);
     [DllImport("cfgmgr32.dll")] private static extern int CM_Disable_DevNode(int node, int flags);
     [DllImport("cfgmgr32.dll")] private static extern int CM_Enable_DevNode(int node, int flags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DevInfo { public int Size; public Guid Class; public int Node; public IntPtr Reserved; }
+
+    [DllImport("cfgmgr32.dll")] private static extern int CM_Get_Parent(out int parent, int node, int flags);
+    [DllImport("cfgmgr32.dll")] private static extern int CM_Reenumerate_DevNode(int node, int flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] private static extern int CM_Get_Device_Interface_List_SizeW(out int size, ref Guid type, string? id, int flags);
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] private static extern int CM_Get_Device_Interface_ListW(ref Guid type, string? id, [Out] char[] buffer, int size, int flags);
+    [DllImport("setupapi.dll", SetLastError = true)] private static extern IntPtr SetupDiCreateDeviceInfoList(IntPtr type, IntPtr window);
+    [DllImport("setupapi.dll", SetLastError = true)] private static extern bool SetupDiDestroyDeviceInfoList(IntPtr set);
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool SetupDiOpenDeviceInfoW(IntPtr set, string id, IntPtr window, int flags, ref DevInfo data);
+    [DllImport("newdev.dll", SetLastError = true)] private static extern bool DiUninstallDevice(IntPtr window, IntPtr set, ref DevInfo data, int flags, out bool reboot);
 }

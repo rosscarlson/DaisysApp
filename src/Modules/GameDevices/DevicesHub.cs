@@ -183,6 +183,7 @@ internal sealed class DevicesHub : IDisposable
 
     private static (List<ControllerInfo> List, (int Vid, int Pid)?[] Slots) ReadList(bool lookAgain)
     {
+        if (FakeDevices.Only) return (FakeDevices.List(), new (int, int)?[16]);
         var l = GameControllers.ListAll();
         if (FakeDevices.On) l.InsertRange(0, FakeDevices.List());
         return (l, JoystickSlots(lookAgain));
@@ -305,41 +306,42 @@ internal sealed class DevicesHub : IDisposable
     }
 
     /// <summary>
-    /// What's plugged in is compared with the profiles: matching one, that's the profile in use and the alerts go (a state
-    /// that's known). Matching none, alerts for what differs from the profile in use, kept (the Alerts list is saved) until
-    /// a profile matches or one is saved: an order change stays even if the order goes back to one no profile has. A
-    /// device missing or new isn't a change of order, so those go when it's over.
+    /// What's plugged in is compared with the profiles: matching one, that's the profile in use and the alerts go. Matching
+    /// none, it's compared with the one it's closest to (<see cref="Closest"/>), and the alerts are what differs from that
+    /// now (until 4.34.0f from the last one matched, and an order change stayed listed for ever; the log has them all).
     /// </summary>
     private void Compare()
     {
         var connected = devices.Where(d => d.Connected).ToList();
-        // 4.2.4: "position:" alerts came from places counted with devices that weren't there; "order:" ones replace them.
-        settings.Alerts.RemoveAll(a => a.Id.StartsWith("position:") || !Alerting(a.Key));
-        if (connected.Count > 0 && Matching(connected) is { } match)
+        if (connected.Count > 0 && (Matching(connected) ?? Closest(connected)) is { } p && p != settings.Active)
         {
-            if (match != settings.Active)
-            {
-                Logging.Log.Here.Info($"Profile {match.Name}: {Order(connected)}");
-                settings.Profile = match.Name;
-            }
-            settings.Alerts.Clear();
-            WithMissing();
-            return;
+            Logging.Log.Here.Info($"Profile {p.Name}: {Order(connected)}");
+            settings.Profile = p.Name;
         }
         WithMissing();
         var want = Differences(settings.Active, connected);
-        settings.Alerts.RemoveAll(a => !a.Order && want.All(w => w.Id != a.Id));
         var fresh = want.Where(w => settings.Alerts.All(a => a.Id != w.Id)).ToList();
-        foreach (var a in fresh)
-        {
-            a.When = DateTime.Now;
-            settings.Alerts.Add(a);
-            Logging.Log.Here.Warn(a.Text);
-        }
+        foreach (var w in want) w.When = settings.Alerts.FirstOrDefault(a => a.Id == w.Id)?.When ?? DateTime.Now;
+        settings.Alerts = want;
+        foreach (var a in fresh) Logging.Log.Here.Warn($"{settings.Profile}: {a.Text}");
         if (fresh.Count == 0) return;
         Logging.Log.Here.Info("Order now: " + Order(connected));
         Notifications.Show(T("Devices"), fresh.Any(a => a.Order) ? T("The order of your game controllers changed") : fresh[0].Text);
     }
+
+    /// <summary>The profile what's plugged in is meant to be: the one with the most nearly the same devices (then the one in
+    /// use, then the least out of order), or the one the user restored while the same devices are plugged in.</summary>
+    private DeviceProfile? Closest(List<Device> connected)
+    {
+        if (picked is { } pick && pick.Devices == Set(connected) && settings.Profiles.Contains(pick.Profile)) return pick.Profile;
+        return settings.Profiles.Select(p => (Profile: p, Alerts: Differences(p, connected)))
+            .OrderBy(x => x.Alerts.Count(a => !a.Order)).ThenBy(x => x.Profile == settings.Active ? 0 : 1).ThenBy(x => x.Alerts.Count)
+            .FirstOrDefault().Profile;
+    }
+
+    private (DeviceProfile Profile, string Devices)? picked;
+
+    private static string Set(IEnumerable<Device> connected) => string.Join(" ", connected.Select(d => d.Key).Order());
 
     /// <summary>The profile what's plugged in matches (the one in use first), or null.</summary>
     private DeviceProfile? Matching(List<Device> connected) =>
@@ -359,9 +361,9 @@ internal sealed class DevicesHub : IDisposable
         var slots = profile?.Slots ?? new List<NormalSlot>();
         var want = new List<DeviceAlert>();
         var both = slots.Where(s => Alerting(s.Key) && connected.Any(d => d.Key == s.Key)).ToList();
-        var wasRank = both.OrderBy(s => s.Position).Select((s, i) => (s.Key, i)).ToDictionary(x => x.Key, x => x.i + 1);
-        var nowRank = both.Select(s => connected.First(d => d.Key == s.Key)).OrderBy(d => d.Position).Select((d, i) => (d.Key, i))
-            .ToDictionary(x => x.Key, x => x.i + 1);
+        // (only the ones that moved, not every one they moved past)
+        var moved = OrderPlan.Moved(both.OrderBy(s => s.Position).Select(s => s.Key).ToList(),
+            both.Select(s => connected.First(d => d.Key == s.Key)).OrderBy(d => d.Position).Select(d => d.Key).ToList());
         foreach (var s in slots.Where(s => Alerting(s.Key)))
         {
             var d = connected.FirstOrDefault(x => x.Key == s.Key);
@@ -370,15 +372,29 @@ internal sealed class DevicesHub : IDisposable
                 if (settings.Known.FirstOrDefault(k => k.Key == s.Key) is not { } k) continue;
                 string missing = new Device { Known = k }.Name;
                 want.Add(new DeviceAlert { Id = $"missing:{s.Key}", Key = s.Key, Text = s.Number != null ? F("{0} is missing (it's number {1})", missing, s.Number) : F("{0} is missing", missing) });
+                continue;
             }
-            else if (d.Number != s.Number)
+            if (d.Number != s.Number)
                 want.Add(new DeviceAlert { Id = $"number:{s.Key}:{s.Number}:{d.Number}", Key = s.Key, Order = true, Text = F("{0}: number {1} → {2}", d.Name, Show(s.Number), Show(d.Number)) });
-            else if (wasRank[s.Key] != nowRank[s.Key])
-                want.Add(new DeviceAlert { Id = $"order:{s.Key}:{s.Position}:{d.Position}", Key = s.Key, Order = true, Text = F("{0}: DirectInput order {1} → {2}", d.Name, s.Position, d.Position) });
+            if (moved.Contains(s.Key))
+                want.Add(new DeviceAlert { Id = $"order:{s.Key}", Key = s.Key, Order = true, Text = F("{0}: DirectInput order {1} → {2}", d.Name, s.Position, d.Position) });
         }
         foreach (var d in connected.Where(d => d.Known.Alert && slots.All(s => s.Key != d.Key)))
             want.Add(new DeviceAlert { Id = $"new:{d.Key}", Key = d.Key, Text = F("New: {0} (number {1})", d.Name, Show(d.Number)) });
         return want;
+    }
+
+    /// <summary>A device on one side of the tab's picture of what changed.</summary>
+    internal sealed record Row(string Key, string Name, int? Number, bool Moved, bool Renumbered, bool Other);
+
+    /// <summary>What's plugged in now and the profile in use, each in DirectInput's order (Other: not on the other side).</summary>
+    public (List<Row> Now, List<Row> Profile) Sides()
+    {
+        bool Is(string key, string what) => settings.Alerts.Any(a => a.Key == key && a.Id.StartsWith(what));
+        var slots = (settings.Active?.Slots ?? new()).Where(s => Alerting(s.Key)).OrderBy(s => s.Position).ToList();
+        var here = devices.Where(d => d.Connected && d.Known.Alert).OrderBy(d => d.Position).ToList();
+        return (here.Select(d => new Row(d.Key, d.Name, d.Number, Is(d.Key, "order:"), Is(d.Key, "number:"), slots.All(s => s.Key != d.Key))).ToList(),
+            slots.Select(s => new Row(s.Key, NameOf(s.Key), s.Number, Is(s.Key, "order:"), Is(s.Key, "number:"), here.All(d => d.Key != s.Key))).ToList());
     }
 
     /// <summary>The device's Alert on Change is on (one not known: on).</summary>
@@ -462,59 +478,78 @@ internal sealed class DevicesHub : IDisposable
     // ---------------------------------------------------------------- the order
 
     /// <summary>
-    /// Gives devices these numbers (by key; the rest keep theirs): DirectInput is asked, then, if the numbers didn't change,
-    /// the devices that have to move are switched off and on in order, as administrator. Worked and matching no profile,
-    /// it's the new order of the profile in use if that has the same devices (else the alert stays, to save one).
-    /// Returns what went wrong, or null.
+    /// Puts what's plugged in back as the profile has it: DirectInput's order, then the numbers. Devices it has that aren't
+    /// plugged in are left out, and ones it hasn't only make room. Returns what went wrong, or null, and the programs closed.
     /// </summary>
-    /// <paramref name="force"/>: the programs that keep a device from being switched off are closed, and named in what's
-    /// returned with the problem.
+    public async Task<(string? Problem, List<string> Closed)> Restore(DeviceProfile p, bool force)
+    {
+        var connected = devices.Where(d => d.Connected).ToList();
+        picked = (p, Set(connected));
+        settings.Profile = p.Name;
+        var slots = p.Slots.Where(s => Alerting(s.Key)).ToList();
+        var numbers = OrderPlan.Numbers(slots.Where(s => s.Number != null).ToDictionary(s => s.Key, s => s.Number!.Value),
+            connected.Where(d => d.Number != null).Select(d => (d.Key, d.Number!.Value)));
+        var order = slots.OrderBy(s => s.Position).Select(s => connected.FirstOrDefault(d => d.Key == s.Key)).OfType<Device>().ToList();
+        Logging.Log.Here.Info($"Restoring {p.Name}: {string.Join(", ", order.Select(d => $"{numbers.GetValueOrDefault(d.Key)}: {d.Name}"))}");
+        var result = await Change(numbers, order, force);
+        if (result.Problem == null && settings.Alerts.Count == 0) Notifications.Show(T("Devices"), F("{0} restored", p.Name));
+        return result;
+    }
+
+    /// <summary>
+    /// Gives devices these numbers (by key; the rest keep theirs). Worked and matching no profile, it's the new order of the
+    /// profile in use if that has the same devices (else the alert stays, to save one).
+    /// </summary>
     public async Task<(string? Problem, List<string> Closed)> ApplyOrder(IReadOnlyDictionary<string, int> numbers, bool force)
     {
+        var result = await Change(numbers, new(), force);
+        if (result.Problem == null && settings.Alerts.Count > 0 && settings.Active is { } active && SameDevices(active)) SaveProfile(active.Name);
+        return result;
+    }
+
+    /// <summary>
+    /// DirectInput's order (none given: left as it is), by <see cref="ReorderTask"/> as administrator; then the numbers:
+    /// DirectInput is asked, then, if they didn't change, the devices that have to move are switched off and on in order, as
+    /// administrator. What's returned is what Windows says afterwards. <paramref name="force"/>: the programs that keep a
+    /// device from being switched off are closed, and named in what's returned with the problem.
+    /// </summary>
+    private async Task<(string? Problem, List<string> Closed)> Change(IReadOnlyDictionary<string, int> numbers, List<Device> order, bool force)
+    {
+        var closed = new List<string>();
+        if (applying) return (null, closed);
         var wanted = devices.Where(d => d.Info != null && d.Number != null)
             .Select(d => new JoyOrder.Move(d.Info!.Instance, JoyOrder.InstanceId(d.Info.Path), (numbers.TryGetValue(d.Key, out int n) ? n : d.Number!.Value) - 1)).ToList();
-        Logging.Log.Here.Info("Changing the order: " + string.Join(", ", numbers.Select(p => $"{p.Key} → {p.Value}")));
+        var inOrder = order.Select(d => new JoyOrder.Move(d.Info!.Instance, JoyOrder.InstanceId(d.Info.Path), 0)).ToList();
+        Logging.Log.Here.Info("Changing the numbers: " + string.Join(", ", numbers.Select(p => $"{p.Key} → {p.Value}")));
         while (listing) await Task.Delay(50);
         applying = true;
         string? problem = null;
-        var closed = new List<string>();
         try
         {
-            if (FakeDevices.On) foreach (var m in wanted) FakeDevices.Move(m.Instance, m.Id);
+            if (FakeDevices.On)
+            {
+                foreach (var m in wanted) FakeDevices.Move(m.Instance, m.Id);
+                if (order.Count > 0) FakeDevices.Reorder(inOrder.Select(m => m.Instance).ToList());
+                await Task.Delay(1500);
+            }
             else
             {
-                await Task.Run(() => { lock (GameControllers.Gate) JoyOrder.Assign(wanted, window); });
-                var left = await NotThere(wanted);
-                if (left.Count > 0)
+                if (!InOrder(inOrder)) problem = await Reorder("order", inOrder, force, closed);
+                if (problem == null && (await NotThere(wanted)).Count > 0)
                 {
-                    Reading();
-                    string report = Path.Combine(Path.GetTempPath(), $"DaisysApp-Reorder-{Environment.ProcessId}.txt");
-                    File.Delete(report);
-                    string Name(JoyOrder.Move m) => devices.FirstOrDefault(d => d.Info?.Instance == m.Instance)?.Name ?? m.Path;
-                    var args = new[] { report, force ? "force" : "ask" }.Concat(left.Select(m => $"{m.Instance}|{m.Path}|{m.Id}|{Name(m)}"));
-                    int? code;
-                    using (GameControllers.LetGo())
-                    {
-                        await Task.Delay(1000);   // (every module's readers let go of the devices)
-                        code = await ModuleTasks.RunAsync<ReorderTask>(args, elevated: true);
-                    }
-                    var said = File.Exists(report) ? File.ReadAllLines(report) : Array.Empty<string>();
-                    foreach (var line in said) Logging.Log.Here.Info("Reorder: " + line);
-                    closed.AddRange(said.Where(l => l.StartsWith("Closed: ")).Select(l => l["Closed: ".Length..].Trim()));
-                    string? refused = said.FirstOrDefault(l => l.Contains(": refused") || l.Contains(": not found"))?.Split(": ")[0];
-                    string? by = said.Select(Vetoer).FirstOrDefault(v => v != null);
-                    problem = code switch
-                    {
-                        null => T("Moving them needs administrator rights"),
-                        ReorderTask.Refused when refused != null && by != null => F("Windows wouldn't switch {0} off: {1} has it open", refused, by),
-                        ReorderTask.Refused when refused != null => F("Windows wouldn't switch {0} off", refused),
-                        ReorderTask.Refused => T("Windows wouldn't release a device: close what's using it"),
-                        ReorderTask.Done => null,
-                        _ => F("Couldn't move them ({0})", code),
-                    };
+                    await Task.Run(() => { lock (GameControllers.Gate) JoyOrder.Assign(wanted, window); });
+                    var left = await NotThere(wanted);
+                    if (left.Count > 0) problem = await Reorder("numbers", left, force, closed);
                 }
             }
             if (problem == null && (await NotThere(wanted)).Count is > 0 and var kept) problem = F("Windows left {0} where they were", kept);
+            // (DirectInput can be a few seconds behind Windows)
+            for (int i = 0; problem == null && !InOrder(inOrder); i++)
+            {
+                if (i == 6) { problem = T("Windows kept its own order"); break; }
+                await Task.Delay(1000);
+                await GameControllers.RefreshAsync();
+            }
         }
         catch (Exception ex) { problem = ex.Message; }
         finally
@@ -522,10 +557,50 @@ internal sealed class DevicesHub : IDisposable
             applying = false;
             Reading();
         }
+        await GameControllers.RefreshAsync();
         await Relist(true);
         if (problem != null) Logging.Log.Here.Warn("The order: " + problem);
-        else if (settings.Alerts.Count > 0 && settings.Active is { } active && SameDevices(active)) SaveProfile(active.Name);
         return (problem, closed);
+    }
+
+    /// <summary>DirectInput lists these in this order, as last listed.</summary>
+    private static bool InOrder(List<JoyOrder.Move> wanted)
+    {
+        var now = (FakeDevices.On ? FakeDevices.List() : GameControllers.ListAll()).Select(c => c.Instance.ToString()).ToList();
+        return OrderPlan.ToEnd(wanted.Select(m => m.Instance.ToString()).ToList(), now).Count == 0;
+    }
+
+    /// <summary>Runs <see cref="ReorderTask"/> with every controller let go of. What went wrong, or null.</summary>
+    private async Task<string?> Reorder(string what, List<JoyOrder.Move> moves, bool force, List<string> closed)
+    {
+        Reading();
+        string report = Path.Combine(Path.GetTempPath(), $"DaisysApp-Reorder-{Environment.ProcessId}.txt");
+        File.Delete(report);
+        string Name(JoyOrder.Move m) => devices.FirstOrDefault(d => d.Info?.Instance == m.Instance)?.Name ?? m.Path;
+        var args = new[] { report, force ? "force" : "ask", what }.Concat(moves.Select(m => $"{m.Instance}|{m.Path}|{m.Id}|{Name(m)}"));
+        int? code;
+        using (GameControllers.LetGo())
+        {
+            await Task.Delay(1000);   // (every module's readers let go of the devices)
+            code = await ModuleTasks.RunAsync<ReorderTask>(args, elevated: true);
+        }
+        var said = File.Exists(report) ? File.ReadAllLines(report) : Array.Empty<string>();
+        foreach (var line in said) Logging.Log.Here.Info("Reorder: " + line);
+        closed.AddRange(said.Where(l => l.StartsWith("Closed: ")).Select(l => l["Closed: ".Length..].Trim()));
+        string? refused = said.FirstOrDefault(l => l.Contains(": refused") || l.Contains(": not found"))?.Split(": ")[0];
+        string? lost = said.FirstOrDefault(l => l.EndsWith(": not back"))?.Split(": ")[0];
+        string? by = said.Select(Vetoer).FirstOrDefault(v => v != null);
+        return code switch
+        {
+            null => T("Moving them needs administrator rights"),
+            ReorderTask.Refused when refused != null && by != null => F("Windows wouldn't switch {0} off: {1} has it open", refused, by),
+            ReorderTask.Refused when refused != null => F("Windows wouldn't switch {0} off", refused),
+            ReorderTask.Refused => T("Windows wouldn't release a device: close what's using it"),
+            ReorderTask.NotBack when lost != null => F("{0} didn't come back: unplug it and plug it in again", lost),
+            ReorderTask.NoEffect => T("Windows kept its own order"),
+            ReorderTask.Done => null,
+            _ => F("Couldn't move them ({0})", code),
+        };
     }
 
     /// <summary>The program in a "Vetoed:" line of the task's report (Kernel-PnP's "The application X with process id N

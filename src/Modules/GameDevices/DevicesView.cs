@@ -10,17 +10,17 @@ using DaisysApp.Shared.Widgets;
 namespace DaisysApp.Applets.GameDevices;
 
 /// <summary>
-/// The tab: alerts on top while what's plugged in matches no profile, with a name to save it as one; on the left the
-/// profiles, and every device as a block that opens to its details, with its number and a green dot while it has input;
+/// The tab: on top, while what's plugged in matches no profile, a picture of what changed (<see cref="ChangeMap"/>) and
+/// Restore, which puts it back; on the left the profiles, and every device as a block that opens to its details, with its number and a green dot while it has input;
 /// the one picked on the right, its picture, its axes and buttons, its Properties, and its axes' calibration under them (<see cref="CalibrationPanel"/>; clicking an axis picks it there).
 /// </summary>
 internal sealed class DevicesView : Grid
 {
-    private const string Chevron = "", ChevronUp = "", Warning = "", Check = "", Pencil = "", Gear = "", Controller = "", Reset = "";
+    private const string Chevron = "", ChevronUp = "", Warning = "", Check = "", Pencil = "", Gear = "", Controller = "", Reset = "", Restore = "\ue777", Add = "\ue710";
 
     private readonly DevicesHub hub;
     private readonly DevicesSettings settings;
-    private readonly StackPanel blocks = new(), right = new(), alertRows = new(), profileRows = new(), orderCard = new() { Margin = new Thickness(0, 0, 0, 8) };
+    private readonly StackPanel blocks = new(), right = new(), alertBody = new(), profileRows = new(), orderCard = new() { Margin = new Thickness(0, 0, 0, 8) };
     private readonly Dictionary<string, int> pending = new();
     private readonly TextBlock orderNote = Ui.Note("");
     private readonly Button applyOrder, cancelOrder;
@@ -32,7 +32,12 @@ internal sealed class DevicesView : Grid
     private bool applying;
     private readonly Border alertCard;
     private readonly TextBlock noneText = Ui.Note(T("No game controllers"), 4);
-    private readonly TextBox profileName = new() { Width = 160, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+    /// <summary>What the last Restore said (null: nothing went wrong), and whether it's offered to close programs.</summary>
+    private string? restoreNote;
+    private bool restoring;
+    private readonly CheckBox restoreForce = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+    /// <summary>A profile just saved, whose name is to be typed.</summary>
+    private string? naming;
     private readonly DeviceArt art = new() { VerticalAlignment = VerticalAlignment.Top, Width = DeviceArt.W, Height = DeviceArt.H };
     private readonly ControllerState reading = new();
     private readonly List<(Device Device, Ellipse Dot)> dots = new();
@@ -59,20 +64,9 @@ internal sealed class DevicesView : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
         ColumnDefinitions.Add(new ColumnDefinition());
 
-        var save = Ui.Button(T("Save as Profile"), () => hub.SaveProfile(profileName.Text), T("What's plugged in now, in this order, is known: the alerts go"), accent: true);
-        AutomationProperties.SetName(profileName, T("Profile name"));
-        profileName.ToolTip = T("Profile name (an existing one is replaced)");
-        profileName.KeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Enter) return;
-            e.Handled = true;
-            hub.SaveProfile(profileName.Text);
-        };
-        var title = Ui.Icon(Warning, 15);
-        title.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
-        title.Margin = new Thickness(0, 0, 8, 0);
-        var alertHead = new StackPanel { Orientation = Orientation.Horizontal, Children = { title, Ui.Header(T("Devices changed"), new Thickness(0)) } };
-        alertCard = Ui.Card(new StackPanel { Children = { Ui.HeaderRow(alertHead, profileName, save), alertRows } }, new Thickness(0, 0, 0, 12));
+        restoreForce.Content = T("Force");
+        restoreForce.ToolTip = T("Close the programs that have a device open");
+        alertCard = Ui.Card(alertBody, new Thickness(0, 0, 0, 12));
         alertCard.SetResourceReference(Border.BorderBrushProperty, "DangerBrush");
         alertCard.Visibility = Visibility.Collapsed;
         SetColumnSpan(alertCard, 3);
@@ -115,7 +109,10 @@ internal sealed class DevicesView : Grid
         blocksHost.PreviewMouseLeftButtonUp += (_, e) => e.Handled = DragEnded(e.GetPosition(blocks));
         // (only its own: taking the mouse from a block's button raises this here too)
         blocksHost.LostMouseCapture += (_, e) => { if (e.OriginalSource == blocksHost) DragCancelled(); };
-        var left = new StackPanel { Children = { Ui.Header(T("Profiles"), new Thickness(0, 0, 0, 4)), profileRows, Ui.HeaderRow(T("Devices"), toStatus, refresh), noneText, orderCard, blocksHost } };
+        var saveNew = Ui.IconButton(Add, "", T("Save what's plugged in now as a profile"), SaveNew);
+        saveNew.Padding = new Thickness(7, 4, 7, 4);
+        AutomationProperties.SetName(saveNew, T("Save as Profile"));
+        var left = new StackPanel { Children = { Ui.HeaderRow(T("Profiles"), saveNew), profileRows, Ui.HeaderRow(T("Devices"), toStatus, refresh), noneText, orderCard, blocksHost } };
         var leftScroll = Scroll(left);
         SetRow(leftScroll, 1);
         Children.Add(leftScroll);
@@ -238,22 +235,7 @@ internal sealed class DevicesView : Grid
         cancelOrder.IsEnabled = !applying;
         force.IsEnabled = !applying;
         applyOrder.Visibility = cancelOrder.Visibility = force.Visibility = pending.Count > 0 || applying ? Visibility.Visible : Visibility.Collapsed;
-        if (hub.Alerts.Count > 0 && alertCard.Visibility != Visibility.Visible) profileName.Text = hub.NextName();
-        alertCard.Visibility = hub.Alerts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        alertRows.Children.Clear();
-        foreach (var a in hub.Alerts)
-        {
-            var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
-            var when = Ui.Secondary(a.When.ToString("g"));
-            when.Margin = new Thickness(12, 0, 0, 0);
-            DockPanel.SetDock(when, Dock.Right);
-            row.Children.Add(when);
-            var line = new TextBlock { Text = a.Text, TextTrimming = TextTrimming.CharacterEllipsis };
-            if (a.Order) line.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
-            row.Children.Add(line);
-            alertRows.Children.Add(row);
-        }
-
+        ShowChange();
         ShowProfiles();
         noneText.Visibility = hub.Devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         blocks.Children.Clear();
@@ -264,7 +246,98 @@ internal sealed class DevicesView : Grid
         ShowDevice();
     }
 
-    /// <summary>A row per profile: the one in use ticked (bold while it matches), its devices in its tooltip, Rename (the
+    /// <summary>What's plugged in now, in this order, saved as a new profile, its name open to be typed.</summary>
+    private void SaveNew()
+    {
+        naming = hub.NextName();
+        hub.SaveProfile(naming);
+    }
+
+    /// <summary>What's plugged in put back as this profile has it.</summary>
+    private async void RestoreProfile(DeviceProfile p)
+    {
+        if (applying) return;
+        pending.Clear();
+        orderNote.Text = "";
+        restoreNote = null;
+        applying = restoring = true;
+        calibration.Paused = true;
+        bool force = restoreForce.IsChecked == true;
+        var restore = hub.Restore(p, force);
+        Render();
+        var (problem, closed) = await restore;
+        applying = restoring = false;
+        calibration.Paused = false;
+        restoreForce.IsChecked = false;
+        restoreNote = problem;
+        if (closed.Count > 0) restoreNote = (problem == null ? "" : problem + "\n") + F("Closed: {0}. Start them again if you need them", string.Join(", ", closed));
+        Render();
+    }
+
+    /// <summary>The card on top: the profile, Restore, and the picture of what moved. Gone when everything's as it was.</summary>
+    private void ShowChange()
+    {
+        var p = settings.Active;
+        bool moved = hub.Alerts.Any(a => a.Order), others = hub.Alerts.Any(a => !a.Order);
+        if (hub.Alerts.Count == 0 && !restoring && restoreNote == null) restoreForce.IsChecked = false;
+        alertCard.Visibility = hub.Alerts.Count > 0 || restoring || restoreNote != null ? Visibility.Visible : Visibility.Collapsed;
+        (restoreForce.Parent as Panel)?.Children.Remove(restoreForce);
+        alertBody.Children.Clear();
+        if (alertCard.Visibility != Visibility.Visible) return;
+        alertCard.SetResourceReference(Border.BorderBrushProperty, moved ? "DangerBrush" : "CardBorderBrush");
+
+        var icon = Ui.Icon(hub.Alerts.Count > 0 ? Warning : Check, 16);
+        if (moved) icon.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
+        else if (others) icon.Foreground = Ui.Brush(DaisysApp.Shell.TitleBadges.Amber);
+        else icon.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
+        icon.Margin = new Thickness(0, 0, 8, 0);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        int count = hub.Alerts.Where(a => a.Order).Select(a => a.Key).Distinct().Count();
+        string name = p?.Name ?? "";
+        var title = Ui.Header(restoring ? F("Restoring {0}…", name) : p == null ? T("No profile") : moved ? name + ": " + P(count, "{0} device moved", "{0} devices moved")
+            : others ? F("{0}: different devices", name) : name, new Thickness(0));
+        title.VerticalAlignment = VerticalAlignment.Center;
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, title } };
+
+        var buttons = new List<UIElement>();
+        if (restoring) { }
+        else if (hub.Alerts.Count == 0)
+            buttons.Add(Ui.Button(T("Close"), () => { restoreNote = null; Render(); }));
+        else
+        {
+            restoreForce.Visibility = restoreNote != null && moved ? Visibility.Visible : Visibility.Collapsed;
+            buttons.Add(restoreForce);
+            if (others || p == null) buttons.Add(Ui.Button(T("Save as Profile"), SaveNew, T("Save what's plugged in now as a profile")));
+            else buttons.Add(ConfirmButton.Make(T("Keep This Order"), () => hub.SaveProfile(p.Name), F("{0} takes the order as it is now", p.Name)));
+            if (moved && p != null)
+            {
+                var restore = Ui.IconButton(Restore, F("Restore {0}", p.Name), T("Put the devices back in this profile's order. They drop out for a few seconds, one at a time"), () => RestoreProfile(p), accent: true);
+                restore.IsEnabled = !applying;
+                buttons.Add(restore);
+            }
+        }
+        foreach (var b in buttons.OfType<Button>()) b.Margin = new Thickness(8, 0, 0, 0);
+        alertBody.Children.Add(Ui.HeaderRow(head, buttons.ToArray()));
+        if (restoring)
+        {
+            var bar = Ui.Bar(4);
+            bar.IsIndeterminate = true;
+            bar.Margin = new Thickness(0, 10, 0, 0);
+            alertBody.Children.Add(bar);
+        }
+        else if (restoreNote != null)
+        {
+            var note = Ui.Note(restoreNote, 6);
+            note.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
+            alertBody.Children.Add(note);
+        }
+        if (p == null || hub.Alerts.Count == 0) return;
+        if (restoring) return;
+        var (now, then) = hub.Sides();
+        alertBody.Children.Add(new ChangeMap(now, then, p.Name));
+    }
+
+    /// <summary>A row per profile: Restore on the ones that don't match, the one in use ticked (bold while it matches), its devices in its tooltip, Rename (the
     /// pencil, or a double-click on its name: Enter keeps it, Esc doesn't), Delete.</summary>
     private void ShowProfiles()
     {
@@ -290,11 +363,16 @@ internal sealed class DevicesView : Grid
             tick.SetResourceReference(TextBlock.ForegroundProperty, hub.Alerts.Count == 0 ? "SuccessBrush" : "TextSecondaryBrush");
             DockPanel.SetDock(tick, Dock.Left);
             row.Children.Add(tick);
-            var count = Ui.Secondary(P(p.Slots.Count, "{0} device", "{0} devices"));
-            count.Margin = new Thickness(10, 0, 8, 0);
-            count.VerticalAlignment = VerticalAlignment.Center;
-            DockPanel.SetDock(count, Dock.Right);
-            row.Children.Add(count);
+            if (!active || hub.Alerts.Any(a => a.Order))
+            {
+                var restore = Ui.IconButton(Restore, "", F("Restore {0}", p.Name), () => RestoreProfile(p));
+                restore.Padding = new Thickness(8, 4, 8, 4);
+                restore.Margin = new Thickness(0, 0, 4, 0);
+                restore.IsEnabled = !applying;
+                AutomationProperties.SetName(restore, F("Restore {0}", p.Name));
+                DockPanel.SetDock(restore, Dock.Right);
+                row.Children.Add(restore);
+            }
             var name = new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                 FontWeight = active && hub.Alerts.Count == 0 ? FontWeights.SemiBold : FontWeights.Normal, Background = Brushes.Transparent };
             var edit = new TextBox { Text = p.Name, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
@@ -328,6 +406,11 @@ internal sealed class DevicesView : Grid
                 .Select(x => $"{DevicesHub.Show(x.Number)}: {hub.NameOf(x.Key)}"));
             AutomationProperties.SetName(row, active ? F("{0} (in use)", p.Name) : p.Name);
             profileRows.Children.Add(row);
+            if (p.Name == naming)
+            {
+                naming = null;
+                Dispatcher.BeginInvoke(() => Editing(true), System.Windows.Threading.DispatcherPriority.Input);
+            }
         }
         profileRows.Children.Add(new Border { Height = 8 });
     }
