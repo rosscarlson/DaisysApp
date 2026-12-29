@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0z** (local)
+- **Gaming → ButtonBox:** each profile's screen comes back on the page it showed last (Star Citizen's On foot page
+  after DA starts again, or when the profile comes back into use), not its first.
+- **Gaming → ButtonBox:** the binding map widget has no title and no "Switch 1" / "Knob 1" (only names you gave), and
+  is narrower for its height.
+- **Gaming → ButtonBox:** right-click a switch or knob on the face: **Copy**, **Paste** onto one of the same kind
+  (everything comes over: what each part does, its name, Descriptions, links to other modules' shortcuts), **Clear…**
+  (asks first) and **Make Joystick Buttons** (each part its own button of the box's joystick, as All2Joy numbers them).
+- **Core 0.79:** `BoxInputs.Link(hotkey, input, profile)`.
+
 **4.34.0y** (local)
 - **Gaming → ButtonBox:** a box input picked in another module's shortcut window (SimEffects → Shaker's volume, say) is
   linked in the box's **profile in use** only, and acts only while that profile is in use; for another profile, switch

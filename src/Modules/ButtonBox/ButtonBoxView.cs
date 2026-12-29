@@ -171,7 +171,7 @@ internal sealed class ButtonBoxView : UserControl
         Content = grid;
 
         Ui.Every(this, 40, Tick, shown: on => { touch.Live.Previewing = on; if (on) Render(); else SetTabPause(false); });
-        engine.ActiveChanged += () => { knob.Update(this.profiles); touch.Update(this.profiles); touchPage = touchSub = 0; if (IsVisible) Render(); };
+        engine.ActiveChanged += () => { knob.Update(this.profiles); touch.Update(this.profiles); touchPage = touch.Shown; touchSub = touch.Sub; if (IsVisible) Render(); };
         engine.Link.Changed += ShowStatus;
         knob.Link.Changed += ShowStatus;
         knob.Picked += Choose;
@@ -247,7 +247,7 @@ internal sealed class ButtonBoxView : UserControl
         engine.Refresh();
         knob.Update(profiles);
         touch.Update(profiles);
-        touchPage = touchSub = 0;
+        touchPage = touch.Shown; touchSub = touch.Sub;
         touchCell = -1;
         if (IsVisible) Render();
     }
@@ -1141,6 +1141,12 @@ internal sealed class ButtonBoxView : UserControl
             cell.Children.Add(t);
         }
         AutomationProperties.SetName(cell, c.Name);
+        // (4.34.0z) right-click a switch or knob: Copy, Paste (onto one of the same kind), Clear, Make Joystick Buttons
+        if (c.Kind != ControlKind.Button)
+        {
+            cell.ContextMenu = new ContextMenu();
+            cell.ContextMenuOpening += (_, _) => FillMenu(cell.ContextMenu, p, c);
+        }
         cell.MouseLeftButtonDown += (_, e) =>
         {
             if (e.ClickCount == 2) Edit(p, c.Inputs[0]);
@@ -1515,6 +1521,93 @@ internal sealed class ButtonBoxView : UserControl
     }
 
     // ---- editing ----
+
+    /// <summary>(4.34.0z) A switch or knob copied (right-click → Copy): what each of its parts does, its name, each
+    /// part's Description for a link and the other modules' shortcuts linked to it, in the profile it's from.</summary>
+    private sealed record CopiedControl(ControlKind Kind, string Label, string? Name, List<(J2KAction? Action, string? LinkName, List<Shared.Hotkeys.Hotkey> Links)> Parts);
+    private static CopiedControl? copied;
+
+    private void FillMenu(ContextMenu menu, BoxProfile p, BoxControl c)
+    {
+        menu.Items.Clear();
+        MenuItem Item(string text, bool on, Action act)
+        {
+            var m = new MenuItem { Header = text, IsEnabled = on };
+            m.Click += (_, _) => act();
+            return m;
+        }
+        menu.Items.Add(Item(F("Copy {0}", p.NameOf(c)), true, () => copied = CopyOf(p, c)));
+        bool can = copied is { } x && x.Kind == c.Kind;
+        menu.Items.Add(Item(can ? F("Paste {0}", copied!.Label) : T("Paste"), can, () => Paste(p, c, copied!)));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item(T("Clear…"), true, () =>
+        {
+            if (!Ui.Ask(this, F("Clear everything set for {0} in {1}: what each part does, its name, its Descriptions and its links to other modules' shortcuts?", p.NameOf(c), p.Name), T("Clear"), T("Cancel"), danger: true)) return;
+            ClearControl(p, c);
+            Done(p, c);
+        }));
+        if (!p.IsSystem)
+        {
+            bool all = c.Inputs.All(i => p.Inputs.TryGetValue(i.Id, out var a) && a.Kind == ActionKind.Joystick && !a.IsEmpty);
+            menu.Items.Add(Item(T("Make Joystick Buttons"), !all, () => { MakeJoystick(p, c); Done(p, c); }));
+        }
+    }
+
+    private static CopiedControl CopyOf(BoxProfile p, BoxControl c) => new(c.Kind, p.NameOf(c),
+        p.Names.TryGetValue(c.Id, out var n) ? n : null,
+        c.Inputs.Select(i => (p.Inputs.TryGetValue(i.Id, out var a) ? a.Clone() : null, p.LinkNames.TryGetValue(i.Id, out var ln) ? ln : null,
+            Shared.Hotkeys.BoxInputs.LinksOf(i.Id, p.Name).ToList())).ToList());
+
+    /// <summary>Everything set for a control in a profile gone: its parts' actions, its name, Descriptions and links.</summary>
+    private static void ClearControl(BoxProfile p, BoxControl c)
+    {
+        p.Names.Remove(c.Id);
+        foreach (var i in c.Inputs)
+        {
+            p.Inputs.Remove(i.Id);
+            p.LinkNames.Remove(i.Id);
+            foreach (var h in Shared.Hotkeys.BoxInputs.LinksOf(i.Id, p.Name)) Shared.Hotkeys.BoxInputs.Unlink(h, i.Id, p.Name);
+        }
+    }
+
+    /// <summary>The copied control's everything onto this one (of the same kind), in place of what it had.</summary>
+    private void Paste(BoxProfile p, BoxControl c, CopiedControl from)
+    {
+        if (from.Kind != c.Kind) return;
+        // (copied from itself: its links are taken off by ClearControl, and put back below)
+        ClearControl(p, c);
+        if (from.Name is { Length: > 0 } n) p.Names[c.Id] = n;
+        for (int k = 0; k < c.Inputs.Length && k < from.Parts.Count; k++)
+        {
+            var (action, linkName, links) = from.Parts[k];
+            string id = c.Inputs[k].Id;
+            if (action != null) p.Inputs[id] = action.Clone();
+            if (linkName != null) p.LinkNames[id] = linkName;
+            foreach (var h in links) Shared.Hotkeys.BoxInputs.Link(h, id, p.Name);
+        }
+        Done(p, c);
+    }
+
+    /// <summary>Each part its own button of the box's joystick, numbered as All2Joy does (Descriptions kept).</summary>
+    private static void MakeJoystick(BoxProfile p, BoxControl c)
+    {
+        int n = 0;
+        foreach (var i in BoxLayout.Inputs)
+        {
+            if (BoxEngine.IsPageButton(i.Id)) continue;
+            n++;
+            if (!c.Inputs.Contains(i)) continue;
+            string? description = p.Inputs.TryGetValue(i.Id, out var was) ? was.Description : null;
+            p.Inputs[i.Id] = new J2KAction { Kind = ActionKind.Joystick, Joystick = 1, JoyButton = n, Description = description };
+        }
+    }
+
+    private void Done(BoxProfile p, BoxControl c)
+    {
+        selected = c.Id;
+        Save(p);
+        Render();
+    }
 
     private void Edit(BoxProfile p, BoxInput i)
     {

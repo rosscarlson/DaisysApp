@@ -49,16 +49,16 @@ public sealed class BindingMapPlace : IWidgetPlace
 /// <summary>
 /// (4.34.0t) The binding map: a Core <see cref="Widget"/> (placed, sized, made see-through or click-through, deleted as
 /// every widget is) laid out like the box's switches and knobs (two rows of four switches, two rows of four knobs; not
-/// the push buttons, not the round knob), each with its name and what each part does (<see cref="Binding.Text"/>) in
+/// the push buttons, not the round knob), each with the user's name for it (if any) and what each part does (<see cref="Binding.Text"/>) in
 /// the profile in use, lit while it's used. Follows the profile in use and its changes by itself; scales with its size.
 /// </summary>
 internal sealed class BindingMapWidget : Widget
 {
-    private const double CellW = 150, CellH = 92;
+    // (4.34.0z) narrower, no title, no "Switch 1": the same map, less wide for its height
+    private const double CellW = 116, CellH = 78;
 
     private readonly BoxEngine engine;
     private readonly Func<BoxProfile?> profile;
-    private readonly TextBlock title = new() { FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, 0, 0, 6) };
     private readonly UniformGrid grid = new() { Columns = BoxLayout.Columns, Rows = 4 };
     private readonly Dictionary<string, TextBlock> lines = new();
     private readonly Dictionary<string, (Border Box, BoxControl Control)> boxes = new();
@@ -66,16 +66,13 @@ internal sealed class BindingMapWidget : Widget
     private int ticks;
 
     public BindingMapWidget(BindingMapPlace place, BoxEngine engine, Func<BoxProfile?> profile, Action save, Action delete)
-        : base(place, save, delete, firstSize: new Size(CellW * 4 + 40, CellH * 4 + 60))
+        : base(place, save, delete, firstSize: new Size(CellW * 4 + 24, CellH * 4 + 24))
     {
         this.engine = engine;
         this.profile = profile;
         Title = T("ButtonBox binding map");
-        var panel = new DockPanel { Width = CellW * BoxLayout.Columns, LastChildFill = true };
-        DockPanel.SetDock(title, Dock.Top);
-        panel.Children.Add(title);
-        panel.Children.Add(grid);
-        var body = new Viewbox { Child = panel, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both };
+        grid.Width = CellW * BoxLayout.Columns;
+        var body = new Viewbox { Child = grid, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both };
         Body = body;
         Rebuild();
         // (Core's timer: ticks only while the widget shows) what's used lit; the bindings looked at twice a second
@@ -95,15 +92,18 @@ internal sealed class BindingMapWidget : Widget
         grid.Children.Clear();
         lines.Clear();
         boxes.Clear();
-        title.Text = p?.Name ?? "";
         if (p == null) return;
         foreach (var c in Controls)
         {
             var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            // (4.34.0z) the user's name for it only (not its own "Switch 1")
             string shown = p.NameOf(c);
-            var name = new TextBlock { Text = shown, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) };
-            name.SetResourceReference(TextBlock.ForegroundProperty, shown == c.Name ? "TextSecondaryBrush" : "AccentBrush");
-            cell.Children.Add(name);
+            if (shown != c.Name)
+            {
+                var name = new TextBlock { Text = shown, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 0, 0, 2) };
+                name.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+                cell.Children.Add(name);
+            }
             foreach (var i in c.Inputs)
             {
                 // (4.34.0v) only its Description, centred, no arrows; "—" without one
@@ -114,7 +114,7 @@ internal sealed class BindingMapWidget : Widget
                 lines[i.Id] = t;
                 cell.Children.Add(t);
             }
-            var box = new Border { Child = cell, Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(2), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Height = CellH - 4 };
+            var box = new Border { Child = cell, Padding = new Thickness(3, 3, 3, 3), Margin = new Thickness(1.5), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Height = CellH - 4 };
             box.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
             boxes[c.Id] = (box, c);
             grid.Children.Add(box);

@@ -63,6 +63,10 @@ public sealed class ButtonBoxSettings
     /// the real knob when DA starts again (Reset Position puts it right if it was turned with DA closed).</summary>
     public Dictionary<string, int> KnobDetents { get; set; } = new();
 
+    /// <summary>(4.34.0z) The page each profile showed last (its push button 0–3 and which of its pages), by profile
+    /// name: shown again when it comes into use, DA started again included.</summary>
+    public Dictionary<string, int[]> ShownPages { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The box's COM port ("COM10"), or empty: looked for on every port of Espressif's.</summary>
     public string BoxPort { get; set; } = "";
 

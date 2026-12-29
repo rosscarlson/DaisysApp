@@ -5,7 +5,7 @@ namespace DaisysApp.Applets.ButtonBox;
 /// <summary>
 /// Keeps the box's screen as the profile in use is: its pages of widgets, live (since 4.33.0a, <see cref="Live"/>: only
 /// the page showing is drawn; every profile's, the System one's too since 4.34.0p, its pages of inputs now widgets). A
-/// profile coming into use shows its first page; a push button under the screen its page (Button 2: page 2), as do
+/// profile coming into use shows the page it showed last (4.34.0z: kept in settings.ShownPages); a push button under the screen its page (Button 2: page 2), as do
 /// <see cref="Step"/> (Next / Previous page). On the UI thread.
 /// </summary>
 internal sealed class TouchSync
@@ -180,6 +180,27 @@ internal sealed class TouchSync
         Sub = Math.Max(0, n);
         if (link.Port != null && sentShown != i) { link.Send(new[] { $"tshow {i}" }); sentShown = i; }
         SetLive();
+        Remember();
+    }
+
+    /// <summary>(4.34.0z) The page the profile in use showed last (its first if none, or it's gone).</summary>
+    private void Restore()
+    {
+        Shown = Sub = 0;
+        if (inUse == null || !settings.ShownPages.TryGetValue(inUse.Name, out var at) || at is not { Length: 2 }) return;
+        if (at[0] < 0 || at[0] >= BoxProfile.PageCount) return;
+        Shown = at[0];
+        Sub = Math.Clamp(at[1], 0, inUse.PagesOf(at[0]).Count - 1);
+    }
+
+    /// <summary>(4.34.0z) Keeps the page showing as the profile in use's (saved when it changed).</summary>
+    private void Remember()
+    {
+        if (inUse == null) return;
+        if (settings.ShownPages.TryGetValue(inUse.Name, out var at) && at is { Length: 2 } && at[0] == Shown && at[1] == Sub) return;
+        settings.ShownPages[inUse.Name] = new[] { Shown, Sub };
+        try { settings.Save(); }
+        catch (Exception ex) { Logging.ErrorLog.Write("ButtonBox", ex); }
     }
 
     private void SetLive()
@@ -223,7 +244,7 @@ internal sealed class TouchSync
     private void Push()
     {
         // a profile coming into use with no box: its first page (once: before 4.33.0c every save went back to it)
-        if (inUse != null && shownFor != inUse.Name && link.Port == null) { shownFor = inUse.Name; Shown = Sub = 0; }
+        if (inUse != null && shownFor != inUse.Name && link.Port == null) { shownFor = inUse.Name; Restore(); }
         SetLive();
         if (link.Port == null || inUse == null) return;
         if (sentFor != link.Connection)
@@ -242,8 +263,8 @@ internal sealed class TouchSync
             link.Send(new[] { $"tzones {i}" });
             sent[i] = "live";
         }
-        // a profile coming into use (or a new connection): its first page
-        if (shownFor != inUse.Name) { shownFor = inUse.Name; Shown = Sub = 0; }
+        // a profile coming into use (or a new connection): the page it showed last (4.34.0z; its first before)
+        if (shownFor != inUse.Name) { shownFor = inUse.Name; Restore(); }
         if (Shown >= Count) Shown = Sub = 0;
         if (sentShown != Shown) { link.Send(new[] { $"tshow {Shown}" }); sentShown = Shown; }
         SetLive();
@@ -268,6 +289,7 @@ internal sealed class TouchSync
         {
             Shown = sentShown = page;
             Sub = 0;
+            Remember();
             ShownChanged?.Invoke();
         }
         else if (f[0] == "tap" && f.Length > 2 && int.TryParse(f[1], out int pg) && int.TryParse(f[2], out int cell)

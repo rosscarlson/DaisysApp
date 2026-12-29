@@ -138,6 +138,15 @@ public static class BoxInputs
         foreach (var v in ValuesOf(h, input, profile)) h.Unbind(v);
     }
 
+    /// <summary>(Core 0.79) Links an input in a profile to a binding (its value if it has none, else one more extra),
+    /// unless it's linked already: the button box's Copy / Paste of a control.</summary>
+    public static void Link(Hotkey h, string input, string? profile)
+    {
+        string v = Value(input, profile);
+        if (h.Values.Any(x => string.Equals(x, v, StringComparison.OrdinalIgnoreCase))) return;
+        if (h.Value == null) h.Bind(v); else h.BindExtra(h.Extras.Count, v);
+    }
+
     /// <summary>(Core 0.79) A profile was renamed: its bindings follow it.</summary>
     public static void RenameProfile(string from, string to) =>
         Hotkeys.RenameValues(v => Is(v) && string.Equals(ProfileOf(v), from, StringComparison.OrdinalIgnoreCase) ? Value(InputOf(v)!, to) : null, "follows its profile:");
