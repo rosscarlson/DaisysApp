@@ -16,7 +16,7 @@ namespace DaisysApp.Applets.GameDevices;
 /// </summary>
 internal sealed class DevicesView : Grid
 {
-    private const string Chevron = "", ChevronUp = "", Warning = "", Check = "", Pencil = "", Gear = "", Controller = "", Reset = "", Restore = "\ue777", Add = "\ue710";
+    private const string Chevron = "", ChevronUp = "", Warning = "", Check = "", Pencil = "", Gear = "", Controller = "", Reset = "", Restore = "\ue777", Cross = "\ue711", Add = "\ue710";
 
     private readonly DevicesHub hub;
     private readonly DevicesSettings settings;
@@ -219,10 +219,10 @@ internal sealed class DevicesView : Grid
         calibration.Paused = true;
         orderNote.Text = T("Applying…");
         Render();
-        var (problem, closed) = await hub.ApplyOrder(order, force.IsChecked == true);
+        var problem = await hub.ApplyOrder(order, force.IsChecked == true);
         applying = false;
         calibration.Paused = false;
-        orderNote.Text = (problem ?? T("Order applied")) + (closed.Count > 0 ? "\n" + F("Closed: {0}. Start them again if you need them", string.Join(", ", closed)) : "");
+        orderNote.Text = problem ?? T("Order applied");
         Render();
     }
 
@@ -265,18 +265,78 @@ internal sealed class DevicesView : Grid
         bool force = restoreForce.IsChecked == true;
         var restore = hub.Restore(p, force);
         Render();
-        var (problem, closed) = await restore;
+        var problem = await restore;
         applying = restoring = false;
         calibration.Paused = false;
         restoreForce.IsChecked = false;
         restoreNote = problem;
-        if (closed.Count > 0) restoreNote = (problem == null ? "" : problem + "\n") + F("Closed: {0}. Start them again if you need them", string.Join(", ", closed));
         Render();
     }
 
     /// <summary>The card on top: a drop-down of the profiles, how what's plugged in differs from the one picked, in each of
     /// Windows' two numberings, and the button that makes its order.</summary>
     private void ShowChange()
+    {
+        ShowProfile();
+        ShowClosed();
+    }
+
+    /// <summary>The programs Force closed, at the card's foot: a button each to start it again, one for all, and × to
+    /// leave them closed.</summary>
+    private void ShowClosed()
+    {
+        if (hub.Closed.Count == 0) return;
+        alertCard.Visibility = Visibility.Visible;
+        var row = new WrapPanel { Margin = new Thickness(0, alertBody.Children.Count > 0 ? 12 : 0, 0, 0) };
+        void Add(FrameworkElement e)
+        {
+            e.Margin = new Thickness(0, 0, 8, 4);
+            e.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(e);
+        }
+        Add(new TextBlock { Text = T("Closed:") });
+        foreach (var p in hub.Closed)
+        {
+            var b = Ui.IconButton(Reset, F("Restart {0}", p.Name), p.Why switch
+            {
+                ClosedProgram.Not.Service => T("A Windows service: restart it in Services, or restart Windows"),
+                ClosedProgram.Not.Helper => T("Part of a program that's still running: restart that one"),
+                ClosedProgram.Not.Store => T("A Store app: start it from the Start menu"),
+                ClosedProgram.Not.Unknown => T("Windows didn't say where this program is"),
+                _ => p.Path + (p.Admin ? "\n" + T("As administrator, as it was") : ""),
+            }, () => StartAgain(new[] { p }));
+            b.IsEnabled = p.CanStart && !applying && !starting;
+            ToolTipService.SetShowOnDisabled(b, true);
+            Add(b);
+        }
+        var can = hub.Closed.Where(p => p.CanStart).ToList();
+        if (can.Count > 1)
+        {
+            var all = Ui.IconButton(Reset, T("Restart All"), null, () => StartAgain(can), accent: true);
+            all.IsEnabled = !applying && !starting;
+            Add(all);
+        }
+        var no = Ui.IconButton(Cross, "", T("Leave them closed"), hub.ForgetClosed);
+        AutomationProperties.SetName(no, T("Leave them closed"));
+        no.IsEnabled = !applying && !starting;
+        Add(no);
+        alertBody.Children.Add(row);
+    }
+
+    private bool starting;
+
+    private async void StartAgain(IReadOnlyList<ClosedProgram> programs)
+    {
+        if (starting || applying) return;
+        starting = true;
+        Render();
+        var problem = await hub.StartAgain(programs);
+        starting = false;
+        restoreNote = problem;
+        Render();
+    }
+
+    private void ShowProfile()
     {
         var p = hub.Viewed;
         (restoreForce.Parent as Panel)?.Children.Remove(restoreForce);
@@ -285,7 +345,8 @@ internal sealed class DevicesView : Grid
         if (p == null || alertCard.Visibility != Visibility.Visible) return;
         var missing = hub.Missing(p);
         var (numbers, order) = hub.Against(p);
-        int wrong = numbers.Now.Concat(order.Now).Where(r => r.Wrong).Select(r => r.Key).Distinct().Count();
+        var mixed = numbers.Now.Where(r => !r.Other && hub.IsMixed(r.Key)).ToList();
+        int wrong = numbers.Now.Concat(order.Now).Where(r => r.Wrong).Concat(mixed).Select(r => r.Key).Distinct().Count();
         bool others = numbers.Now.Any(r => r.Other);
         // (a profile only looked at isn't something wrong)
         alertCard.SetResourceReference(Border.BorderBrushProperty, p == settings.Active && missing.Count == 0 && wrong > 0 ? "DangerBrush" : "CardBorderBrush");
@@ -333,7 +394,7 @@ internal sealed class DevicesView : Grid
         {
             restoreForce.Visibility = restoreNote != null ? Visibility.Visible : Visibility.Collapsed;
             buttons.Add(restoreForce);
-            if (p == settings.Active) buttons.Add(ConfirmButton.Make(F("Update {0}", p.Name), () => hub.SaveProfile(p.Name), F("{0} takes the order as it is now", p.Name)));
+            if (p == settings.Active && mixed.Count == 0) buttons.Add(ConfirmButton.Make(F("Update {0}", p.Name), () => hub.SaveProfile(p.Name), F("{0} takes the order as it is now", p.Name)));
             var make = Ui.IconButton(Restore, F("Force {0} Order", p.Name), T("Puts the devices in this profile's order. Each one moved drops out for a few seconds"), () => RestoreProfile(p), accent: true);
             make.IsEnabled = !applying;
             buttons.Add(make);
@@ -359,6 +420,13 @@ internal sealed class DevicesView : Grid
             alertBody.Children.Add(note);
         }
         if (missing.Count > 0 || wrong == 0) return;
+        if (mixed.Count > 0)
+        {
+            var note = Ui.Note(F("{0}: Windows mixed up its parts, so games may not find it", string.Join(", ", mixed.Select(r => r.Name).Distinct())), 10);
+            note.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
+            note.ToolTip = T("Force puts them back in order");
+            alertBody.Children.Add(note);
+        }
         // the numbering that's wrong as a picture, one that's all right as a line over it
         var maps = new WrapPanel();
         alertBody.Children.Add(maps);

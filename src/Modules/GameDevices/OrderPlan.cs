@@ -39,6 +39,61 @@ internal static class OrderPlan
     }
 
     /// <summary>
+    /// The devices wanted (HID instance ids) with every other part of them in <paramref name="now"/>, Windows' whole HID
+    /// list. DirectInput gives the ids games know a device by (its instances) to the devices of one VID and PID in the
+    /// list's order, also to parts that aren't controllers (a Fanatec wheel is three: Col01 the wheel, Col02, Col03): moved
+    /// without them, the wheel gets another's id. So a device's collections go in their own order, and any other part keeps
+    /// its place after the one it follows.
+    /// </summary>
+    public static List<string> WithParts(IReadOnlyList<string> wanted, IReadOnlyList<string> now)
+    {
+        var all = wanted.ToList();
+        // each device's collections in their own order, in the places they have between them
+        foreach (var g in all.Select((p, i) => (Path: p, At: i, C: Collection(p))).Where(x => x.C != null).GroupBy(x => x.C!.Value.Device).ToList())
+            foreach (var (at, path) in g.Select(x => x.At).Zip(g.OrderBy(x => x.C!.Value.Number).Select(x => x.Path)).ToList()) all[at] = path;
+        var products = wanted.Select(Product).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var others = now.Where(p => products.Contains(Product(p)) && !wanted.Contains(p, StringComparer.OrdinalIgnoreCase)).ToList();
+        // its other collections beside them
+        foreach (var p in others.OrderBy(p => Collection(p)?.Number).ToList())
+        {
+            if (Collection(p) is not { } c) continue;
+            bool Sibling(string x) => Collection(x) is { } o && o.Device == c.Device;
+            int at = all.FindLastIndex(x => Sibling(x) && Collection(x)!.Value.Number < c.Number) + 1;
+            if (at == 0) at = all.FindIndex(Sibling);
+            if (at < 0) continue;
+            all.Insert(at, p);
+            others.Remove(p);
+        }
+        // the rest where they are among the devices of their VID and PID
+        foreach (var p in others)
+        {
+            int at = -1;
+            for (int j = now.ToList().IndexOf(p) - 1; at < 0 && j >= 0; j--)
+                if (Product(now[j]).Equals(Product(p), StringComparison.OrdinalIgnoreCase)) at = all.FindIndex(x => x.Equals(now[j], StringComparison.OrdinalIgnoreCase));
+            all.Insert(at >= 0 ? at + 1 : all.FindIndex(x => Product(x).Equals(Product(p), StringComparison.OrdinalIgnoreCase)), p);
+        }
+        return all;
+    }
+
+    /// <summary>The ones among these devices whose collections aren't in their own order in Windows' HID list.</summary>
+    public static HashSet<string> Mixed(IEnumerable<string> devices, IReadOnlyList<string> now)
+    {
+        var wrong = now.Select(Collection).OfType<(string Device, int Number)>().GroupBy(c => c.Device)
+            .Where(g => g.Zip(g.Skip(1)).Any(x => x.First.Number > x.Second.Number)).Select(g => g.Key).ToHashSet();
+        return devices.Where(d => Collection(d) is { } c && wrong.Contains(c.Device)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string Product(string id) =>
+        System.Text.RegularExpressions.Regex.Match(id, @"^HID\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}", System.Text.RegularExpressions.RegexOptions.IgnoreCase) is { Success: true } m ? m.Value : id;
+
+    /// <summary>HID\VID_0EB7&amp;PID_0004&amp;Col01\7&amp;3195032b&amp;1&amp;0000: the device it's a collection of, and which.</summary>
+    private static (string Device, int Number)? Collection(string id)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(id, @"^(.+)&Col([0-9A-F]+)(\\.+)&[0-9A-F]+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success ? ((m.Groups[1].Value + m.Groups[3].Value).ToUpperInvariant(), Convert.ToInt32(m.Groups[2].Value, 16)) : null;
+    }
+
+    /// <summary>
     /// The joystick number each device is to have: a profile's for its devices, and the others keep theirs unless one of
     /// those takes it (then the lowest free).
     /// </summary>
