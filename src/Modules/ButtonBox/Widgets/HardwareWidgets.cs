@@ -121,11 +121,11 @@ internal static class HardwareWidgets
     }
 
     public static LiveWidget Cpu() => new MetricWidget(T("CPU"), d => Pct(d.Eased(h => h.Cpu)),
-        h => string.Join("  ", new[] { double.IsNaN(h.CpuClock) ? null : N(h.CpuClock, "0.00") + " GHz", double.IsNaN(h.CpuTemp) ? null : Temp(h.CpuTemp) }.Where(x => x != null)),
+        h => string.Join("  ", new[] { double.IsNaN(h.CpuClock) ? null : N(h.CpuClock, "0.00") + " GHz", double.IsNaN(h.CpuTemp) ? null : TempC(h.CpuTemp) }.Where(x => x != null)),
         100, 0, new Series(h => h.Cpu, Cyan));
 
     public static LiveWidget Gpu() => new MetricWidget(T("GPU"), d => Pct(d.Eased(h => h.Gpu)),
-        h => string.Join("  ", new[] { double.IsNaN(h.GpuClock) ? null : N(h.GpuClock, "0") + " MHz", double.IsNaN(h.GpuTemp) ? null : Temp(h.GpuTemp) }.Where(x => x != null)),
+        h => string.Join("  ", new[] { double.IsNaN(h.GpuClock) ? null : N(h.GpuClock, "0") + " MHz", double.IsNaN(h.GpuTemp) ? null : TempC(h.GpuTemp) }.Where(x => x != null)),
         100, 0, new Series(h => h.Gpu, Green));
 
     public static LiveWidget Ram() => new MetricWidget(T("RAM"), d => Pct(d.Eased(h => h.Ram)),
@@ -142,7 +142,7 @@ internal static class HardwareWidgets
         h => "↑ " + Rate(h.NetUp, "Mb/s", "Gb/s"), null, 1, new Series(h => h.NetDown, Cyan), new Series(h => h.NetUp, Red));
 
     public static LiveWidget Temps() => new MetricWidget(T("Temps"),
-        d => F("{0} {1}", Temp(d.Eased(h => h.CpuTemp)), Temp(d.Eased(h => h.GpuTemp))),
+        d => F("{0} {1}", TempC(d.Eased(h => h.CpuTemp)), TempC(d.Eased(h => h.GpuTemp))),
         _ => T("CPU · GPU"), 100, 0, new Series(h => h.CpuTemp, Red), new Series(h => h.GpuTemp, Green));
 
     public static LiveWidget Cores() => new CoresWidget();

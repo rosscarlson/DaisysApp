@@ -324,6 +324,9 @@ internal static class WDraw
     /// <summary>A temperature as the region shows it: °C, or °F where it isn't metric.</summary>
     public static string Temp(double c) => double.IsNaN(c) ? "—" : LiveData.Mph ? $"{c * 9 / 5 + 32:0}°" : $"{c:0}°";
 
+    /// <summary>A PC part's temperature, always °C.</summary>
+    public static string TempC(double c) => double.IsNaN(c) ? "—" : $"{c:0}°C";
+
     /// <summary>Green → yellow → red as a part goes from cool to hot (°C).</summary>
     public static Color Heat(double c) => double.IsNaN(c) ? Grey : c < 60 ? Cyan : c < 75 ? Green : c < 88 ? Yellow : c < 95 ? Orange : Red;
 }
