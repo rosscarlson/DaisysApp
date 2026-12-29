@@ -26,6 +26,8 @@ internal sealed class BoxEngine : IDisposable
     private volatile bool stopping, reload = true;
     private List<BoxProfile> profiles = new();
     private string? switchTo, seenGame, lastGame;
+    // (4.35.1a) the profile a game picked (null: picked by hand since): back to System once its game stops
+    private string? gamePicked;
     private int paused;
 
     // the inputs held now (for the tab's lights), and a knob's detents still to play
@@ -254,8 +256,16 @@ internal sealed class BoxEngine : IDisposable
         string? pick = null;
         lock (gate)
         {
-            if (seenGame != lastGame) { lastGame = seenGame; if (seenGame != null) pick = seenGame; }
-            if (switchTo != null) { pick = switchTo; switchTo = null; }
+            if (seenGame != lastGame)
+            {
+                lastGame = seenGame;
+                if (seenGame != null) pick = gamePicked = seenGame;
+                // (4.35.1a) its game stopped: System, unless the profile was changed by hand since
+                else if (gamePicked != null && settings.SystemWhenGameStops && gamePicked.Equals(settings.Active, StringComparison.OrdinalIgnoreCase))
+                    pick = BoxProfileStore.SystemName;
+                if (seenGame == null) gamePicked = null;
+            }
+            if (switchTo != null) { pick = switchTo; switchTo = null; gamePicked = null; }
         }
         if (pick != null && !pick.Equals(settings.Active, StringComparison.OrdinalIgnoreCase))
         {

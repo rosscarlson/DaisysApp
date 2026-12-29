@@ -822,6 +822,32 @@ internal sealed class ButtonBoxView : UserControl
         return t;
     }
 
+    /// <summary>(4.35.1a) System is the default: a game's profile goes back to it once the game stops.</summary>
+    private FrameworkElement DefaultToggle()
+    {
+        // (the chip as Enable Widget's; a home drawn in it, its colour the chip's text)
+        var home = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"),
+            Stretch = Stretch.Uniform, Width = 17, Height = 17,
+        };
+        home.SetBinding(Shape.FillProperty, new System.Windows.Data.Binding(nameof(Control.Foreground))
+            { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(System.Windows.Controls.Primitives.ToggleButton), 1) });
+        var t = Ui.Chip("", settings.SystemWhenGameStops, T("Default profile: back to System when the game that picked a profile stops (not if you picked one yourself since)"));
+        t.Content = home;
+        t.Padding = new Thickness(10, 4, 10, 4);
+        t.Margin = new Thickness(8, 0, 0, 0);
+        t.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(t, "System default");
+        Ui.OnToggle(t, on =>
+        {
+            if (settings.SystemWhenGameStops == on) return;
+            settings.SystemWhenGameStops = on;
+            settings.Save();
+        });
+        return t;
+    }
+
     private void ShowProfile()
     {
         var p = Showing;
@@ -831,9 +857,12 @@ internal sealed class ButtonBoxView : UserControl
         {
             s.Children.Add(Ui.Header(p.Name));
             var mapChip = MapToggle(p);
-            mapChip.HorizontalAlignment = HorizontalAlignment.Left;
-            mapChip.Margin = new Thickness(0, 8, 0, 0);
-            s.Children.Add(mapChip);
+            mapChip.Margin = new Thickness(0);
+            // (4.35.1a) beside it: back to System once the game that picked a profile stops
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            row.Children.Add(mapChip);
+            row.Children.Add(DefaultToggle());
+            s.Children.Add(row);
         }
         else
         {
@@ -1848,6 +1877,7 @@ internal sealed class ButtonBoxView : UserControl
                 {
                     settings.Enabled = s.Enabled;
                     settings.AutoSwitch = s.AutoSwitch;
+                    settings.SystemWhenGameStops = s.SystemWhenGameStops;
                     settings.KnobReverse = s.KnobReverse;
                     settings.Brightness = s.Brightness;
                     settings.ScreenOff = s.ScreenOff;

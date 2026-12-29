@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1a** (local)
+- **Gaming → ButtonBox:** when the game that picked a profile stops, the box goes back to **System** (unless you
+  picked a profile yourself meanwhile). The toggle for it is beside Enable Widget on the System profile (on at first).
+
 **4.35.1**
 - **Gaming → ButtonBox:** a green **ButtonBox** bubble in the title bar while it's on.
 - **Title bar bubbles** are in alphabetical order.

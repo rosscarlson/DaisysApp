@@ -21,6 +21,10 @@ public sealed class ButtonBoxSettings
     /// <summary>A game starting picks its profile.</summary>
     public bool AutoSwitch { get; set; } = true;
 
+    /// <summary>(4.35.1a) The profile a game picked goes back to System once that game stops (not if it was changed by
+    /// hand meanwhile): the toggle beside Enable Widget on the System profile.</summary>
+    public bool SystemWhenGameStops { get; set; } = true;
+
     /// <summary>The round knob is on the network (at <see cref="KnobHost"/>), not its USB cable (since 4.32.0e).</summary>
     public bool KnobOnNetwork { get; set; }
 

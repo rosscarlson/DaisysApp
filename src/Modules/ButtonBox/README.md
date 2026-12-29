@@ -47,7 +47,8 @@ see-through and click-through like every widget (right-click it to edit or delet
    button of the box's joystick, in the face's order (1–40), the Page buttons left as the screen's (a new profile
    starts so). The joystick is the box's own USB device, there whenever the box is plugged in (DA only tells it which
    input presses which button, kept on the box). A game starting picks its profile (the setting for that is to move
-   elsewhere; it stays on). Under them, its page on the round knob: click it for its icon. The tray menu lists the
+   elsewhere; it stays on), and once that game stops it's back to **System** (since 4.35.1a; not if you picked a
+   profile yourself meanwhile; the house toggle beside Enable Widget on the System profile turns it off). Under them, its page on the round knob: click it for its icon. The tray menu lists the
    profiles too. **Export…** saves every profile and the box's settings (the knob's direction, brightness) to
    one .zip; **Import…** on another PC loads them (a profile of the same name replaced; that PC's ports kept).
 4. **System** (always there, anywhere in the list; can't be renamed or deleted) is the box's own profile. Its pages
