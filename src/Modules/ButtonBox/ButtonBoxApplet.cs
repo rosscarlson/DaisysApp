@@ -63,6 +63,7 @@ public sealed class ButtonBoxApplet : IApplet
     {
         Shared.Hotkeys.BoxInputs.Provided = false;
         Shared.Hotkeys.BoxInputs.LinksChanged -= engine.Refresh;
+        view.CloseWidgets();
         settings.Save();
         engine.Dispose();
         knob.Dispose();

@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0t** (local)
+- **Gaming → ButtonBox:** the face shows each input's **Description** when it has one (else what it does), a size
+  larger, to read as a keymap. New **binding map widget** (the button right of the gear, or right-click the face →
+  Make Widget): the switches and knobs laid out as on the box (not the push buttons or the round knob), each with its
+  name and what each part does in the profile in use, lit as they're used; it follows profile changes by itself, and is
+  placed, sized, see-through and click-through like every widget.
+
 **4.34.0s** (local)
 - **Gaming → ButtonBox:** a switch with no name of its own shows its up's or down's **Description** on the round knob
   when it's moved (its own name, "Switch 3", only when that's empty too).

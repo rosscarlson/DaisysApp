@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using DaisysApp.Shared.Widgets;
 
 namespace DaisysApp.Applets.ButtonBox;
 
@@ -90,17 +91,22 @@ internal sealed class ButtonBoxView : UserControl
             // off lets go of the box and the knob (their ports free for anything else)
             engine.Link.Off = knob.Link.Off = !settings.Enabled;
             engine.Refresh();
+            if (map != null) map.Showing = settings.Enabled;
             ShowStatus();
         };
         var look = Ui.IconButton("\uE72C", "", T("Look for the box again"), engine.Link.LookAgain);
         look.Margin = new Thickness(8, 0, 0, 0);
         var gear = Ui.IconButton("\uE713", "", T("Connection settings: the box's and the knob's ports"), OpenConnections);
         gear.Margin = new Thickness(4, 0, 0, 0);
+        // (4.34.0t) the binding map widget: the switches and knobs with what they do, live, anywhere on screen
+        var mapButton = Ui.IconButton("\uE765", "", T("Binding map widget: the switches and knobs with what they do in the profile in use, lit as they're used"), MakeMap);
+        mapButton.Margin = new Thickness(4, 0, 0, 0);
         var head = new DockPanel();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         buttons.Children.Add(onOff);
         buttons.Children.Add(look);
         buttons.Children.Add(gear);
+        buttons.Children.Add(mapButton);
         DockPanel.SetDock(buttons, Dock.Right);
         head.Children.Add(buttons);
         head.Children.Add(Ui.Header(T("ButtonBox")));
@@ -144,6 +150,8 @@ internal sealed class ButtonBoxView : UserControl
         left.Children.Add(profileCard);
 
         var faceCard = Ui.Card(face);
+        // (4.34.0t) right-click: Make Widget (Core's), the binding map
+        Widget.Offer(faceCard, MakeMap);
         faceCard.HorizontalAlignment = HorizontalAlignment.Left;
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         right.Children.Add(faceCard);
@@ -178,7 +186,47 @@ internal sealed class ButtonBoxView : UserControl
         // (4.33.0b) another module's shortcut linked to an input, or unlinked: shown on the face
         Shared.Hotkeys.Hotkeys.Changed += () => { if (IsVisible && LinksKey() != linksShown) Render(); };
         ShowStatus();
+        if (settings.MapWidget != null) OpenMap();
     }
+
+    // (4.34.0t) the binding map widget, while it's made
+    private BindingMapWidget? map;
+
+    /// <summary>Makes the binding map widget (being edited, near this window), or edits the one there is.</summary>
+    private void MakeMap()
+    {
+        if (map != null) { map.Showing = true; map.BeginEdit(); return; }
+        var place = new BindingMapPlace();
+        if (Window.GetWindow(this) is { } near)
+        {
+            double scale = PresentationSource.FromVisual(near)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+            place.X = (int)((near.Left + 120) * scale);
+            place.Y = (int)((near.Top + 120) * scale);
+        }
+        settings.MapWidget = place;
+        settings.Save();
+        OpenMap()?.BeginEdit();
+    }
+
+    private BindingMapWidget? OpenMap()
+    {
+        if (settings.MapWidget is not { } place) return null;
+        map = new BindingMapWidget(place, engine, () => Showing, settings.Save, DeleteMap);
+        map.Show();
+        map.Showing = settings.Enabled;
+        return map;
+    }
+
+    private void DeleteMap()
+    {
+        map?.Close();
+        map = null;
+        settings.MapWidget = null;
+        settings.Save();
+    }
+
+    /// <summary>Closes the binding map (the app closing; it opens again next time).</summary>
+    public void CloseWidgets() { map?.Close(); map = null; }
 
     // the links shown (to redraw only when they change)
     private string linksShown = "";
@@ -1078,17 +1126,16 @@ internal sealed class ButtonBoxView : UserControl
         // (4.33.0g) its name in this profile, when it has one
         if (shown != c.Name)
         {
-            var label = new TextBlock { Text = shown, FontSize = 10.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var label = new TextBlock { Text = shown, FontSize = 12, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             label.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
             cell.Children.Add(label);
         }
         foreach (var i in c.Inputs)
         {
-            string prefix = i.Part switch { "Up" => "↑ ", "Down" => "↓ ", "Left" => "↺ ", "Right" => "↻ ", _ => c.Kind == ControlKind.Knob ? "● " : "" };
-            var what = BoxEngine.IsPageButton(i.Id) ? PageCaption(p, c.Number - 1)
-                : Shared.Hotkeys.BoxInputs.LinksOf(i.Id) is { Count: > 0 } links ? "⇢ " + links[0].Spec.Name
-                : p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty ? Short(a) : "—";
-            var t = new TextBlock { Text = prefix + what, FontSize = 10.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+            // (4.34.0t) its Description when it has one (a keymap to read), else what it does; a size larger
+            string prefix = Binding.Prefix(c, i);
+            var what = BoxEngine.IsPageButton(i.Id) ? PageCaption(p, c.Number - 1) : Binding.Text(p, i);
+            var t = new TextBlock { Text = prefix + what, FontSize = 12, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                 Tag = what == "—" ? "TextSecondaryBrush" : "TextBrush" };
             Light(t, false);
             partLines[i.Id] = t;
@@ -1229,7 +1276,7 @@ internal sealed class ButtonBoxView : UserControl
     }
 
     /// <summary>What an input does, short enough for under a control: "J1 B5", or the action's summary.</summary>
-    private static string Short(J2KAction a) => a.Kind == ActionKind.Joystick ? F("J{0} B{1}", a.Joystick ?? 1, a.JoyButton) : BoxEngine.Describe(a);
+    private static string Short(J2KAction a) => Binding.Short(a);
 
     private void ShowDetails()
     {

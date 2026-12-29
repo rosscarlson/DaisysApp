@@ -12,6 +12,9 @@ public sealed class ButtonBoxSettings
     /// <summary>Whether its key actions are sent at all (the box's joystick buttons are the box's own, and go on).</summary>
     public bool Enabled { get; set; } = true;
 
+    /// <summary>(4.34.0t) The binding map widget's place (null: not made).</summary>
+    public BindingMapPlace? MapWidget { get; set; }
+
     /// <summary>The profile in use: picked by hand, or the game's that last started (with <see cref="AutoSwitch"/>).</summary>
     public string Active { get; set; } = BoxProfileStore.DefaultName;
 
