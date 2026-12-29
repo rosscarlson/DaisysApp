@@ -1271,7 +1271,18 @@ internal sealed class ButtonBoxView : UserControl
         bool ownPages = c.Kind == ControlKind.Button && !p.IsSystem;
         int sub = ownPages && touchPage == c.Number - 1 ? Math.Clamp(touchSub, 0, p.PagesOf(c.Number - 1).Count - 1) : 0;
         var header = Ui.Header(ownPages ? TouchPage.PageName(p, c.Number - 1, sub) : c.Name);
-        s.Children.Add(header);
+        if (c.Kind == ControlKind.Knob)
+        {
+            // (4.34.0i) Reset Position: the pointer here back to the top, once the real knob is turned to its 0
+            var headerRow = new DockPanel();
+            var reset = Ui.IconButton("\uE777", "", T("Reset Position"), () => engine.ResetDetents(c.Id));
+            reset.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(reset, Dock.Right);
+            headerRow.Children.Add(reset);
+            headerRow.Children.Add(header);
+            s.Children.Add(headerRow);
+        }
+        else s.Children.Add(header);
         if (c.Kind != ControlKind.Button)
             s.Children.Add(Field(T("Name"), p.Names.TryGetValue(c.Id, out var named) ? named : "",
                 F("What it's for in this profile (empty: \"{0}\"): on the face here and on the Bindings widget", c.Name), v =>

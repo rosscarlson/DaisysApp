@@ -124,6 +124,10 @@ internal sealed class BoxEngine : IDisposable
     /// <summary>A knob's clicks turned so far (right +1, left -1; "Knob3"), for its pointer in the tab.</summary>
     public int Detents(string knobId) => detents.TryGetValue(knobId, out int n) ? n : 0;
 
+    /// <summary>(4.34.0i) The knob's pointer in the tab back to the top (Reset Position: the real knob turned to its
+    /// 0 first).</summary>
+    public void ResetDetents(string knobId) => detents.TryRemove(knobId, out _);
+
     /// <summary>The input pressed last since <paramref name="since"/> (to select it in the tab), or null.</summary>
     public string? PressedSince(long since) => lit.Where(kv => kv.Value > since).OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
 

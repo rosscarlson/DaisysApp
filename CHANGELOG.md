@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0i** (local)
+- **Gaming → ButtonBox:** a knob's settings have a **Reset Position** button beside its name: turn the real knob to
+  its 0, click it, and the knob's pointer on the picture goes back to the top to match.
+
 **4.34.0h** (local)
 - **Gaming → ButtonBox: round knob firmware 1.9.** The name of what you just pressed shows at once (no fade in), in a
   thin font (Segoe UI Light, the profile name's family), smaller and lower, halfway between the top and the profile's
