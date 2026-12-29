@@ -27,6 +27,29 @@ internal sealed unsafe class WebRtcApm : IDisposable
     private static delegate* unmanaged<nint, float**, nint, nint, float**, int> processReverse;
     private static delegate* unmanaged<nint, int, void> setDelay;
 
+    /// <summary>AEC3's suppressor by <see cref="NoiseSettings.KeepVoice"/>: null as it comes, which mutes a voice as loud as
+    /// the game most of the time. Its "someone's talking" mode is made to notice a voice under a loud game, and to turn
+    /// down far less while it does (chosen by simulation: CLAUDE.md, 4.34.0j). Numbers under 1 need their 0.</summary>
+    private static readonly string?[] Tunings =
+    {
+        null,
+        Tuning(nearTransparent: "1.5", nearSuppress: "3", enter: "1", exit: "10", hold: 75, trigger: 4),
+        Tuning(nearTransparent: "3", nearSuppress: "6", enter: "2", exit: "20", hold: 50, trigger: 2),
+    };
+    private static readonly nint[] tuningTexts = new nint[Tunings.Length];
+    private static nint* tuningSlot;
+
+    private static string Tuning(string nearTransparent, string nearSuppress, string enter, string exit, int hold, int trigger) =>
+        "WebRTC-Aec3SuppressorTuningOverride/"
+        + "normal_tuning_mask_lf_enr_transparent:0.3,normal_tuning_mask_lf_enr_suppress:0.4,"
+        + "normal_tuning_mask_hf_enr_transparent:0.3,normal_tuning_mask_hf_enr_suppress:0.4,"
+        + $"nearend_tuning_mask_lf_enr_transparent:{nearTransparent},nearend_tuning_mask_lf_enr_suppress:{nearSuppress},"
+        + $"nearend_tuning_mask_hf_enr_transparent:{nearTransparent},nearend_tuning_mask_hf_enr_suppress:{nearSuppress},"
+        + "normal_tuning_max_inc_factor:4,nearend_tuning_max_inc_factor:4,"
+        + $"dominant_nearend_detection_enr_threshold:{enter},dominant_nearend_detection_enr_exit_threshold:{exit},"
+        + $"dominant_nearend_detection_snr_threshold:10,dominant_nearend_detection_hold_duration:{hold},"
+        + $"dominant_nearend_detection_trigger_threshold:{trigger}/";
+
     private nint apm, captureConfig, renderConfig;
     private readonly float[] renderOut;
 
@@ -34,9 +57,11 @@ internal sealed unsafe class WebRtcApm : IDisposable
     public int RenderFrame { get; }
 
     /// <param name="noise">-1 off, else 0–3: low, moderate, high, very high.</param>
-    public WebRtcApm(int captureRate, int renderRate, int noise, bool autoGain)
+    /// <param name="keepVoice">0 off, 1 balanced, 2 most.</param>
+    public WebRtcApm(int captureRate, int renderRate, int noise, bool autoGain, int keepVoice = 0)
     {
         Load();
+        Tune(Math.Clamp(keepVoice, 0, Tunings.Length - 1));
         CaptureFrame = captureRate / 100;
         RenderFrame = renderRate / 100;
         renderOut = new float[RenderFrame];
@@ -86,6 +111,33 @@ internal sealed unsafe class WebRtcApm : IDisposable
         apm = captureConfig = renderConfig = 0;
     }
 
+    /// <summary>
+    /// Sets the text of WebRTC's "field trials", its own way to tune AEC3, which its C functions leave out: the one
+    /// pointer its lookup reads, found from that lookup's first load instruction (this DLL's: another version doesn't
+    /// match, and it runs untuned). Read when a canceller is created; the texts stay allocated, as it keeps the pointer.
+    /// </summary>
+    private static void Tune(int keepVoice)
+    {
+        if (tuningSlot == null)
+        {
+            if (keepVoice > 0) Logging.Log.Here.Warn("Audio → Noise: this webrtc-apm.dll can't be tuned: Keep my voice does nothing");
+            return;
+        }
+        if (Tunings[keepVoice] is { } text && tuningTexts[keepVoice] == 0) tuningTexts[keepVoice] = Marshal.StringToHGlobalAnsi(text);
+        *tuningSlot = tuningTexts[keepVoice];
+    }
+
+    private const long TuningDllSize = 4266236;
+    private const int TuningLookup = 0x8DD00;     // mov r14, [rip + disp32]
+
+    private static nint* FindTuningSlot(nint dll, string path)
+    {
+        if (new FileInfo(path).Length != TuningDllSize) return null;
+        byte* code = (byte*)dll + TuningLookup;
+        if (code[0] != 0x4C || code[1] != 0x8B || code[2] != 0x35 || *(int*)(code + 3) != 0x17D699) return null;
+        return (nint*)(code + 7 + *(int*)(code + 3));
+    }
+
     private static void Load()
     {
         if (lib != 0) return;
@@ -106,6 +158,7 @@ internal sealed unsafe class WebRtcApm : IDisposable
         processStream = (delegate* unmanaged<nint, float**, nint, nint, float**, int>)Export("webrtc_apm_process_stream");
         processReverse = (delegate* unmanaged<nint, float**, nint, nint, float**, int>)Export("webrtc_apm_process_reverse_stream");
         setDelay = (delegate* unmanaged<nint, int, void>)Export("webrtc_apm_set_stream_delay_ms");
+        tuningSlot = FindTuningSlot(h, path);
         lib = h;
     }
 }

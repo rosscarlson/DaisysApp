@@ -51,7 +51,7 @@ public sealed class NoiseEngine : IDisposable
             {
                 mic = new FrameSource(micDevice, false, true, OnMic);
                 reference = new FrameSource(refDevice, !refIsInput, false, OnReference);
-                apm = new WebRtcApm(mic.Rate, reference.Rate, s.Noise, s.AutoGain);
+                apm = new WebRtcApm(mic.Rate, reference.Rate, s.Noise, s.AutoGain, s.KeepVoice);
                 cleaned = new float[apm.CaptureFrame];
                 outBuffer = new OutBuffer(mic.Rate);
                 output = new WasapiOut(outDevice, AudioClientShareMode.Shared, true, 20);

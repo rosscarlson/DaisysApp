@@ -84,6 +84,8 @@ The full list of what is waiting on the user to try or report, newest first, mov
   network (the knob wasn't on WiFi), Turn the knob the other way on the knob.
 - **4.32.0c (Music → Tracker's buzz):** the player read the way WASAPI reads it matches the instruments' sum exactly
   (the old one peaked at 7× full scale); not heard here. To try: the Sanborn song as it is, then the 4.32.0a list.
+- **4.34.0j (Audio → Noise → Keep my voice):** simulated only. To try with a friend, loud music or a game on the speakers:
+  Balanced, then Most, then Noise suppression Off: the voice whole, how much of the game is heard, also while silent.
 - **4.34.0e (Audio → Noise):** a one-sided mic at full level (measured live: +6 dB), Voicemeeter's outputs named by bus.
   To try: the mic's strip on B2 only, Noise's Microphone on *B2: VoiceMeeter Aux Output*: the strip's EQ heard in
   Discord, the game still taken out.

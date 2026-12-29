@@ -3,9 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
-**4.34.0j** (local)
+**4.34.0k** (local)
 - **Gaming → Devices:** the picture of what changed is in the order of the joystick numbers, on both sides. A device that
   moved in DirectInput's order has its place in it beside its name.
+
+**4.34.0j** (local)
+- **Audio → Noise: Keep my voice** (Off, **Balanced**, Most): your voice no longer cuts out when you talk over a loud
+  game or music. More of it lets more of the game through. Noise suppression Off keeps the voice best.
 
 **4.34.0i** (local)
 - **Gaming → ButtonBox:** a knob's settings have a **Reset Position** button beside its name: turn the real knob to

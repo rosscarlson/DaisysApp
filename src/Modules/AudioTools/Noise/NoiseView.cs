@@ -52,6 +52,10 @@ public sealed class NoiseView : UserControl
             T("Where the game plays (its sound is taken out of the mic)"));
         Row(T("Send to"), Devices(() => S.Output, v => S.Output = v, () => Choices(false, null)),
             T("A Voicemeeter virtual input routed only to a B bus, or a virtual cable: its output is Discord's microphone"));
+        var keep = Ui.Choice(new[] { (T("Off"), 0), (T("Balanced"), 1), (T("Most"), 2) }, Math.Clamp(S.KeepVoice, 0, 2),
+            v => { S.KeepVoice = v; tool.Restart(); }, 160);
+        keep.HorizontalAlignment = HorizontalAlignment.Left;
+        Row(T("Keep my voice"), keep, T("While you talk over a loud game: more keeps your voice whole and lets more of the game through"));
         var noise = Ui.Choice(new[] { (T("Off"), -1), (T("Low"), 0), (T("Moderate"), 1), (T("High"), 2), (T("Very high"), 3) }, S.Noise,
             v => { S.Noise = v; tool.Restart(); }, 160);
         noise.HorizontalAlignment = HorizontalAlignment.Left;
