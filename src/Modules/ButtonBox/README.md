@@ -15,7 +15,7 @@ The box's face is drawn as it's built, top to bottom:
 
 | Row | Controls | Inputs |
 |---|---|---|
-| Screen | 4 pages of widgets per profile (the System profile: Tools, then every input, lit) | |
+| Screen | 4 pages of widgets per profile (the System profile: Tools, then All inputs, Switches, Knobs) | |
 | 4 big holes | Pages 1–4, push buttons under the screen | Each shows its pages of the screen (pressed again: the next; twice quickly: the first; 4.33.0k); clicking one on the face lists its pages to edit |
 | 2 rows of 4 | Switches 1–8, momentary toggles that spring back to the middle | **Up**, **Down** |
 | 2 rows of 4 | Knobs 1–8, encoders that also press in | **Turn left**, **Turn right** (each click a short press), **Press** |
@@ -32,7 +32,7 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
    button** first: **Joystick** (1, 2…, as many as the box has) and **Button** (1–128). Anything else there is as in
    Button2Key.
 3. **Profiles** on the left: **New**, **Copy**, **Delete**, and the arrows (the order, here and on the knob; System
-   stays last). Picking
+   too). Picking
    one makes it the profile in use (the box and the knob change with it). Under them, the profile: **Profile** (its
    name, here and on the knob: typing a new one renames it), **Subtext** (the line under the name on the knob), its
    **Games** (program names, or **Select App**), and **All2Joy** beside it (click twice): every switch and knob a
@@ -42,15 +42,16 @@ Under each control: what each of its inputs does (**J1 B5** = joystick 1, button
    elsewhere; it stays on). Under them, its page on the round knob: click it for its icon. The tray menu lists the
    profiles too. **Export…** saves every profile and the box's settings (the knob's direction, brightness) to
    one .zip; **Import…** on another PC loads them (a profile of the same name replaced; that PC's ports kept).
-4. **System** (always there and always last; can't be renamed or deleted) is the box's own profile. **Page 1**
-   shows its **Tools** page: widgets like any page (the Brightness widget by default), and there its inputs do what's
+4. **System** (always there, anywhere in the list; can't be renamed or deleted) is the box's own profile. Its pages
+   are like any profile's; **page 1** is **Tools** (the Brightness widget by default). Its inputs do what's
    set in it (no joystick buttons): by default **knob 1** turns the screen's brightness (5 % a click) and its press
    turns the screen off / on, each said at the top right ("Brightness 55%"); **knob 2** does the same for the round
    knob's screen (Knob brightness widget beside it; off is its backlight off and the panel asleep; knob firmware 1.7,
    since 4.33.0f). Its box commands work even with the tab
-   in front. **Pages 2–4** show the box's inputs, lit while they're used, to check the box by: all of them, the
-   switches, the knobs (the inputs do nothing there). On the switches' or knobs' page, move a switch or turn a knob,
-   then press **knob 8**: it's inverted in the box itself (its own setting, the only one: firmware 2.5), so it reads
+   in front. **Pages 2–4** have the **All inputs**, **Switches** and **Knobs** widgets (4.34.0p; fixed pages before):
+   the box's inputs lit while they're used, to check the box by. They go on any page of any profile; while a page
+   with one is showing, the inputs do nothing else. On Switches or Knobs, move a switch or turn a knob, then press
+   **knob 8**: it's inverted in the box itself (its own setting, the only one: firmware 2.5), so it reads
    right in games and without the app too; inverted ones are marked INV.
 5. **Linked to another module** (4.33.0b): any module's shortcut window (the joystick button beside a SimEffects
    volume, say) takes a press on the box as itself while it listens, with **ButtonBox only** to ignore keys and other
@@ -122,6 +123,7 @@ right what's being pressed for 2 s (the binding's **Description**, or a linked s
 | iRacing: In-car adjustments (F8) | 2 × 2 | the car's settings that change on track (brake bias first, traction control, ABS, anti-roll bars…) |
 | Brightness | 1 × 1 | the screen's brightness (or Off), a bar, and what turns it (Tools; the System profile's Tools page has it) |
 | Knob brightness | 1 × 1 | the same for the round knob's screen (Tools; 4.33.0f) |
+| All inputs / Switches / Knobs | 2 × 2 | the box's inputs lit while held (red; cyan for a moment when a knob turns), inverted ones marked INV; a page showing one is for checking: the inputs do nothing else, knob 8 inverts (Tools; 4.34.0p) |
 | Star Citizen: Flight | 2 × 2 | a compass across the top, speed (m/s) and boost, altitude (sea level near a planet, else above the ground) and climb, hydrogen (left edge) and quantum fuel (right), master mode, gear, coupled, G |
 | Star Citizen: Shields & hull | 2 × 2 | the ship with its shields round it (one ring, front / back, or four quarters, each by how full), shields and hull %, the HIT / MISL / PROX / SHLD lights, decoys and noise |
 | Star Citizen: Systems | 2 × 2 | what's powered (power plant, engines, weapons, coolers, life support, gravity, sensors, shield generators and emitters), the ten warning lights (flashing as the game's), doors, lights, fuel |
@@ -154,18 +156,16 @@ shows its first.
 Without the app (nothing heard for 12 s) the box shows its own test screen: the last input (pressed or let go), what's
 held, and "Waiting for Daisy's App"; the knob shows an analog clock and ignores turns and presses until the app is back.
 
-A switch or knob reading the wrong way: in the System profile, its page (Button 3 or 4), move it, press knob 8. The
+A switch or knob reading the wrong way: on a page with the Switches or Knobs widget (the System profile's Button 3 or 4), move it, press knob 8. The
 box keeps which way each reads (firmware 2.5: every switch and knob is swapped as wired, and `tinv <n>` / `kinv <n>`
 swap one back), for games and the app alike; the app has no setting of its own for it (the Invert boxes went in
 4.32.0l).
 
-In the **System** profile the screen's first page is Tools (widgets), then 3 pages of inputs (with a strip of the 4
-pages' names along the bottom): every switch (up / down) and knob (turn right, press, turn left), then the switches
-alone, then the knobs alone, lit red while held (cyan for a moment when a knob turns).
+In the **System** profile the screen's first page is Tools, then pages with the All inputs, Switches and Knobs widgets:
+every switch (up / down) and knob (turn right, press, turn left), then the switches alone, then the knobs alone.
 
 Everything on it is drawn here in the knob's look (black, cyan and navy, red) and sent to the box as pictures; it
-keeps each page until it's switched off, and gets them again when the app finds it. The System pages go whole, with
-where their lights are (the box lights them itself).
+keeps each page until it's switched off, and gets them again when the app finds it.
 
 ### The round knob
 
@@ -292,10 +292,11 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | `KnobSync.cs` | The knob's pages (profiles, and the profile in use's functions) kept as the profiles are: drawn and sent only when they change; a page picked → the profile in use, a function → its action (`BoxEngine.Fire`); the firmware update |
 | `Firmware\knob.bin` | The knob's firmware (the ButtonBox repo's `firmware/knob`, built) |
 | `KnobLink.cs` | The knob's connection, USB or TCP (Core's `RetryGuard`); Search |
-| `TouchPage.cs` | The System profile's pages of inputs drawn (normal and lit, with their zones), and as runs |
-| `TouchSync.cs` | The screen's pages kept as the profile in use is: the System pages drawn and sent when they change; the page showing; the widget page to `LiveScreen`; what's pressed (Description, link, a box command done) to its header |
+| `TouchPage.cs` | The screen's sizes, pages' names, pictures as runs (the old pages of buttons) |
+| `TouchSync.cs` | The screen's pages kept as the profile in use is: the page showing (a checking page: an inputs widget on it); the widget page to `LiveScreen`; what's pressed (Description, link, a box command done) to its header |
 | `Widgets/LiveScreen.cs` | The widget page showing, live: each widget drawn on its own thread at its frame rate, only what changed packed and sent (`tblit`), a frame only once the box took the last; the tab's picture |
 | `Widgets/WidgetCatalog.cs` | Every widget (id, group, name, size) and a widget's place on the screen |
+| `Widgets/InputWidgets.cs` | All inputs, Switches, Knobs: the box's inputs lit (from the engine), the flips marked |
 | `Widgets/WidgetDraw.cs` | `LiveData` (the frame's figures), `LiveWidget`, and the look (`WDraw`: the knob's, dark: tile, title, `Panel`/`Lit` boxes, graph, bars, times) |
 | `Widgets/ScFeed.cs`, `Widgets/ScWidgets.cs` | Star Citizen's telemetry (HTTP/2 gRPC by hand, the frame decoded with a small protobuf reader; the passphrase found in the game's files) and its widgets (4.33.0h) |
 | `Widgets/IRacingWidgets.cs` | iRacing's dash and a widget for each of its black boxes (F1–F8), from `SimReading.Vars` (iRacing's own variables, passed on by SimEffects; 4.33.0n) |

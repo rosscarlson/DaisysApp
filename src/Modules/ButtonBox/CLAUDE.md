@@ -2,7 +2,7 @@
 
 Read only when working in this folder. Keep it short.
 
-## Where things stand (2026-12-25)
+## Where things stand (2026-12-29)
 
 - **The box:** the user's ESP32-S3 button box (hardware, firmware, wiring: `D:\OneDrive\Code\Windows\ButtonBox`).
   Firmware `firmware/buttonbox` there (TinyUSB, PID 0x8271), the round knob's `firmware/knob` (CrowPanel, on USB;
@@ -73,11 +73,11 @@ Read only when working in this folder. Keep it short.
 - **DaisysDev testing:** `%TEMP%\bbtest\uia.ps1` (-Path, -Click, -Shot), `scripts/mouse.ps1 X Y` and
   `scripts/drag.ps1` for real clicks (the face's push buttons ignore UIA; a notice banner shifts the layout ~65 px).
   Copy the built module dll/pdb into `%TEMP%\DaisysDev\modules\ButtonBox`; the window takes ~25 s to appear.
-- **Screen fully off:** needs the panel's LED on GPIO 44 (the user rewires, then says). Then firmware: backlight 0 +
-  DISPOFF/SLPIN (0x28/0x10) on `screen off`, SLPOUT/DISPON on `screen on`.
+- **Screen fully off:** needs the LED on GPIO 44 (see the ButtonBox folder's notes).
 
 ## Next
 
+- 4.34.0p on the box: the inputs widgets light on presses/turns, knob 8 inverts, inputs idle on a checking page.
 - Box plugged in: flash firmware 2.6, watch a live page, try `spi 20` / `27`; try 4.33.0k's presses (again, twice
   quickly), removing a page, Next/Previous across pages.
 - Star Citizen: the user tries the widgets in the game; check the attributes.xml passphrase find.
