@@ -3,6 +3,16 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1f** (local)
+- **AI → DI is a session you talk to:** it keeps what you've told it (also after closing and opening DI) until you say
+  "**new session**"; "**compact**" compacts it and "**stop**" stops it. It no longer assumes you're in a game. It has the tools a tab
+  has, and asks before using any but the web: click Allow or say yes or no.
+- **The whiteboard is the conversation**, as a chat: what you said, and each answer in full under the sentence that was read out, with
+  tables and lists to select and copy (Copy: the selection or the last reply; right-click: a line, link, picture or reply).
+  Under it, what DI is doing, and a box to type or paste text and pictures in.
+- **While it listens (DI and 🎤), every other sound on the PC is muted**, and comes back as you stop.
+- **The widget is only the flower**, smaller, with no words on it. Amber means it's asking you something.
+
 **4.35.1e** (local)
 - **AI → DI and 🎤 understand you:** what you say is now turned into text by a modern speech model (NVIDIA's Parakeet) instead
   of Windows' old dictation. It still runs on this PC, so nothing you say is uploaded. It's downloaded once, the first time DI is

@@ -314,7 +314,18 @@ internal sealed class UserBubble : Border, ILooked
         var face = new Typeface(Look.Font, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         foreach (var line in text.Replace("\r\n", "\n").Split('\n'))
             widest = Math.Max(widest, new FormattedText(line, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, Look.Size, Brushes.Black, 1.0).WidthIncludingTrailingWhitespace);
-        box.Width = Math.Min(widest * 1.04 + 12, Math.Max(80, MaxWidth - Padding.Left - Padding.Right));
+        natural = Math.Min(widest * 1.04 + 12, Math.Max(80, MaxWidth - Padding.Left - Padding.Right));
+        box.Width = natural;
+    }
+
+    private double natural;
+
+    /// <summary>Narrower than its longest line where there isn't the room (DI's whiteboard).</summary>
+    protected override Size MeasureOverride(Size constraint)
+    {
+        double width = Math.Min(natural, Math.Max(40, constraint.Width - Padding.Left - Padding.Right));
+        if (Math.Abs(box.Width - width) > 0.5) box.Width = width;
+        return base.MeasureOverride(constraint);
     }
 }
 

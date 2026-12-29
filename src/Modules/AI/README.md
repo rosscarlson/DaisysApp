@@ -317,7 +317,7 @@ Each tab is a session with one AI.
   busy). Talking stops anything being said. **Hold to talk** in Settings → AI sets a key or a controller button that does
   the same from any program, for the session showing in the AI tab. The keyboard or a screen reader's click starts it,
   and a second one ends it. It records from the app's input (Settings → General → Audio; Windows' default microphone
-  unless one's picked there). If nothing is heard, nothing is sent; if there was no sound at all, a line names the microphone.
+  unless one's picked there), with every other sound on the PC muted until you let go. If nothing is heard, nothing is sent; if there was no sound at all, a line names the microphone.
   **The words are sent as heard, with no chance to fix them**: for something that matters, type it.
 - **The speech model** (`SpeechModel.cs`, since 4.35.1e; 🎤's and [DI](#di)'s) is NVIDIA's Parakeet TDT 0.6B v2, on this PC:
   no sound is uploaded, only the text goes to the AI. It's downloaded once, the first time it's needed (660 MB, into
@@ -558,35 +558,41 @@ runs. The question sound isn't speech and has its own switch; a session on anoth
 
 ## DI
 
-Since 4.35.1c (`Di/`). **DI** ("Daisy's Intelligence") is an assistant to talk to over whatever you're doing, a game
-say: a crystal daisy on the desktop, and a whiteboard it shows things on. The **🌼** button (between 🗜 and Search)
-opens and closes it; it never opens by itself.
+Since 4.35.1c (`Di/`). **DI** ("Daisy's Intelligence") is a session you talk to, over whatever you're doing: a crystal
+daisy on the desktop to click, answers read aloud, and a whiteboard with the whole conversation. The **🌼** button (between
+🗜 and Search) opens and closes it; it never opens by itself.
 
-- **Click anywhere on it** to talk (the flower opens wide and follows your voice), and again to stop: what you said is
-  asked, the answer is read out in a sentence or two, and anything worth seeing goes on the whiteboard. Clicking while
-  it speaks or works stops the voice and listens again. Listening for 2 minutes stops by itself, and nothing is sent.
-- **It's a widget** like the app's others: right-click it to move, stretch, set **Background** (none to start with),
-  **On top** or **Click through** (then only its shortcuts talk to it). Wide, its words are beside the flower; tall, under
-  it. It never takes the focus. The flower's shape and colour say what it's doing: green and open listening, a violet bud
-  working out what you said, violet waves thinking, an orange pinwheel searching the web, blue answering and speaking,
-  red and drooping when something went wrong, clear and still at rest.
-- **The gear** (bottom right, while the pointer is over it) sets its shortcuts, keys or controller buttons: **Talk /
-  Mute** (one button for both), **Push to Talk**, **Push to Mute**, and **Show / Hide Whiteboard**; **Whiteboard** there
-  opens it too. They're in Settings → Shortcuts as well, and work only while DI is open.
-- **The AI** is that of the session showing when you open it: its AI, Claude account and model, in a conversation of DI's
-  own that lasts until DI is closed (a session on another PC: this PC's Claude Code). Claude Code runs with a light
-  effort and only its web search, so nothing DI is told or finds can touch this PC; other AIs are refused whatever they'd ask
-  about. Antigravity has its own web search; the module's own agent (Gemini by API key, OpenAI, Ollama…) has none, so those answer
-  from what they know. It's told which program is in front (its file name), to know which game you mean.
-- **The whiteboard** is a small window like the Notepad's: text with formatting, tables, links (Ctrl+click opens one) and pictures (up to 15 MB,
-  from https addresses). It opens by itself when there's something new, without taking the focus. You can write on it and
-  paste into it, pictures too; what you changed goes with your next question ("add X to that"). **Copy** copies the selection or
-  everything as plain text; right-click for **Copy Line** (without its bullet), **Copy Link** and **Copy Picture**. **‹ ›** go
-  through the earlier answers (the last 30, until DI is closed).
-- **Speech** is understood on this PC, as [🎤](#sessions)'s is, by the same speech model (the widget counts its download the
-  first time). While it listens it shows the microphone it's using (Settings → General → Audio → Input changes it), then
-  what it heard; DI is told that names may be misheard. The voice is Settings → AI's; with 🔇 on, the answer only
-  shows.
+- **Click the flower** to talk (it opens wide and follows your voice), and again to stop: what you said is asked, the answer
+  is read out in a sentence or two, and all of it is on the whiteboard. Clicking while it speaks or works stops the voice and
+  listens again. Listening for 2 minutes stops by itself, and nothing is sent.
+- **The session** goes on, as a tab's does: tell it what you're doing and it keeps to that until you say otherwise, also after
+  DI is closed and opened again. It uses the AI, Claude account and model of the session showing when you open it (one on another PC: this
+  PC's Claude Code; another AI than last time starts a new session), in an empty folder of its own, with a light effort.
+- **Say, on its own:** "**new session**" (or "start a new session. Today we're…": the rest is asked in it), "**compact**",
+  "**stop**" or "never mind". **New Session** and **Compact** are on the whiteboard too.
+- **Its tools** are a tab's (files, commands, your MCP servers; no agents of its own, so it's quick), and it asks before using one, whatever *Allow everything*
+  says, since a word can be misheard: aloud, and on the whiteboard with **Allow**, **Allow all this session** and **Deny**. Click
+  one, or talk: "yes", "no", or what you'd like instead. Only the web needs no OK, and once the session has used
+  something else, opening a page does too and new pictures come as links (an address could carry something of yours away).
+- **The whiteboard** is the conversation as a chat: what you said and each full answer, with tables, lists, links and
+  pictures (up to 15 MB, from https addresses). Select and copy as anywhere; **Copy** takes the selection or the last reply, as formatted and
+  plain text; right-click for **Copy Line** (without its bullet), **Copy Link**, **Copy Picture** or **Copy Reply**. The line under it
+  says what DI is doing, for how long, and which microphone it hears. In the box below, write or paste text and pictures (Ctrl+Enter
+  sends). It opens by itself for the first answer, one with more than was read out, a question or a problem, without
+  taking the focus.
+- **It's a widget** like the app's others: right-click it to move, stretch, set **Background** (none to start with), **On top**
+  or **Click through** (then only its shortcuts talk to it). It never takes the focus. Its shape and colour say what it's doing: green
+  and open listening, a violet bud working out what you said, violet waves thinking, an orange pinwheel searching the web, blue
+  answering and speaking, amber asking you something, red and drooping when something went wrong, clear and still at rest.
+- **While the pointer is over it**, the button at the bottom left opens the whiteboard and the gear at the right sets its shortcuts, keys or
+  controller buttons: **Talk / Mute** (one button for both), **Push to Talk**, **Push to Mute**, and **Show / Hide
+  Whiteboard**. They're in Settings → Shortcuts as well, and work only while DI is open.
+- **Every other sound is muted while it listens** (`Quiet.cs`; 🎤 too), so the microphone hears only you: every program's, on
+  every output, as Windows' volume mixer does it. It comes back as you stop; what you'd muted yourself stays muted. Should the app end in the
+  middle, it's put right the next time it starts. Sound that doesn't go through Windows' mixer (ASIO, exclusive mode) isn't muted.
+- **Speech** is understood on this PC, as [🎤](#sessions)'s is, by the same speech model (the whiteboard counts its download the
+  first time), from Settings → General → Audio → Input; DI is told that names may be misheard. The voice is Settings → AI's;
+  with 🔇 on, the answer only shows.
 
 ## Your plan's usage
 
@@ -831,10 +837,11 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 | `Voice.cs` | The voice: Windows' voices listed, text spoken one after another, a reply made fit to read out, the line the sessions are told |
 | `Attachments.cs` | Files dropped on the box: the line and the paths the AI gets, sent to another PC and kept there |
 | `Di/DiWidget.cs` | [DI](#di): opened and closed (`Di`), its settings and shortcuts, the widget's face (`DiFace`) |
-| `Di/DiAssistant.cs` | DI's talk: listening, its own conversation with the AI, what it's told, the answer split into what's said and what's on the board |
+| `Di/DiAssistant.cs` | DI's talk: listening, what's an order to DI itself (new session, compact, stop, yes, no), its session with the AI, what it's told, permissions, the answer split into what's said and what's shown |
 | `Di/DiFlower.cs` | The crystal daisy, drawn and moved by what DI is doing |
-| `Di/DiBoard.cs` | The whiteboard: its pages, pictures, copying, its window |
+| `Di/DiBoard.cs` | The whiteboard: the conversation as a chat, pictures, copying, the box, its window |
 | `Dictation.cs` | Hold to talk (and DI): the app's input recorded (Core's `AppAudio`), its level and name, then recognized by the speech model, or by Windows (System.Speech dictation) when it isn't in English |
+| `Quiet.cs` | Every other sound muted while the app listens, and put back |
 | `SpeechModel.cs` | The speech model: its download, and its process (`SpeechTask`, a second copy of the app, over a pipe), loaded when needed and ended when unused |
 | `RequestLog.cs` | REQUESTS.md: each request sent appended by the app, under the day's date |
 | `SaidWindow.cs` | Everything I've said: this session's and the project's messages, with Ctrl+F find |

@@ -51,12 +51,15 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
   the host, stripped by `WithoutBrief`; the app reads `result` out (`speakReply`), not `--say`. A mic opening cost
   1.6 s of UI in `AudioLevelsView.Refresh` with Voicemeeter: filtered in `DeviceService`. Fixture: DaisysDev,
   `TalkKey` F24, `VoiceMuted`, `keybd_event` 0x87 (it really sends what the mic hears).
-- **DI (4.35.1c, asked 2026-12-29: a very brief talking helper over games, a crystal daisy, click = talk / mute):** `Di/`. Its own Claude process (`ClaudeProcess.Start`'s `more`: `--tools
-  WebSearch,WebFetch --strict-mcp-config --disable-slash-commands --effort low`; ~9–11 s with a search), folder
-  `%LOCALAPPDATA%\DaisysApp\DI`. The answer is `sentence <board>Markdown</board>` (any AI can write it), said as soon as `<board>`
-  streams in; `Split` enforces brevity whatever the AI writes. No Read tool on purpose: it reads web pages and loads
-  pictures by address, so local files would be a way out. The widget is pre-sized (`Di.Place`), else Core makes a new one
-  click-through. Board pictures are files: WPF's undo throws on a decoded one.
+- **DI (4.35.1c; the user, 2026-12-29: "nearly identical to a tab, just verbally", over anything, not only games):** `Di/`. Since
+  4.35.1f a real session (`DiSettings.Session`, resumed; a tab's tools and MCP servers, `--effort low`, no `Agent`: with it, web pages went through agents, 48–75 s against ~20), folder
+  `%LOCALAPPDATA%\DaisysApp\DI`; the widget only the flower ("I don't need to see text in the widget"), the whiteboard a chat (My prompts'
+  controls). Answer: `sentence <board>Markdown</board>`, said as `<board>` streams in; `Split` keeps it short. It never follows Allow
+  everything (misheard words). `Touched` (a tool but the web used): WebFetch asks and pictures aren't fetched, else an address could
+  carry data out. `OrderIn` matches a whole utterance only. The widget is pre-sized (`Di.Place`), else Core makes it click-through.
+  Harness `%TEMP%\da-di-probe\diharness` (each argument is something said; REOPEN).
+- **Quiet (4.35.1f; the user: "ALL other sound should be muted automatically" while listening):** per session, not per device: a device's
+  mute could take Voicemeeter's microphone with it. `AiMuted.json` = still to unmute (Windows keeps a program's mute).
 - **Speech model (4.35.1e; the user: Windows' dictation "AWFUL", never got "can you hear me"; Claude takes no audio):** Parakeet
   v2 int8 through sherpa-onnx in `SpeechTask` (named pipe, `ModuleTasks`): all test phrases right, clean, at 10 dB of noise
   and at -46 dB, ~0.4 s; Whisper small.en as good but ~3 s. Own process: Music has another ONNX Runtime, System32 an older
@@ -92,6 +95,6 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
 - Antigravity: Providers' Install, Sign in, Fetch, a Workspace account untried; maybe an account picker, plan usage.
 - A per-session Keep session notes switch (the setting is global).
 - Daisy's App Mobile: handle `daisy_name` (3.16.2), send `compact_after_release`/`brief_replies` on `new` (3.16.5).
-- DI: a picture of the screen with the question ("where do I get *this*"), off by default.
+- DI: a picture of the screen with a question ("what is *this*"), off by default.
 - Not started: a block above "Claude Account" listing active sessions on every remote PC (needs a server op listing
   running sessions, asked of each of `RemoteSettings.Pcs`).

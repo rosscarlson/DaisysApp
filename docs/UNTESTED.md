@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.35.1f (DI as a session):** the flower alone, smaller; tell it what you're doing, ask a short question, then one that needs a table →
+  the sentence aloud, the table on the whiteboard, copied into Excel or Word; "compact"; "start a new session"; close DI and open it: the
+  conversation is back; ask for something on the PC → amber, "yes". Checked with typed words against Claude (muted) and in a copy of the app;
+  not by voice, nor muting Star Citizen while it listens (tested with a tone), not with Antigravity or an API provider, nor in the Light theme.
 - **4.35.1e (the speech model):** open DI: it counts the download once (660 MB), then Ready; click, "can you hear me", click →
   the right words beside the flower. While it listens it names the microphone: is it yours? If words are still wrong, the AI log's
   `Dictation:` line has the microphone and level. Checked with synthesised voices (clean, noisy, very quiet), not with a person's voice.

@@ -1,9 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using DaisysApp.Shared.Hotkeys;
 using DaisysApp.Shared.Widgets;
 
@@ -29,6 +27,14 @@ public sealed class DiSettings : IWidgetPlace
     /// <summary>The whiteboard's window: left, top, width, height.</summary>
     public double[]? BoardBounds { get; set; }
     public bool BoardTopmost { get; set; } = true;
+
+    /// <summary>The widget is only the flower (since 4.35.1f): a size from before, with room for words, isn't kept.</summary>
+    public bool OnlyFlower { get; set; }
+
+    /// <summary>DI's session, carried on when it's opened again (until "new session").</summary>
+    public SessionInfo? Session { get; set; }
+    /// <summary>That session has used more than the web: it may know things of yours, so pages and pictures aren't fetched without asking.</summary>
+    public bool Touched { get; set; }
 }
 
 /// <summary>
@@ -41,6 +47,7 @@ internal sealed class Di
     private readonly Func<string?> findExe;
     private readonly PlanUsage usage;
     private readonly Hotkey[] hotkeys;
+    private const double Side = 110;
     private Widget? widget;
     private DiAssistant? assistant;
     private DiBoard? board;
@@ -75,18 +82,15 @@ internal sealed class Di
     public void Open(SessionInfo? like)
     {
         if (widget != null) return;
-        assistant = new DiAssistant(settings, findExe, usage, like);
         board = new DiBoard(settings);
-        assistant.Board += board.Write;
-        assistant.BoardEdits = board.TakeEdits;
+        assistant = new DiAssistant(settings, findExe, usage, like, board);
         Place();
-        var w = new Widget(settings.Di, settings.Save, Close, card: false, firstSize: new Size(400, 150)) { Title = "DI", MinWidth = 90 };
+        var w = new Widget(settings.Di, settings.Save, Close, card: false, firstSize: new Size(Side, Side)) { Title = "DI", MinWidth = 60, MinHeight = 60 };
         var face = new DiFace(assistant, w);
+        face.Whiteboard += () => board?.Open(activate: true);
         face.Settings += () =>
         {
             var keys = new HotkeyWindow("DI", hotkeys, w);
-            keys.Extra.Children.Add(Ui.Button(T("Whiteboard"), () => board?.Open(activate: true)));
-            ((Button)keys.Extra.Children[0]).HorizontalAlignment = HorizontalAlignment.Left;
             keys.ShowDialog();
         };
         w.Body = face;
@@ -122,73 +126,74 @@ internal sealed class Di
         var d = settings.Di;
         double left = SystemParameters.VirtualScreenLeft, top = SystemParameters.VirtualScreenTop;
         double scale = Application.Current.MainWindow is { } main ? VisualTreeHelper.GetDpi(main).DpiScaleX : 1;
+        if (!d.OnlyFlower)
+        {
+            d.OnlyFlower = true;
+            if (d.Width > 0)
+            {
+                int side = (int)(Side * scale);
+                d.Y += (d.Height - side) / 2;
+                (d.Width, d.Height) = (side, side);
+            }
+        }
         bool seen = d.Width > 0 && d.X + d.Width / 2 > left * scale && d.X + d.Width / 2 < (left + SystemParameters.VirtualScreenWidth) * scale
             && d.Y + d.Height / 2 > top * scale && d.Y + d.Height / 2 < (top + SystemParameters.VirtualScreenHeight) * scale;
         if (seen) return;
-        if (d.Width <= 0) (d.Width, d.Height, d.ClickThrough) = ((int)(400 * scale), (int)(150 * scale), false);
+        if (d.Width <= 0) (d.Width, d.Height, d.ClickThrough) = ((int)(Side * scale), (int)(Side * scale), false);
         d.X = (int)(SystemParameters.WorkArea.Right * scale) - d.Width - (int)(40 * scale);
         d.Y = (int)(SystemParameters.WorkArea.Top * scale) + (int)(40 * scale);
     }
 }
 
 /// <summary>
-/// What the widget shows: the crystal daisy and, beside it (below it in a tall one), what it's doing, for how long, and
-/// the words heard or said. A click anywhere listens, the next one stops; the gear shows at the bottom right while the
-/// pointer is over it.
+/// What the widget shows: only the crystal daisy (what it's doing is in its shape and colour; the words are on the
+/// whiteboard). A click anywhere listens, the next one stops; the gear and the whiteboard's button show at the bottom
+/// while the pointer is over it.
 /// </summary>
 internal sealed class DiFace : Grid
 {
     private readonly DiAssistant assistant;
     private readonly Widget widget;
     private readonly DiFlower flower = new();
-    private readonly TextBlock doing = new() { FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock caption = new() { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly StackPanel words = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly Border glass = new() { CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1) };
-    private readonly Button gear;
+    private readonly Button gear, board;
 
-    /// <summary>The gear was clicked.</summary>
-    public event Action? Settings;
+    /// <summary>The gear, or the whiteboard's button, was clicked.</summary>
+    public event Action? Settings, Whiteboard;
 
     public DiFace(DiAssistant assistant, Widget widget)
     {
         this.assistant = assistant;
         this.widget = widget;
         flower.Loudness = () => assistant.Loudness;
-        // (white with a dark edge: it reads over anything, in either theme)
-        words.Children.Add(doing);
-        words.Children.Add(caption);
-        words.Effect = new DropShadowEffect { ShadowDepth = 0, BlurRadius = 6, Opacity = 1, Color = Color.FromRgb(6, 12, 28) };
-        caption.Foreground = Ui.Brush("#F2F8FF");
         // the Background slider's: dark glass (none to start with)
         glass.Background = Frozen(new LinearGradientBrush(Color.FromRgb(0x1B, 0x27, 0x3D), Color.FromRgb(0x0B, 0x10, 0x1E), 60));
         glass.BorderBrush = Frozen(new LinearGradientBrush(Color.FromArgb(0xC0, 255, 255, 255), Color.FromArgb(0x28, 255, 255, 255), 60));
-        var gearIcon = Ui.Icon("\uE713", 12);
-        gearIcon.Foreground = Brushes.White;
-        gear = new Button
+        Button Small(string glyph, string name, HorizontalAlignment side, Action click)
         {
-            Content = gearIcon, Padding = new Thickness(4), MinWidth = 0, MinHeight = 0, Background = Ui.Brush("#90101828"), BorderBrush = Ui.Brush("#60FFFFFF"),
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 6, 6), ToolTip = T("Shortcuts"), Visibility = Visibility.Hidden, Focusable = false,
-        };
-        AutomationProperties.SetName(gear, T("Shortcuts"));
-        gear.Click += (_, _) => Settings?.Invoke();
-
-        ColumnDefinitions.Add(new ColumnDefinition());
-        ColumnDefinitions.Add(new ColumnDefinition());
-        RowDefinitions.Add(new RowDefinition());
-        RowDefinitions.Add(new RowDefinition());
-        foreach (var e in new UIElement[] { glass, gear }) { SetColumnSpan(e, 2); SetRowSpan(e, 2); }
+            var icon = Ui.Icon(glyph, 11);
+            icon.Foreground = Brushes.White;
+            var b = new Button
+            {
+                Content = icon, Padding = new Thickness(4), MinWidth = 0, MinHeight = 0, Background = Ui.Brush("#90101828"), BorderBrush = Ui.Brush("#60FFFFFF"),
+                HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2), ToolTip = name, Visibility = Visibility.Hidden, Focusable = false,
+            };
+            AutomationProperties.SetName(b, name);
+            b.Click += (_, _) => click();
+            return b;
+        }
+        gear = Small("\uE713", T("Shortcuts"), HorizontalAlignment.Right, () => Settings?.Invoke());
+        board = Small("\uE8BD", T("Whiteboard"), HorizontalAlignment.Left, () => Whiteboard?.Invoke());
         Children.Add(glass);
         Children.Add(flower);
-        Children.Add(words);
+        Children.Add(board);
         Children.Add(gear);
-        SizeChanged += (_, _) => Fit();
 
         // (on the window: its barely-there background catches clicks where nothing is drawn)
         widget.MouseLeftButtonDown += (_, e) => { if (widget.Editing) return; e.Handled = true; assistant.Toggle(); };
-        widget.MouseEnter += (_, _) => ShowGear();
-        widget.MouseLeave += (_, _) => ShowGear();
-        widget.EditingChanged += ShowGear;
+        widget.MouseEnter += (_, _) => ShowButtons();
+        widget.MouseLeave += (_, _) => ShowButtons();
+        widget.EditingChanged += ShowButtons;
         widget.BackgroundChanged += ShowGlass;
         assistant.Changed += Show;
         ShowGlass();
@@ -199,39 +204,11 @@ internal sealed class DiFace : Grid
 
     private void ShowGlass() => glass.Opacity = widget.BackgroundOpacity;
 
-    private void ShowGear() => gear.Visibility = widget.IsMouseOver && !widget.Editing ? Visibility.Visible : Visibility.Hidden;
+    private void ShowButtons() => gear.Visibility = board.Visibility = widget.IsMouseOver && !widget.Editing ? Visibility.Visible : Visibility.Hidden;
 
     private void Show()
     {
         flower.State = assistant.State;
-        string clock = assistant.Clock;
-        doing.Text = clock.Length > 0 ? assistant.Doing + "  " + clock : assistant.Doing;
-        doing.Foreground = Ui.Brush(DiFlower.ColourOf(assistant.State));
-        caption.Text = assistant.Caption;
-        caption.Visibility = caption.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetName(widget, $"DI: {doing.Text}{(caption.Text.Length > 0 ? ": " + caption.Text : "")}");
-    }
-
-    /// <summary>Wide: the words at the flower's right, as the dashboard's status is; tall: under it. Their size follows the widget's.</summary>
-    private void Fit()
-    {
-        double w = ActualWidth, h = ActualHeight;
-        if (w < 1 || h < 1) return;
-        bool wide = w > h * 1.4;
-        double side = wide ? h : Math.Min(w, h * 0.68), size = Math.Clamp(Math.Min(side * 0.1, w * 0.072), 11, 26);
-        ColumnDefinitions[0].Width = wide ? new GridLength(side) : new GridLength(1, GridUnitType.Star);
-        ColumnDefinitions[1].Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        RowDefinitions[0].Height = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(side);
-        RowDefinitions[1].Height = wide ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        SetColumn(words, wide ? 1 : 0);
-        SetRow(words, wide ? 0 : 1);
-        words.VerticalAlignment = wide ? VerticalAlignment.Center : VerticalAlignment.Top;
-        words.Margin = wide ? new Thickness(4, 6, 12, 6) : new Thickness(8, 0, 8, 4);
-        doing.TextAlignment = caption.TextAlignment = wide ? TextAlignment.Left : TextAlignment.Center;
-        doing.FontSize = size * 1.1;
-        caption.FontSize = size;
-        caption.LineHeight = size * 1.3;
-        double room = (wide ? h : h - side) - size * 1.6 - 12;
-        caption.MaxHeight = Math.Max(caption.LineHeight, Math.Floor(room / caption.LineHeight) * caption.LineHeight);
+        AutomationProperties.SetName(widget, "DI: " + assistant.Status);
     }
 }

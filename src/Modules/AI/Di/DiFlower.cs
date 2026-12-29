@@ -6,13 +6,13 @@ using System.Windows.Threading;
 namespace DaisysApp.Applets.AI;
 
 /// <summary>What DI is doing.</summary>
-internal enum DiState { Ready, Listening, Hearing, Thinking, Searching, Answering, Speaking, Error }
+internal enum DiState { Ready, Listening, Hearing, Thinking, Searching, Answering, Speaking, Asking, Error }
 
 /// <summary>
 /// DI's daisy: two rings of clear crystal petals round a cut gem, drawn over whatever is behind it. What it's doing moves
 /// it: at rest it's still (and costs nothing: its timer stops); listening it opens wide and follows your voice; working
 /// out what you said it closes to a bud; thinking its petals stretch and bend in waves; searching it spins as a pinwheel;
-/// speaking it ripples; a problem makes it droop. It eases from one to the next.
+/// speaking it ripples; asking you something it breathes, amber; a problem makes it droop. It eases from one to the next.
 /// </summary>
 internal sealed class DiFlower : FrameworkElement
 {
@@ -40,13 +40,14 @@ internal sealed class DiFlower : FrameworkElement
             + Math.Abs(Stretch - b.Stretch) + Math.Abs(Sway - b.Sway) + Math.Abs(Spin - b.Spin) + Math.Abs(Tint - b.Tint) < 0.01;
     }
 
-    /// <summary>A state's colour (the status text's too).</summary>
+    /// <summary>A state's colour (its glow, gem and petals).</summary>
     public static Color ColourOf(DiState s) => s switch
     {
         DiState.Listening => Color.FromRgb(0x4A, 0xE3, 0xA8),
         DiState.Hearing or DiState.Thinking => Color.FromRgb(0xA9, 0x7C, 0xFF),
         DiState.Searching => Color.FromRgb(0xFF, 0xA2, 0x5A),
         DiState.Answering or DiState.Speaking => Color.FromRgb(0x5C, 0xC8, 0xFF),
+        DiState.Asking => Color.FromRgb(0xFF, 0xD2, 0x4A),
         DiState.Error => Color.FromRgb(0xFF, 0x6B, 0x66),
         _ => Color.FromRgb(0xCF, 0xE6, 0xFF),
     };
@@ -64,6 +65,7 @@ internal sealed class DiFlower : FrameworkElement
             DiState.Searching => With(0.86, 0.9, bend: 0.30, stretch: 0.08, sway: 0.05, spin: 1.7, pace: 3.4),
             DiState.Answering => With(0.90, 1.05, bend: 0.04, stretch: 0.10, sway: 0.06, spin: 0.2, pace: 4),
             DiState.Speaking => With(0.90, 1.08, stretch: 0.10, pace: 7),
+            DiState.Asking => With(0.88, 1.1, stretch: 0.07, pace: 2.5),
             DiState.Error => With(0.80, 0.85, droop: 0.30),
             _ => With(0.88, 1.0, tint: 0.35),
         };

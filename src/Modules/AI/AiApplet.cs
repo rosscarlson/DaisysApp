@@ -41,6 +41,7 @@ public sealed class AiApplet : IApplet
     public void Start()
     {
         usage.Start();
+        Quiet.Recover();
         // "DaisysApp.exe --say text": a session speaking to you
         Voice.Muted = settings.VoiceMuted;
         Speech.Say = text =>

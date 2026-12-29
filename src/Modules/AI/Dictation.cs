@@ -41,6 +41,7 @@ public sealed class Dictation : IDisposable
         Task.Run(() => Device = Microphone());
         var r = Shared.Audio.AppAudio.Record(Rate, 1);
         recording = r;
+        Quiet.Begin();
         reading = Task.Run(() =>
         {
             var sound = new MemoryStream();
@@ -67,6 +68,7 @@ public sealed class Dictation : IDisposable
         byte[] heard = await reader;
         r.Dispose();
         recording = null;
+        await Quiet.End();
         // (what the microphone gave: the first thing to know when the words are wrong)
         int peak = 0;
         double sum = 0;
@@ -128,7 +130,10 @@ public sealed class Dictation : IDisposable
 
     public void Dispose()
     {
-        recording?.Dispose();
+        if (recording == null) return;
+        recording.Dispose();
         recording = null;
+        // (waited for: the app may be closing)
+        Quiet.End().Wait(2000);
     }
 }

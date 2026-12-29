@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Threading;
@@ -8,92 +9,141 @@ using System.Windows.Threading;
 namespace DaisysApp.Applets.AI;
 
 /// <summary>
-/// DI's side of the talk: your question recorded and recognized (Dictation), asked of an AI in a conversation of its own
-/// (the AI, account and model of the session that was showing when DI was opened), its answer read out and, what's worth
-/// seeing, handed on for the whiteboard. An answer is "a sentence to say &lt;board&gt;Markdown&lt;/board&gt;": any AI can write
-/// that, so it needs no tools of the app's. It can only look things up on the web: nothing it's told, or finds, can touch
-/// this PC. All on the UI thread.
+/// DI's side of the talk: a session as a tab's is, spoken to. What you say (Dictation) is a command of its own ("new
+/// session", "compact", "stop", yes or no to a question) or is asked of the AI; the answer's first part is read out and
+/// all of it shown on the whiteboard: "a sentence to say &lt;board&gt;Markdown&lt;/board&gt;", which any AI can write. The
+/// session carries on until a new one is asked for, also when DI is closed and opened again. It uses the AI, account and
+/// model of the session that was showing when DI was opened, with that AI's usual tools; it always asks before using one
+/// that isn't the web, whatever Allow everything says (a word can be misheard). All on the UI thread.
 /// </summary>
 internal sealed class DiAssistant : IDisposable
 {
     /// <summary>Listening stops by itself after this (a click that wasn't meant), and what was heard isn't sent.</summary>
     private static readonly TimeSpan LongestListen = TimeSpan.FromMinutes(2);
-    private const int MostSpoken = 220;
+    private const int MostSpoken = 220, MostHistory = 60;
 
     private const string Prompt =
-        "You are DI, the user's desktop assistant. They talk to you while they play a game or do something else, so every reply is VERY brief. " +
-        "A reply is, first, what is read aloud to them: one short plain sentence that answers the question, with no Markdown, links, lists or symbols. " +
-        "Then, only if something is worth seeing or copying (names, places, steps, numbers, a list, a link, a picture), a whiteboard they can copy from: " +
-        "<board>short Markdown, about 12 lines at most, no introduction</board>. A picture there is ![name](https address of the image file itself), and only one you found. " +
-        "The board replaces the one before it: to change or add to that one, write all of it again. Write nothing between steps and nothing after the board. " +
-        "Their words come from a speech recognizer and can be misheard, names above all: take the likeliest meaning, given the program they are in. " +
-        "If you can't tell what they meant, ask in one short sentence. Look things up on the web when the answer could have changed (games get patched); one or two searches, then answer. Don't use other tools.";
+        "You are DI, an assistant the user talks to aloud, in a session that goes on until they start a new one. It can be about anything: work, code, the house, a game, a trip. " +
+        "What they've said they are doing is the context for everything after it, until they say they're on to something else. If they haven't said, don't assume a subject, and never bring up one yourself. " +
+        "Every reply has up to two parts. First, what is read aloud: one short plain sentence (two at most) that answers the question, with no Markdown, links, lists or symbols. " +
+        "Then, only when what they asked needs more than that sentence (steps, a list, a table, code, numbers, links, an explanation, a comparison), the full answer for the window they read and copy from: " +
+        "<board>Markdown</board>. Make it complete for what they asked and nothing beyond it, easy to copy from (tables and lists where they fit), with no introduction and without repeating the sentence. No board for a simple question, or when they are only telling you something. " +
+        "A picture there is ![name](https address of the image file itself) on a line of its own, and only one you found. Write nothing between steps and nothing after the board. " +
+        "Their words come from a speech recognizer and can be misheard, names above all: take the likeliest meaning in the context so far. If you can't tell what they meant, ask in one short sentence. " +
+        "Look things up on the web when the answer could have changed, with WebSearch and WebFetch (they need no approval), never with a command. Use your other tools when they ask for something that needs them; they have to approve each one, so use few.";
 
     private readonly AiSettings settings;
     private readonly Func<string?> findExe;
     private readonly PlanUsage usage;
-    private readonly SessionInfo info;
+    private readonly DiBoard board;
+    private readonly SessionInfo? like;
+    private SessionInfo info;
     private readonly Dispatcher ui = Application.Current.Dispatcher;
     private readonly Dictation dictation = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly StringBuilder text = new();
     private IAgent? agent;
-    private bool disposed, busy, starting, said, told;
+    private bool disposed, busy, starting, said, told, stopping, compacting, compactNext, allowAll;
     private DateTime since, saidAt;
-    private string asked = "";
+    private string problem = "", step = "";
+    /// <summary>What it's asking you now: answered by its card's buttons, or aloud.</summary>
+    private (ToolCard Card, Action<string> Aloud)? asking;
+    /// <summary>The last tool allowed, until it's done.</summary>
+    private ToolCard? running;
 
-    /// <summary>What it's doing changed (its state, words or time).</summary>
+    /// <summary>What it's doing changed (its state or time).</summary>
     public event Action? Changed;
-
-    /// <summary>Something for the whiteboard: what was asked, and the Markdown.</summary>
-    public event Action<string, string>? Board;
-
-    /// <summary>What you changed on the whiteboard since it was last written, as Markdown (sent with the next question).</summary>
-    public Func<string?>? BoardEdits { get; set; }
 
     public DiState State { get; private set; }
 
-    /// <summary>The microphone (while it listens), what was heard (while it works on it), what it said, or what went wrong.</summary>
-    public string Caption { get => State == DiState.Listening ? dictation.Device : caption; private set => caption = value; }
-    private string caption = "";
-
-    public string Doing => State switch
+    /// <summary>What it's doing, in words, with how long it's been at it.</summary>
+    public string Status
     {
-        DiState.Listening => T("Listening"),
-        DiState.Hearing => T("Working out what you said"),
-        DiState.Thinking => T("Thinking"),
-        DiState.Searching => T("Searching the web"),
-        DiState.Answering => T("Writing"),
-        DiState.Speaking => T("Speaking"),
-        DiState.Error => T("Something went wrong"),
-        _ => SpeechModel.Percent is { } p ? F("Getting the speech model: {0}%", p) : T("Ready"),
-    };
-
-    /// <summary>How long it's been at it ("" at rest).</summary>
-    public string Clock => State is DiState.Ready or DiState.Error or DiState.Speaking ? "" : Palette.Time((DateTime.UtcNow - since).TotalSeconds);
+        get
+        {
+            string doing = State switch
+            {
+                DiState.Listening => dictation.Device.Length > 0 ? F("Listening: {0}", dictation.Device) : T("Listening"),
+                DiState.Hearing => T("Working out what you said"),
+                DiState.Thinking => compacting ? T("Compacting the conversation") : step.Length > 0 ? step : T("Thinking"),
+                DiState.Searching => T("Searching the web"),
+                DiState.Answering => T("Writing"),
+                DiState.Speaking => T("Speaking"),
+                DiState.Asking => T("Waiting for your answer"),
+                DiState.Error => problem,
+                _ => SpeechModel.Percent is { } p ? F("Getting the speech model: {0}%", p) : problem.Length > 0 ? problem : T("Ready"),
+            };
+            return State is DiState.Ready or DiState.Error or DiState.Speaking or DiState.Asking ? doing : doing + "  " + Palette.Time((DateTime.UtcNow - since).TotalSeconds);
+        }
+    }
 
     public double Loudness => dictation.Level;
 
     /// <param name="like">The session showing in the AI tab: DI uses its AI, account and model (one on another PC, or none: Claude Code as new sessions do).</param>
-    public DiAssistant(AiSettings settings, Func<string?> findExe, PlanUsage usage, SessionInfo? like)
+    public DiAssistant(AiSettings settings, Func<string?> findExe, PlanUsage usage, SessionInfo? like, DiBoard board)
     {
         this.settings = settings;
         this.findExe = findExe;
         this.usage = usage;
-        bool here = like is { Remote: not { Length: > 0 } };
-        string provider = here && settings.Providers.Any(p => p.Id == like!.Provider) ? like!.Provider : "";
-        info = new SessionInfo
-        {
-            Name = "DI", Folder = Folder, Provider = provider, Mode = "manual",
-            Model = here && like!.Provider == provider ? like.Model : provider.Length == 0 ? settings.Model : "",
-            Account = provider.Length > 0 ? null : here && like!.Provider.Length == 0 ? like.Account ?? settings.ActiveAccount : settings.ActiveAccount,
-        };
+        this.like = like;
+        this.board = board;
         Directory.CreateDirectory(Folder);
+        info = Fresh();
+        // the last session carried on, if it's this AI's and still there (on the account and model showing now)
+        if (settings.Di.Session is { Started: true } last && last.Provider == info.Provider && ChatSearch.OneFile(last).FirstOrDefault() is { } file)
+        {
+            (last.Account, last.Model, last.Mode, last.Folder) = (info.Account, info.Model, info.Mode, Folder);
+            info = last;
+            told = true;
+            ShowHistory(file);
+        }
+        else Remember();
+        board.Written += (words, images) => Ask(words, images);
+        board.NewSession += () => NewSession("");
+        board.Compact += Compact;
         timer.Tick += (_, _) => Tick();
         // (started now, so the first question doesn't wait for them)
         Ensure();
         SpeechModel.Changed += ModelChanged;
         if (SpeechModel.Fits) GetModel();
+        board.Status = Status;
+    }
+
+    private SessionInfo Fresh()
+    {
+        bool here = like is { Remote: not { Length: > 0 } };
+        string provider = here && settings.Providers.Any(p => p.Id == like!.Provider) ? like!.Provider : "";
+        return new SessionInfo
+        {
+            Name = "DI", Folder = Folder, Provider = provider, Mode = "manual",
+            Model = here && like!.Provider == provider ? like.Model : provider.Length == 0 ? settings.Model : "",
+            Account = provider.Length > 0 ? null : here && like!.Provider.Length == 0 ? like.Account ?? settings.ActiveAccount : settings.ActiveAccount,
+        };
+    }
+
+    private void Remember()
+    {
+        settings.Di.Session = info;
+        settings.Di.Touched = false;
+        settings.Save();
+    }
+
+    /// <summary>What was said in the session so far, on the whiteboard.</summary>
+    private void ShowHistory(string file)
+    {
+        try
+        {
+            var turns = new List<(ChatSearch.Hit Mine, ChatSearch.Hit? Reply)>();
+            foreach (var h in ChatSearch.Read(file))
+                if (h.Mine) turns.Add((h, null));
+                else if (turns.Count > 0 && h.Text.Trim() != "No response requested.") turns[^1] = (turns[^1].Mine, h);
+            foreach (var (mine, reply) in turns.TakeLast(MostHistory))
+            {
+                board.Mine(mine.Text.Trim());
+                if (reply != null) board.Reply(Split(reply.Text).Shown, more: false, pictures: false, reply.When, history: true);
+            }
+        }
+        catch (Exception ex) { Logging.Log.Here.Warn($"DI: reading its session: {ex.Message}"); }
     }
 
     /// <summary>The speech model fetched if it isn't here (once), and loaded.</summary>
@@ -107,7 +157,7 @@ internal sealed class DiAssistant : IDisposable
         catch (Exception ex) { if (!disposed) Fail(F("Couldn't get the speech model: {0}", ex.Message)); }
     }
 
-    private void ModelChanged() => ui.BeginInvoke(() => { if (!disposed) Changed?.Invoke(); });
+    private void ModelChanged() => ui.BeginInvoke(() => { if (!disposed) Tell(); });
 
     /// <summary>Its working folder: empty, so no project's CLAUDE.md is read with each question.</summary>
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppPaths.ShortName, "DI");
@@ -124,12 +174,12 @@ internal sealed class DiAssistant : IDisposable
     public void Talk()
     {
         if (disposed || dictation.Running || State == DiState.Hearing) return;
-        // (still being fetched: the widget says how far; one that failed starts again)
+        // (still being fetched: the whiteboard says how far; one that failed starts again)
         if (SpeechModel.Fits && !SpeechModel.Ready)
         {
+            board.Open(activate: false);
             if (SpeechModel.Percent != null) return;
-            Caption = "";
-            Set(DiState.Ready);
+            Rest();
             GetModel();
             return;
         }
@@ -141,7 +191,6 @@ internal sealed class DiAssistant : IDisposable
             Fail(F("Can't listen: {0}", ex.Message));
             return;
         }
-        Caption = "";
         Set(DiState.Listening);
     }
 
@@ -157,38 +206,131 @@ internal sealed class DiAssistant : IDisposable
         catch (Exception ex)
         {
             Logging.Log.Here.Warn($"DI: dictation: {ex}");
+            dictation.Dispose();
             if (!disposed) Fail(F("Can't listen: {0}", ex.Message));
             return;
         }
         finally { if (!send) dictation.Dispose(); }
         if (disposed) return;
-        if (heard.Trim().Length > 0) { Ask(heard.Trim()); return; }
-        Caption = send ? dictation.Silent ? F("No sound from {0}", dictation.Device) : F("No words heard from {0}", dictation.Device) : T("Stopped listening: 2 minutes");
-        // (one asked before this is still being worked on)
-        if (busy) Set(DiState.Thinking); else Set(DiState.Ready);
+        if (heard.Trim().Length > 0) { Heard(heard.Trim()); return; }
+        if (send && dictation.Silent) { Fail(F("No sound from {0}", dictation.Device)); return; }
+        Rest(send ? F("No words heard from {0}", dictation.Device) : T("Stopped listening: 2 minutes"));
+    }
+
+    // ---------------------------------------------------------------- what's said to DI itself
+
+    internal enum Order { None, New, Compact, Stop }
+
+    private const string Polite = @"^(?:(?:ok|okay|hey|please|now|let's|lets|can you|could you|di)[\s,]+)*";
+
+    /// <summary>
+    /// What you said, if it's for DI itself: all of it has to be the order ("compact the conversation"), so a question that
+    /// has the words in it isn't one; only "new session" can have what it's about after it (<paramref name="rest"/>).
+    /// </summary>
+    internal static Order OrderIn(string heard, out string rest)
+    {
+        rest = "";
+        const RegexOptions any = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        var fresh = Regex.Match(heard, Polite + @"(?:(?:start|begin|open|create|make|give me)\s+(?:up\s+)?)?(?:a\s+|the\s+)?(?:brand\s+)?new\s+(?:session|chat|conversation)(?:\s+(?:please|now))?(?<end>\s*$|\s*[.,!?;:]\s*|\s+(?=and\s))", any);
+        if (fresh.Success)
+        {
+            rest = Regex.Replace(heard[(fresh.Index + fresh.Length)..], @"^(?:and|then|please|now)\b[\s,]*", "", any).Trim(' ', '.', ',');
+            if (rest.Length > 0) rest = char.ToUpper(rest[0]) + rest[1..];
+            return Order.New;
+        }
+        const string end = @"[\s.,!?]*$";
+        if (Regex.IsMatch(heard, Polite + @"compact(?:\s+(?:it|this|that|the|our|my|session|conversation|chat|context|now|please))*" + end, any)) return Order.Compact;
+        if (Regex.IsMatch(heard, Polite + @"(?:stop|cancel|never\s?mind)(?:\s+(?:it|that|this|now|please|talking))*" + end, any)) return Order.Stop;
+        return Order.None;
+    }
+
+    /// <summary>Yes or no to a question; null: neither.</summary>
+    internal static bool? YesNo(string heard)
+    {
+        string s = Regex.Replace(heard.ToLowerInvariant(), @"[^\p{L}' ]+", " ").Trim();
+        s = Regex.Replace(s, @"\s+", " ");
+        if (Regex.IsMatch(s, @"^(?:(?:yes|yeah|yep|yup|sure|ok|okay|allow|allow it|go ahead|do it|please|please do|that's fine)\s?)+$")) return true;
+        if (Regex.IsMatch(s, @"^(?:(?:no|nope|deny|don't|do not|no thanks|don't do it|don't do that|thanks|cancel|stop)\s?)+$")) return false;
+        return null;
+    }
+
+    private void Heard(string words)
+    {
+        State = DiState.Thinking;
+        if (asking is { } a)
+        {
+            board.Mine(words);
+            a.Aloud(words);
+            return;
+        }
+        switch (OrderIn(words, out string rest))
+        {
+            case Order.New: NewSession(rest); break;
+            case Order.Compact: Compact(); break;
+            case Order.Stop: Stop(); break;
+            default: Ask(words); break;
+        }
+    }
+
+    /// <summary>The session left (it stays among the AI's own) and another started; <paramref name="first"/> is asked in it.</summary>
+    private void NewSession(string first)
+    {
+        if (disposed) return;
+        Voice.Hush();
+        if (agent is { } old) Task.Run(old.Dispose);
+        agent = null;
+        asking?.Card.Denied(T("New session"));
+        asking = null;
+        running = null;
+        busy = told = said = stopping = compacting = compactNext = allowAll = false;
+        step = "";
+        text.Clear();
+        info = Fresh();
+        Remember();
+        Logging.Log.Here.Info("DI: new session");
+        board.Note(T("New session"), icon: "\u2726");
+        if (!Ensure()) return;
+        if (first.Length > 0) Ask(first); else Say(T("New session."), keep: false);
+    }
+
+    /// <summary>The conversation summarised (/compact), once it's done with what it's on.</summary>
+    private void Compact()
+    {
+        if (compacting) return;
+        if (!info.Started) { Say(T("There's nothing to compact yet."), keep: false); return; }
+        if (busy) { compactNext = true; Rest(); return; }
+        if (!Ensure()) return;
+        busy = compacting = true;
+        text.Clear();
+        agent!.Send("/compact");
+        Logging.Log.Here.Info("DI: compacting");
+        Set(DiState.Thinking);
+    }
+
+    private void Stop()
+    {
+        Voice.Hush();
+        if (busy) { stopping = true; agent?.Interrupt(); }
+        Rest();
     }
 
     // ---------------------------------------------------------------- asking
 
     /// <summary>Asks it (one asked while it's busy is read after the step it's on).</summary>
-    public void Ask(string question)
+    public void Ask(string question, IReadOnlyList<ImageData>? images = null)
     {
-        asked = question;
-        Caption = "“" + question + "”";
+        if (disposed) return;
+        board.Mine(question, images);
         if (!Ensure()) return;
         text.Clear();
-        said = false;
+        said = stopping = false;
         busy = true;
-        var sent = new StringBuilder(question);
-        // (what they're in says what "this ship" is; its name only)
-        if (Shared.RunningPrograms.Foreground() is { } front && !front.Equals(Path.GetFileName(Environment.ProcessPath), StringComparison.OrdinalIgnoreCase))
-            sent.Append("\n\n(The program in front: ").Append(front).Append(')');
-        if (BoardEdits?.Invoke() is { Length: > 0 } edited) sent.Append("\n\n(The whiteboard now, as I changed it:)\n").Append(edited);
+        step = "";
         // (Antigravity takes no instructions of its own: they go ahead of the first question)
-        if (!told && info.Provider.Length > 0 && Provider?.IsAntigravity == true) sent.Insert(0, Prompt + "\n\nThe first question:\n");
+        string sent = !told && info.Provider.Length > 0 && Provider?.IsAntigravity == true ? Prompt + "\n\nThe first question:\n" + question : question;
         told = true;
-        agent!.Send(sent.ToString());
-        info.Started = true;
+        agent!.Send(sent, images);
+        if (!info.Started) { info.Started = true; settings.Save(); }
         Logging.Log.Here.Info($"DI: asked ({question.Length} characters)");
         Set(DiState.Thinking);
     }
@@ -215,9 +357,8 @@ internal sealed class DiAssistant : IDisposable
             else
             {
                 string exe = findExe() ?? throw new InvalidOperationException(T("Claude Code isn't installed."));
-                a = ClaudeProcess.Start(exe, info, ui, false, ClaudeAccounts.FolderFor(settings, info.Account), Prompt,
-                    // (only the web, none of your MCP servers and a light effort: a quick answer, and nothing on this PC in reach)
-                    ["--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch", "--strict-mcp-config", "--disable-slash-commands", "--effort", "low"]);
+                // (a light effort and no agents of its own: a quick answer; with agents it hands them each web page, at a minute a question)
+                a = ClaudeProcess.Start(exe, info, ui, false, ClaudeAccounts.FolderFor(settings, info.Account), Prompt, ["--effort", "low", "--disallowedTools", "Agent"]);
             }
             agent = a;
             a.Message += e => { if (agent == a && !disposed) OnMessage(e); };
@@ -237,7 +378,9 @@ internal sealed class DiAssistant : IDisposable
     {
         agent = null;
         if (disposed || !busy) return;
-        busy = false;
+        asking?.Card.Denied("");
+        asking = null;
+        busy = compacting = compactNext = false;
         Fail(why.Split('\n').LastOrDefault(l => l.Trim().Length > 0)?.Trim() ?? T("Claude Code stopped"));
     }
 
@@ -250,6 +393,10 @@ internal sealed class DiAssistant : IDisposable
     {
         try
         {
+            // (what its own agents say isn't the answer, but what they use counts, and they may ask)
+            if (Str(e, "type") == "assistant" && Obj(Obj(e, "message"), "content") is { ValueKind: JsonValueKind.Array } parts)
+                foreach (var b in parts.EnumerateArray()) if (Str(b, "type") == "tool_use") Touch(Str(b, "name") ?? "", Obj(b, "input"));
+            if (Str(e, "parent_tool_use_id") != null && Str(e, "type") != "control_request") return;
             switch (Str(e, "type"))
             {
                 case "stream_event": Stream(Obj(e, "event")); break;
@@ -257,15 +404,16 @@ internal sealed class DiAssistant : IDisposable
                 case "assistant" when text.Length == 0 && Obj(Obj(e, "message"), "content") is { ValueKind: JsonValueKind.Array } blocks:
                     foreach (var b in blocks.EnumerateArray()) if (Str(b, "type") == "text") text.Append(Str(b, "text"));
                     break;
-                case "control_request" when Str(Obj(e, "request"), "subtype") == "can_use_tool":
-                    var r = Obj(e, "request");
-                    agent?.Answer(Str(e, "request_id") ?? "", Str(r, "tool_name") is "WebSearch" or "WebFetch", Obj(r, "input").Clone(),
-                        "DI can't do that here: answer from what you know, or ask in your reply.");
-                    break;
+                case "system" when Str(e, "subtype") == "compact_boundary": Compacted(Obj(e, "compact_metadata")); break;
+                case "control_request" when Str(Obj(e, "request"), "subtype") == "can_use_tool": Permission(Str(e, "request_id") ?? "", Obj(e, "request")); break;
                 case "rate_limit_event" when info.Provider.Length == 0 && (ClaudeAccounts.Of(settings, info.Account) is not { } on || ClaudeAccounts.IsClaudeCodes(on)):
                     usage.FromRateLimit(Obj(e, "rate_limit_info"));
                     break;
-                case "result": Result(e); break;
+                case "user" when running != null && Obj(Obj(e, "message"), "content") is { ValueKind: JsonValueKind.Array } results:
+                    foreach (var b in results.EnumerateArray())
+                        if (Str(b, "type") == "tool_result" && Str(b, "tool_use_id") == running?.Id) Ran(Str(b, "content") ?? "", Obj(b, "is_error").ValueKind == JsonValueKind.True);
+                    break;
+                case "result": Ran("", false); Result(e); break;
             }
         }
         catch (Exception ex) { Logging.ErrorLog.Write("DI message", ex); }
@@ -279,15 +427,19 @@ internal sealed class DiAssistant : IDisposable
                 text.Clear();
                 // (a question asked just as the last answer ended is a turn of its own)
                 if (!busy) { busy = true; said = false; }
+                step = "";
                 Working(DiState.Thinking);
                 break;
             case "content_block_start" when Str(Obj(ev, "content_block"), "type") == "tool_use":
-                Working(DiState.Searching);
+                string tool = Str(Obj(ev, "content_block"), "name") ?? "";
+                if (tool is "WebSearch" or "WebFetch") { Working(DiState.Searching); break; }
+                step = tool == "ToolSearch" ? "" : F("Using {0}", tool);
+                Working(DiState.Thinking);
                 break;
             case "content_block_start" when Str(Obj(ev, "content_block"), "type") == "text":
                 Working(DiState.Answering);
                 break;
-            case "content_block_delta" when Str(Obj(ev, "delta"), "type") == "text_delta":
+            case "content_block_delta" when Str(Obj(ev, "delta"), "type") == "text_delta" && !compacting:
                 text.Append(Str(Obj(ev, "delta"), "text"));
                 // (the sentence to say is whole once the board starts: said while the board's still being written)
                 if (!said && text.ToString() is var so && so.IndexOf("<board>", StringComparison.OrdinalIgnoreCase) is > 0 and var at) Say(so[..at]);
@@ -295,37 +447,149 @@ internal sealed class DiAssistant : IDisposable
         }
     }
 
+    /// <summary>A tool that isn't the web's was used: the session may hold things of yours from here on.</summary>
+    private void Touch(string tool, JsonElement input)
+    {
+        // (a long page or result Claude Code put in a file of this session's, read back: still the web's)
+        if (tool is "Read" or "Grep" && (Str(input, "file_path") ?? Str(input, "path")) is { } path && Path.IsPathFullyQualified(path)
+            && Path.GetFullPath(path).Contains($@"\{info.Id}\tool-results\", StringComparison.OrdinalIgnoreCase)) return;
+        if (settings.Di.Touched || tool is "WebSearch" or "WebFetch" or "AskUserQuestion" or "TodoWrite" or "ToolSearch" or "Agent" or "Task") return;
+        settings.Di.Touched = true;
+        settings.Save();
+    }
+
     /// <summary>What it's doing, unless you're talking again already.</summary>
     private void Working(DiState s)
     {
-        if (!busy || State is DiState.Listening or DiState.Hearing or DiState.Speaking) return;
+        if (!busy || asking != null || State is DiState.Listening or DiState.Hearing or DiState.Speaking) return;
         Set(s);
+    }
+
+    // ---------------------------------------------------------------- what it asks you
+
+    /// <summary>
+    /// It wants to use a tool. The web is let through while the session has used nothing else (a page it's told to open
+    /// could carry what it knows away in its address); anything else is asked on the whiteboard and aloud.
+    /// </summary>
+    private void Permission(string id, JsonElement r)
+    {
+        string tool = Str(r, "tool_name") ?? "Tool";
+        var input = Obj(r, "input").Clone();
+        var me = agent;
+        if (tool == "WebSearch" || allowAll && tool != "AskUserQuestion" || tool == "WebFetch" && !settings.Di.Touched) { me?.Answer(id, true, input); return; }
+        // (one at a time: it's told to ask again)
+        if (asking != null) { me?.Answer(id, false, input, "The user is still answering another question: wait for that, then ask for this again."); return; }
+        var card = new ToolCard(Str(r, "tool_use_id") ?? id, tool) { Root = info.Folder };
+        card.SetInput(input);
+        if (tool == "AskUserQuestion")
+        {
+            var first = Obj(input, "questions") is { ValueKind: JsonValueKind.Array } qs && qs.GetArrayLength() > 0 ? Str(qs[0], "question") : null;
+            card.AskQuestions(input, answers =>
+            {
+                if (answers == null) me?.Answer(id, false, input, "The user skipped the question without answering. Carry on with your best judgement.");
+                else
+                {
+                    var updated = JsonNode.Parse(input.GetRawText())!.AsObject();
+                    updated["answers"] = answers;
+                    using var doc = JsonDocument.Parse(updated.ToJsonString());
+                    me?.Answer(id, true, doc.RootElement.Clone());
+                }
+                Answered();
+            });
+            asking = (card, words =>
+            {
+                card.Denied("");
+                me?.Answer(id, false, input, "The user answered aloud instead: \"" + words + "\"");
+                Answered();
+            });
+            Shell.Speech.Say?.Invoke(first is { Length: > 0 and < MostSpoken } ? first : T("I have a question for you."));
+        }
+        else
+        {
+            string what = ToolCard.Summary(tool, input, info.Folder);
+            card.Ask(F("Let DI use {0}? {1}", tool, what), (allow, all) =>
+            {
+                if (all) allowAll = true;
+                if (allow) { Touch(tool, input); running = card; }
+                me?.Answer(id, allow, input, allow ? null : "The user said no to this. Ask them what they'd like instead.");
+                Answered();
+            });
+            asking = (card, words =>
+            {
+                if (YesNo(words) is { } yes) { card.AnswerNow(yes); return; }
+                card.Denied("");
+                me?.Answer(id, false, input, "The user didn't approve this: they said something else, which is their next message. Say nothing about this one: just answer that.");
+                Answered();
+                me?.Send(words);
+            });
+            Shell.Speech.Say?.Invoke(F("May I use {0}?", tool));
+        }
+        Logging.Log.Here.Info($"DI: asks to use {tool}");
+        board.Ask(card);
+        if (State is not (DiState.Listening or DiState.Hearing)) Set(DiState.Asking);
+    }
+
+    private void Ran(string result, bool error)
+    {
+        running?.SetResult(result, error);
+        running = null;
+    }
+
+    private void Answered()
+    {
+        asking = null;
+        Voice.Hush();
+        Rest();
+    }
+
+    // ---------------------------------------------------------------- the answer
+
+    private void Compacted(JsonElement meta)
+    {
+        long N(string name) => meta.ValueKind == JsonValueKind.Object && meta.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64() : 0;
+        board.Note(N("post_tokens") > 0 ? F("The conversation was compacted (summarised): {0} → {1} tokens of context.", Palette.Tokens(N("pre_tokens")), Palette.Tokens(N("post_tokens")))
+            : T("The conversation was compacted (summarised) to make room."), icon: "✂");
+        // (by itself, in the middle of an answer: nothing to say)
+        if (compacting) said = true;
     }
 
     private void Result(JsonElement e)
     {
         if (!busy) return;
         busy = false;
+        step = "";
         string answer = text.Length > 0 ? text.ToString() : Str(e, "result") ?? "";
         text.Clear();
-        if (Obj(e, "is_error").ValueKind == JsonValueKind.True)
+        bool error = Obj(e, "is_error").ValueKind == JsonValueKind.True || (Str(e, "subtype") ?? "success") != "success";
+        if (stopping) { stopping = compacting = compactNext = false; board.Note(T("Stopped")); Rest(); return; }
+        if (compacting)
+        {
+            compacting = false;
+            if (said) Say(T("Compacted."), keep: false);
+            else { string why = Str(e, "result") is { Length: > 0 } w ? w : T("Compacting the conversation didn't work."); Fail(why); }
+            said = false;
+            return;
+        }
+        if (error)
         {
             string why = Str(e, "result") is { Length: > 0 } r ? r : answer.Length > 0 ? answer : T("Something went wrong");
             Logging.Log.Here.Warn($"DI: {why}");
-            if (State is not (DiState.Listening or DiState.Hearing)) Fail(why);
+            compactNext = false;
+            Fail(why);
             return;
         }
-        var (spoken, board) = Split(answer);
-        if (board.Length > 0) Board?.Invoke(asked, board);
-        if (!said) Say(spoken.Length > 0 ? spoken : board.Length > 0 ? T("It's on the whiteboard.") : "");
-        if (State is not (DiState.Listening or DiState.Hearing or DiState.Speaking)) Set(DiState.Ready);
+        var (spoken, shown, more) = Split(answer);
+        board.Reply(shown, more, pictures: !settings.Di.Touched);
+        if (!said) Say(spoken.Length > 0 ? spoken : shown.Length > 0 ? T("It's on the whiteboard.") : "");
+        if (State is not (DiState.Listening or DiState.Hearing or DiState.Speaking)) Rest();
+        if (compactNext) { compactNext = false; Compact(); }
     }
 
     /// <summary>
-    /// An answer's two parts. However it was written, what's said is short: past two sentences (or 220 characters) the
-    /// whole of it goes on the board instead, and so does any list or table outside it.
+    /// An answer's parts: what's said, short however it was written (two sentences or 220 characters at most, no list), all of it as it's shown, and
+    /// whether that's more than was said.
     /// </summary>
-    internal static (string Spoken, string Board) Split(string answer)
+    internal static (string Spoken, string Shown, bool More) Split(string answer)
     {
         var m = Regex.Match(answer, @"<board>(.*?)(</board>|\z)", RegexOptions.Singleline | RegexOptions.IgnoreCase);
         string board = m.Success ? m.Groups[1].Value.Trim() : "";
@@ -334,8 +598,7 @@ internal sealed class DiAssistant : IDisposable
         var list = Regex.Match(rest, @"(?m)^\s*([-*|]|\d+[.)])\s");
         string brief = Brief(list.Success ? rest[..list.Index] : rest);
         bool cut = list.Success || brief.Length < Regex.Replace(Voice.Plain(rest), @"\s+", " ").Trim().Length;
-        if (cut && rest.Length > 0) board = board.Length > 0 ? rest + "\n\n" + board : rest;
-        return (brief, board);
+        return (brief, (rest + "\n\n" + board).Trim(), board.Length > 0 || cut);
     }
 
     /// <summary>The first sentence or two, as they're read out.</summary>
@@ -349,42 +612,59 @@ internal sealed class DiAssistant : IDisposable
         return brief.Length <= MostSpoken ? brief : brief[..brief.LastIndexOf(' ', MostSpoken)] + "…";
     }
 
-    private void Say(string words)
+    /// <param name="keep">It's the answer being worked on (else DI's own words: the state after is at rest).</param>
+    private void Say(string words, bool keep = true)
     {
-        said = true;
+        if (keep) said = true;
         words = Brief(words);
-        if (words.Length == 0) return;
-        Caption = words;
-        // (you're talking again: what's on the board is enough)
+        // (you're talking again: what's on the whiteboard is enough)
         if (State is DiState.Listening or DiState.Hearing) return;
+        if (words.Length == 0) { Rest(); return; }
         Shell.Speech.Say?.Invoke(words);
         saidAt = DateTime.UtcNow;
-        Set(settings.VoiceMuted || settings.Voice == Voice.Off ? busy ? DiState.Answering : DiState.Ready : DiState.Speaking);
+        if (settings.VoiceMuted || settings.Voice == Voice.Off) Rest(); else Set(DiState.Speaking);
     }
 
     // ---------------------------------------------------------------- what shows
 
     private void Fail(string why)
     {
-        Caption = why;
-        Set(DiState.Error);
+        problem = why;
+        board.Note(why, error: true);
+        board.Open(activate: false);
+        Set(asking != null ? DiState.Asking : busy ? DiState.Thinking : DiState.Error);
+    }
+
+    /// <summary>Back to what it's at: its question, the answer it's working on, or nothing (<paramref name="note"/>: why, in the status).</summary>
+    private void Rest(string note = "")
+    {
+        problem = note;
+        Set(asking != null ? DiState.Asking : busy ? said ? DiState.Answering : DiState.Thinking : DiState.Ready);
     }
 
     private void Set(DiState s)
     {
+        // (you're talking: what the AI does meanwhile doesn't show until you're done)
+        if (dictation.Running && s is not (DiState.Listening or DiState.Hearing)) return;
         // (the clock counts from your question, and from when it started listening)
         if (s is DiState.Listening or DiState.Hearing || State is DiState.Ready or DiState.Error) since = DateTime.UtcNow;
         State = s;
-        if (s is DiState.Ready or DiState.Error) timer.Stop(); else timer.Start();
-        if (!starting || s == DiState.Error) Changed?.Invoke();
+        if (s is DiState.Ready or DiState.Error or DiState.Asking) timer.Stop(); else timer.Start();
+        if (!starting || s == DiState.Error) Tell();
+    }
+
+    private void Tell()
+    {
+        board.Status = Status;
+        Changed?.Invoke();
     }
 
     private void Tick()
     {
         if (State == DiState.Listening && DateTime.UtcNow - since > LongestListen) { _ = FinishAsync(send: false); return; }
         // (said: once the voice has started and stopped, or never started)
-        if (State == DiState.Speaking && !Voice.Talking && DateTime.UtcNow - saidAt > TimeSpan.FromSeconds(1.5)) { Set(busy ? DiState.Answering : DiState.Ready); return; }
-        Changed?.Invoke();
+        if (State == DiState.Speaking && !Voice.Talking && DateTime.UtcNow - saidAt > TimeSpan.FromSeconds(1.5)) { Rest(); return; }
+        Tell();
     }
 
     public void Dispose()
