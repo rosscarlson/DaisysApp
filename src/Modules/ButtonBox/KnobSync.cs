@@ -16,7 +16,7 @@ namespace DaisysApp.Applets.ButtonBox;
 internal sealed class KnobSync : IDisposable
 {
     /// <summary>The firmware in the module's folder (<c>Firmware\knob.bin</c>, the ButtonBox repo's <c>firmware/knob</c>).</summary>
-    public const string BundledFirmware = "1.9";
+    public const string BundledFirmware = "2.0";
 
     private static readonly Logging.Logger log = Logging.Log.Here;
 
@@ -34,6 +34,19 @@ internal sealed class KnobSync : IDisposable
     /// <summary>A profile picked on the knob (its name).</summary>
     public event Action<string>? Picked;
 
+    /// <summary>(4.34.0zf, firmware 2.0) The page the real knob shows, turned to but not picked yet: (false, i) a
+    /// profile's, (true, i) a function's; null: not known (an older firmware, not connected).</summary>
+    public (bool Fn, int Page)? Showing { get; private set; }
+
+    /// <summary>(4.34.0zf) <see cref="Showing"/> changed (on the UI thread).</summary>
+    public event Action? ShowingChanged;
+
+    /// <summary>(4.34.0zf) The picture of the page the real knob shows now, or null (not known: the tab shows the
+    /// profile in use's).</summary>
+    public BitmapSource? ShowingPicture() => Showing is not { } s ? null
+        : s.Fn ? FunctionPicture(s.Page)
+        : s.Page >= 0 && s.Page < pages.Count ? Picture(pages[s.Page]) : null;
+
     /// <summary>A function's action to do (a press, or a click of a dial's turn).</summary>
     public event Action<J2KAction>? Run;
 
@@ -42,6 +55,7 @@ internal sealed class KnobSync : IDisposable
         this.settings = settings;
         Link = new KnobLink(settings.KnobOnNetwork ? settings.KnobHost : null, settings.KnobPort);
         Link.Changed += Push;
+        Link.Changed += () => { if (Link.Firmware == null && Showing != null) { Showing = null; ShowingChanged?.Invoke(); } };
         Link.Received += Received;
     }
 
@@ -169,6 +183,11 @@ internal sealed class KnobSync : IDisposable
                 // (the same profile again: its functions again)
                 if (IsInUse(pages[i])) { modeFor = null; Push(); }
                 Picked?.Invoke(pages[i].Name);
+                break;
+            // (firmware 2.0) turned to a page: the tab's knob shows it too (nothing's picked until it's pressed)
+            case "showing" when f.Length > 2 && int.TryParse(f[2], out int page):
+                var now = (f[1] == "1", page);
+                if (Showing != now) { Showing = now; ShowingChanged?.Invoke(); }
                 break;
             case "fn" when i >= 0 && i < Functions.Count:
                 log.Info($"Knob: {Functions[i].Name}");

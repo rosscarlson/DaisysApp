@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0zf** (local)
+- **Gaming → ButtonBox:** **Enable Widget** works as it should: the binding map shows only while a profile with it on
+  is in use, however the profile changes (a game, the knob, the list); off at first for every profile (turn it on for
+  the ones you want it in). Making the widget turns it on for the profile in use.
+- **Gaming → ButtonBox:** the round knob in the tab shows the page the real knob is turned to, as the knob does; the
+  profile only changes when the knob is pressed (knob firmware **2.0**, bundled: gear → Knob → Download).
+
 **4.34.0ze** (local)
 - **Gaming → ButtonBox:** the binding map widget and the screen's Bindings widget have less room around the text, so
   the text is larger in the same boxes (on the screen: as large as the most lines in a box allow).

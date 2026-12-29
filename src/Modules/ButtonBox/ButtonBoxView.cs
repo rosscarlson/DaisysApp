@@ -91,7 +91,7 @@ internal sealed class ButtonBoxView : UserControl
             // off lets go of the box and the knob (their ports free for anything else)
             engine.Link.Off = knob.Link.Off = !settings.Enabled;
             engine.Refresh();
-            if (map != null) map.Showing = MapShown;
+            SyncMap();
             ShowStatus();
         };
         var look = Ui.IconButton("\uE72C", "", T("Look for the box again"), engine.Link.LookAgain);
@@ -171,10 +171,11 @@ internal sealed class ButtonBoxView : UserControl
         Content = grid;
 
         Ui.Every(this, 40, Tick, shown: on => { touch.Live.Previewing = on; if (on) Render(); else SetTabPause(false); });
-        engine.ActiveChanged += () => { if (map != null) map.Showing = MapShown; knob.Update(this.profiles); touch.Update(this.profiles); touchPage = touch.Shown; touchSub = touch.Sub; if (IsVisible) Render(); };
+        engine.ActiveChanged += () => { SyncMap(); knob.Update(this.profiles); touch.Update(this.profiles); touchPage = touch.Shown; touchSub = touch.Sub; if (IsVisible) Render(); };
         engine.Link.Changed += ShowStatus;
         knob.Link.Changed += ShowStatus;
         knob.Picked += Choose;
+        knob.ShowingChanged += ShowKnobPage;
         knob.Run += engine.Fire;
         knob.Update(profiles);
         touch.Run += engine.Fire;
@@ -195,6 +196,8 @@ internal sealed class ButtonBoxView : UserControl
     /// <summary>Makes the binding map widget (being edited, near this window), or edits the one there is.</summary>
     private void MakeMap()
     {
+        // (4.34.0zf) made or edited from here: on for the profile in use (Enable Widget)
+        if (!Showing.MapOn) { Showing.MapOn = true; Save(Showing); if (IsVisible) Render(); }
         if (map != null) { map.Showing = true; map.BeginEdit(); return; }
         var place = new BindingMapPlace();
         if (Window.GetWindow(this) is { } near)
@@ -226,7 +229,14 @@ internal sealed class ButtonBoxView : UserControl
     }
 
     /// <summary>(4.34.0zb) The binding map shows: the box on, and the profile in use wants it.</summary>
-    private bool MapShown => settings.Enabled && Showing.ShowMap;
+    private bool MapShown => settings.Enabled && Showing.MapOn;
+
+    /// <summary>(4.34.0zf) The binding map shown or hidden as the profile in use wants: after any change of profile (a
+    /// game, the knob, the list here, a rename, an import), its switch, or the box on / off.</summary>
+    private void SyncMap()
+    {
+        if (map != null && map.Showing != MapShown) map.Showing = MapShown;
+    }
 
     /// <summary>Closes the binding map (the app closing; it opens again next time).</summary>
     public void CloseWidgets() { map?.Close(); map = null; }
@@ -247,6 +257,7 @@ internal sealed class ButtonBoxView : UserControl
     {
         settings.Active = name;
         settings.Save();
+        SyncMap();
         engine.Refresh();
         knob.Update(profiles);
         touch.Update(profiles);
@@ -762,7 +773,7 @@ internal sealed class ButtonBoxView : UserControl
                 { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(System.Windows.Controls.Primitives.ToggleButton), 1) });
             grid.Children.Add(dot);
         }
-        var t = Ui.Chip("", p.ShowMap, T("Enable Widget"));
+        var t = Ui.Chip("", p.MapOn, T("Enable Widget"));
         t.Content = grid;
         t.Padding = new Thickness(10, 4, 10, 4);
         t.Margin = new Thickness(8, 0, 0, 0);
@@ -770,10 +781,10 @@ internal sealed class ButtonBoxView : UserControl
         AutomationProperties.SetName(t, "Map widget");
         Ui.OnToggle(t, on =>
         {
-            if (p.ShowMap == on) return;
-            p.ShowMap = on;
+            if (p.MapOn == on) return;
+            p.MapOn = on;
             Save(p);
-            if (map != null) map.Showing = MapShown;
+            SyncMap();
         });
         return t;
     }
@@ -864,8 +875,20 @@ internal sealed class ButtonBoxView : UserControl
         disc.SetResourceReference(Shape.StrokeProperty, selected == KnobId ? "AccentBrush" : "CardBorderBrush");
         round.MouseLeftButtonDown += (_, _) => { selected = KnobId; DrawFace(); ShowDetails(); };
         round.Children.Add(disc);
-        if (knob.Picture(p) is { } picture) round.Children.Add(Round(picture, 158, new Thickness(0)));
+        // (4.34.0zf) the page the real knob is turned to (firmware 2.0), as it is on the knob; else the profile's
+        if ((knob.ShowingPicture() ?? knob.Picture(p)) is { } picture) round.Children.Add(Round(picture, 158, new Thickness(0)));
+        roundFace = round;
         face.Children.Add(round);
+    }
+
+    // (4.34.0zf) the face's round knob, to show the page the real one is turned to
+    private Grid? roundFace;
+
+    private void ShowKnobPage()
+    {
+        if (roundFace == null) return;
+        while (roundFace.Children.Count > 1) roundFace.Children.RemoveAt(1);
+        if ((knob.ShowingPicture() ?? knob.Picture(Showing)) is { } picture) roundFace.Children.Add(Round(picture, 158, new Thickness(0)));
     }
 
     /// <summary>The screen as it is on the box: the page being changed (the one showing there), live; click a cell for
@@ -1727,6 +1750,7 @@ internal sealed class ButtonBoxView : UserControl
         Save(p);
         settings.Active = name;
         settings.Save();
+        SyncMap();
         engine.Refresh();
         knob.Update(profiles);
     }
@@ -1810,6 +1834,7 @@ internal sealed class ButtonBoxView : UserControl
         }
         profiles = BoxProfileStore.Sort(profiles);
         if (!profiles.Any(x => x.Name.Equals(settings.Active, StringComparison.OrdinalIgnoreCase))) settings.Active = profiles[0].Name;
+        SyncMap();
         settings.Save();
         engine.Link.Off = knob.Link.Off = !settings.Enabled;
         engine.SetProfiles(profiles);

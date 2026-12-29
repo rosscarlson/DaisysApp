@@ -261,6 +261,7 @@ after the knob's `more` (firmware 1.5: its USB port drops what comes faster than
 | PC | `nimg <bytes>` + bytes | a switch or knob of the box was just used: its name (the profile's, else its own) as DA drew it (Segoe UI Light): the letters' coverage over the icon's rectangle (x 40, y 52, 160 × 66) as runs of (count u8, coverage u8); shown at once over the icon, 3 s, faded out (1.9: sent only to 1.9 on; 1.8 had `name <text>`) |
 | PC | `mode fn` / `mode home` | its functions (sent when a profile comes into use; home when it has none) or the profiles |
 | Knob | `pick <i>` | page i was pressed |
+| Knob | `showing <0/1> <i>` | (2.0) the page showing changed (0 profiles, 1 functions), turned to or back to the one in use: the tab's knob shows it too; nothing's picked until a press |
 | Knob | `fn <i>`, `turn <i> <-1/1>`, `home` | a function pressed, a dial's click left / right, HOME touched |
 | Knob | `busy` | (to a second copy of the app, while the first still pings) |
 | PC | `ping` every 5 s → `pong` | nothing for 15 s: lost |
