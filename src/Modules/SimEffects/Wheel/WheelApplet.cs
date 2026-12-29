@@ -83,6 +83,8 @@ public sealed class WheelApplet : IApplet
         // (looked for when switched on, and again on a Refresh button, in any module; since 3.25.3, every 3 s until found
         // before: finding it opens every HID device, which a game feels)
         GameControllers.Changed += () => { if (settings.On && wheel == null) finder.Change(0, Timeout.Infinite); };
+        // (Devices putting them in order: a wheel that's open can't be moved. Changed, above, finds it again)
+        GameControllers.LettingGo += Off;
         Profiles.SimProfiles.Register(new Profiles.ToolScope
         {
             Id = "Fanatec", Title = T("Wheel"), Settings = settings, Props = new[] { nameof(WheelSettings.Enabled) },
@@ -156,7 +158,7 @@ public sealed class WheelApplet : IApplet
 
     private void Look()
     {
-        if (closing || !settings.On) return;
+        if (closing || !settings.On || GameControllers.Away) return;
         lock (gate) if (wheel != null) return;
         try
         {
@@ -167,7 +169,7 @@ public sealed class WheelApplet : IApplet
             lock (gate)
             {
                 // (a second look that found it too: closed again)
-                if (closing || !settings.On || settings.Brand != brand || wheel != null) { if (wheel == null) found.Off(); found.Dispose(); return; }
+                if (closing || !settings.On || GameControllers.Away || settings.Brand != brand || wheel != null) { if (wheel == null) found.Off(); found.Dispose(); return; }
                 wheel = found;
                 finder.Change(Timeout.Infinite, Timeout.Infinite);
                 force = true;
@@ -227,6 +229,7 @@ public sealed class WheelApplet : IApplet
     public void Dispose()
     {
         closing = true;
+        GameControllers.LettingGo -= Off;
         finder.Dispose();
         runner.Frame -= OnFrame;
         runner.Want(Who, false);

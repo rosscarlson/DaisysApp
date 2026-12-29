@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0n** (local)
+- **Gaming → Devices:** **Force** no longer stops at a Fanatec wheel because Daisy's App itself has it open: the app
+  kept the wheel's force-feedback driver running, also with ForzaWheel and SimEffects off. If other programs have a
+  device open, the message names all of them.
+- **Gaming → Devices:** a device's joystick number that went to another part of a wheel while the device was being moved
+  is given back to it (older games couldn't see the device).
+
 **4.34.0m** (local)
 - **Gaming → Devices:** pick any profile in the card on top to see how what's plugged in now differs from it, and **Force**
   its order. The one that fits is picked by itself. A profile with a device that isn't plugged in is greyed, and its

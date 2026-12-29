@@ -50,6 +50,14 @@ on a switch, if the user wants it.
 trash can, or a double-click on the name (an inline TextBox, as a device's rename); `RenameProfile` refuses empty or
 another's name (the edit just closes) and moves `Profile` with it. Tested by UIA (`da-devprofiles-tmp\rename.ps1`).
 
+**4.34.0n (2026-12-28, Force on the rig):** uninstall + re-enumerate does put a device last (Throttle, VKB Black Box: seen).
+The wheel was vetoed by DaisysApp and SimHub: Fanatec's `FAWForceFeedbackDrv64.dll` (loaded by DirectInput in any process
+that reads the wheel) keeps a handle until the device is *disposed*, `Unacquire` isn't enough, and an idle `ControllerFeed`
+lease never saw `LetGo`. Now the feed closes everything while `GameControllers.Away`; `LettingGo` for other handles (SimEffects'
+Wheel). While a device is away its joystick number can be given to Fanatec's Col03 (not a game controller; same "Joystick
+Id" twice, the first in the HID list wins winmm's slot): `JoyOrder.Free` deletes the stray one's. Tested on the real
+controllers in a separate process (handles counted), the number on a private copy (`RegOverridePredefKey`).
+
 **Layout (4.17.25–26):** art fixed `DeviceArt.W×H` (480×280) in an Auto column, axes the rest; buttons under
 Calibration with a count drop-down (`KnownDevice.ButtonCount`, null = all); `DeviceKinds.Thruster` roles
 `ThrusterX/Y` (only their Prefer axes, never a free one); Make Widget removed: the picture's right-click makes the

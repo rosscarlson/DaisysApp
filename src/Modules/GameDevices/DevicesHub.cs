@@ -563,6 +563,7 @@ internal sealed class DevicesHub : IDisposable
             else
             {
                 if (!InOrder(inOrder)) problem = await Reorder("order", inOrder, force, closed);
+                await FreeNumbers();
                 if (problem == null && (await NotThere(wanted)).Count > 0)
                 {
                     await Task.Run(() => { lock (GameControllers.Gate) JoyOrder.Assign(wanted, window); });
@@ -591,6 +592,24 @@ internal sealed class DevicesHub : IDisposable
         return (problem, closed);
     }
 
+    /// <summary>Joystick numbers that went to something that isn't a controller while their device was away, given back
+    /// (<see cref="JoyOrder.Free"/>); also after a move that stopped halfway.</summary>
+    private static async Task FreeNumbers()
+    {
+        await GameControllers.RefreshAsync();
+        await Task.Run(() =>
+        {
+            var (list, slots) = ReadList(true);
+            var here = list.Select(c => c.Instance).ToHashSet();
+            bool freed = false;
+            foreach (var c in list)
+                if (c.JoystickId >= 0 && c.JoystickId < slots.Length && slots[c.JoystickId] is { } by && by != (c.Vid, c.Pid)
+                    && list.All(o => o.JoystickId != c.JoystickId || o.Instance == c.Instance))
+                    freed |= JoyOrder.Free(c.JoystickId, by.Vid, by.Pid, here);
+            if (freed) DaisysApp.Shared.Hotkeys.Joystick.ConfigChanged();
+        });
+    }
+
     /// <summary>DirectInput lists these in this order, as last listed.</summary>
     private static bool InOrder(List<JoyOrder.Move> wanted)
     {
@@ -610,6 +629,7 @@ internal sealed class DevicesHub : IDisposable
         using (GameControllers.LetGo())
         {
             await Task.Delay(1000);   // (every module's readers let go of the devices)
+            await Task.Run(DaisysApp.Shared.Hotkeys.Joystick.ConfigChanged);   // (and the joystick API, which has each open)
             code = await ModuleTasks.RunAsync<ReorderTask>(args, elevated: true);
         }
         var said = File.Exists(report) ? File.ReadAllLines(report) : Array.Empty<string>();
@@ -617,11 +637,13 @@ internal sealed class DevicesHub : IDisposable
         closed.AddRange(said.Where(l => l.StartsWith("Closed: ")).Select(l => l["Closed: ".Length..].Trim()));
         string? refused = said.FirstOrDefault(l => l.Contains(": refused") || l.Contains(": not found"))?.Split(": ")[0];
         string? lost = said.FirstOrDefault(l => l.EndsWith(": not back"))?.Split(": ")[0];
-        string? by = said.Select(Vetoer).FirstOrDefault(v => v != null);
+        // (every program that has it open, so they can all be closed at once)
+        var holding = said.Select(Vetoer).OfType<string>().Distinct().ToList();
+        string? by = holding.Count > 0 ? string.Join(", ", holding) : null;
         return code switch
         {
             null => T("Moving them needs administrator rights"),
-            ReorderTask.Refused when refused != null && by != null => F("Windows wouldn't switch {0} off: {1} has it open", refused, by),
+            ReorderTask.Refused when refused != null && by != null => F("Windows wouldn't switch {0} off. It's open in: {1}", refused, by),
             ReorderTask.Refused when refused != null => F("Windows wouldn't switch {0} off", refused),
             ReorderTask.Refused => T("Windows wouldn't release a device: close what's using it"),
             ReorderTask.NotBack when lost != null => F("{0} didn't come back: unplug it and plug it in again", lost),
@@ -631,13 +653,13 @@ internal sealed class DevicesHub : IDisposable
         };
     }
 
-    /// <summary>The program in a "Vetoed:" line of the task's report (Kernel-PnP's "The application X with process id N
+    /// <summary>The program's name in a "Vetoed:" line of the task's report (Kernel-PnP's "The application X with process id N
     /// stopped the removal…").</summary>
     private static string? Vetoer(string line)
     {
         if (!line.StartsWith("Vetoed:")) return null;
         var m = System.Text.RegularExpressions.Regex.Match(line, @"application (.+?) with process id (\d+)");
-        return m.Success ? $"{Path.GetFileName(m.Groups[1].Value.Trim())} ({m.Groups[2].Value})" : null;
+        return m.Success ? Path.GetFileNameWithoutExtension(m.Groups[1].Value.Trim()) : null;
     }
 
     /// <summary>The profile has the devices plugged in that alert, no more and no fewer.</summary>
