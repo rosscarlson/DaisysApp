@@ -330,16 +330,31 @@ internal sealed class DevicesHub : IDisposable
     }
 
     /// <summary>The profile what's plugged in is meant to be: the one with the most nearly the same devices (then the one in
-    /// use, then the least out of order), or the one the user restored while the same devices are plugged in.</summary>
+    /// use, then the least out of order).</summary>
     private DeviceProfile? Closest(List<Device> connected)
     {
-        if (picked is { } pick && pick.Devices == Set(connected) && settings.Profiles.Contains(pick.Profile)) return pick.Profile;
         return settings.Profiles.Select(p => (Profile: p, Alerts: Differences(p, connected)))
             .OrderBy(x => x.Alerts.Count(a => !a.Order)).ThenBy(x => x.Profile == settings.Active ? 0 : 1).ThenBy(x => x.Alerts.Count)
             .FirstOrDefault().Profile;
     }
 
     private (DeviceProfile Profile, string Devices)? picked;
+
+    /// <summary>The profile the card on top shows: the one picked there, while the same devices are plugged in, else the one
+    /// in use. Only looked at: the alerts are always the one in use's.</summary>
+    public DeviceProfile? Viewed =>
+        picked is { } p && settings.Profiles.Contains(p.Profile) && p.Devices == Set(devices.Where(d => d.Connected)) ? p.Profile : settings.Active;
+
+    public void View(DeviceProfile p)
+    {
+        picked = (p, Set(devices.Where(d => d.Connected)));
+        Changed?.Invoke();
+    }
+
+    /// <summary>The names of a profile's devices that aren't plugged in: with any, its order can't be made (its numbers
+    /// would have gaps).</summary>
+    public List<string> Missing(DeviceProfile p) =>
+        p.Slots.Where(s => Alerting(s.Key) && !devices.Any(d => d.Connected && d.Key == s.Key)).OrderBy(s => s.Number ?? int.MaxValue).Select(s => NameOf(s.Key)).ToList();
 
     private static string Set(IEnumerable<Device> connected) => string.Join(" ", connected.Select(d => d.Key).Order());
 
@@ -384,17 +399,28 @@ internal sealed class DevicesHub : IDisposable
         return want;
     }
 
-    /// <summary>A device on one side of the tab's picture of what changed.</summary>
-    internal sealed record Row(string Key, string Name, int? Number, int Position, bool Moved, bool Renumbered, bool Other);
+    /// <summary>A device on one side of a picture of what changed: its number there, whether that's wrong, and whether it's
+    /// only on this side.</summary>
+    internal sealed record Row(string Key, string Name, int? Number, bool Wrong, bool Other);
 
-    /// <summary>What's plugged in now and the profile in use, each by joystick number (Other: not on the other side).</summary>
-    public (List<Row> Now, List<Row> Profile) Sides()
+    /// <summary>What's plugged in now beside a profile, in one of Windows' two numberings.</summary>
+    internal sealed record Sides(List<Row> Now, List<Row> Profile)
     {
-        bool Is(string key, string what) => settings.Alerts.Any(a => a.Key == key && a.Id.StartsWith(what));
-        var slots = (settings.Active?.Slots ?? new()).Where(s => Alerting(s.Key)).OrderBy(s => s.Number ?? int.MaxValue).ThenBy(s => s.Position).ToList();
-        var here = devices.Where(d => d.Connected && d.Known.Alert).OrderBy(d => d.Number ?? int.MaxValue).ThenBy(d => d.Position).ToList();
-        return (here.Select(d => new Row(d.Key, d.Name, d.Number, d.Position, Is(d.Key, "order:"), Is(d.Key, "number:"), slots.All(s => s.Key != d.Key))).ToList(),
-            slots.Select(s => new Row(s.Key, NameOf(s.Key), s.Number, s.Position, Is(s.Key, "order:"), Is(s.Key, "number:"), here.All(d => d.Key != s.Key))).ToList());
+        public bool Same => Now.All(r => !r.Wrong);
+    }
+
+    /// <summary>Both numberings, each side sorted by its own: the joystick numbers, and the places in DirectInput's order,
+    /// counted 1, 2, 3… among the devices shown.</summary>
+    public (Sides Numbers, Sides Order) Against(DeviceProfile p)
+    {
+        var differs = Differences(p, devices.Where(d => d.Connected).ToList()).Select(a => a.Id.StartsWith("number:") ? "number:" + a.Key : a.Id).ToHashSet();
+        var slots = p.Slots.Where(s => Alerting(s.Key)).OrderBy(s => s.Position).ToList();
+        var here = devices.Where(d => d.Connected && d.Known.Alert).OrderBy(d => d.Position).ToList();
+        Row Now(Device d, int? n, string what) => new(d.Key, d.Name, n, differs.Contains(what + d.Key), slots.All(s => s.Key != d.Key));
+        Row Then(NormalSlot s, int? n, string what) => new(s.Key, NameOf(s.Key), n, differs.Contains(what + s.Key), here.All(d => d.Key != s.Key));
+        return (new(here.OrderBy(d => d.Number ?? int.MaxValue).Select(d => Now(d, d.Number, "number:")).ToList(),
+                slots.OrderBy(s => s.Number ?? int.MaxValue).Select(s => Then(s, s.Number, "number:")).ToList()),
+            new(here.Select((d, i) => Now(d, i + 1, "order:")).ToList(), slots.Select((s, i) => Then(s, i + 1, "order:")).ToList()));
     }
 
     /// <summary>The device's Alert on Change is on (one not known: on).</summary>
@@ -490,9 +516,11 @@ internal sealed class DevicesHub : IDisposable
         var numbers = OrderPlan.Numbers(slots.Where(s => s.Number != null).ToDictionary(s => s.Key, s => s.Number!.Value),
             connected.Where(d => d.Number != null).Select(d => (d.Key, d.Number!.Value)));
         var order = slots.OrderBy(s => s.Position).Select(s => connected.FirstOrDefault(d => d.Key == s.Key)).OfType<Device>().ToList();
+        // (ones that aren't in it go after it, so its places are 1, 2, 3…)
+        order.AddRange(connected.Where(d => d.Known.Alert && slots.All(s => s.Key != d.Key)).OrderBy(d => d.Position));
         Logging.Log.Here.Info($"Restoring {p.Name}: {string.Join(", ", order.Select(d => $"{numbers.GetValueOrDefault(d.Key)}: {d.Name}"))}");
         var result = await Change(numbers, order, force);
-        if (result.Problem == null && settings.Alerts.Count == 0) Notifications.Show(T("Devices"), F("{0} restored", p.Name));
+        if (result.Problem == null && settings.Alerts.Count == 0) Notifications.Show(T("Devices"), F("{0}: everything in place", p.Name));
         return result;
     }
 

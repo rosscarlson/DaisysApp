@@ -45,16 +45,17 @@ What's plugged in is compared with the [profiles](#profiles); the first time, it
 device came or went (a HID device, 2.5 seconds after things settle), not on a timer, because listing opens every device
 and a running game feels it. It needs neither the tab nor the window open.
 
-When it matches no profile, it's compared with the one that has the most nearly the same devices (plug in the racing
-set and it's Racing it's held against, whichever was in use before), and the card on top shows what changed:
+The card on top holds what's plugged in now against a profile:
 
-- **The picture**: **Now** on the left, the profile on the right, each in the order of the joystick numbers. A device
-  that moved is red on the left, with a green arrow to where it is on the right; when it's DirectInput's order that
-  changed, its place in that is beside its name on both sides (**DirectInput 10** → **DirectInput 5**); a number that changed is red on
-  the left, green on the right; grey lines are where they belong. Amber: **Not plugged in**, or **Not in** the profile.
-  Only the devices that moved count, not the ones they moved past.
-- **Restore** *profile* puts them back ([below](#restore)).
-- **Keep This Order** (Confirm? first): the profile takes the order as it is now.
+- **The drop-down** picks the profile. By itself it's the one that fits what's plugged in (the most nearly the same
+  devices); pick another to see how that differs, which changes nothing. One with a device that isn't plugged in is
+  greyed, its tooltip naming what's missing: its order would have a gap.
+- **Two pictures**, one for each of Windows' numberings (above): **Joystick Numbers** and **DirectInput Order**. In each,
+  **Now** is on the left and the profile on the right, each sorted by its own numbers. A device out of place is red on
+  the left, with a green arrow to its place on the right; grey lines are right as they are, or only moved along by the
+  others. A numbering that's all right is one line, **All in place**. Amber: **Not in** the profile.
+- **Force** *profile* **Order** makes the profile's order ([below](#forcing-an-order)).
+- **Update** *profile* (Confirm? first; only for the one in use): it takes the order as it is now.
 - **Save as Profile**, when the devices themselves differ: a new profile, its name open to be typed.
 
 The title bar has it too: red (**Devices: order changed**), or amber (**Devices: check**) when a device is only missing or
@@ -65,10 +66,10 @@ others (since 4.2.4). **Alert on Change** (in a device's details, on by default)
 alerts and doesn't count in the others' order, for one that comes and goes, such as an Xbox pad. The others still warn
 if their numbers change.
 
-### Restore
+### Forcing an order
 
-New in 4.34.0f. For when a restart or another USB port has shuffled the devices: **Restore** in the card, or on any
-profile's row, puts what's plugged in back as that profile has it. First DirectInput's order, then the numbers; what
+New in 4.34.0f. For when a restart or another USB port has shuffled the devices, or to go to another profile's order:
+**Force** *profile* **Order** puts what's plugged in as that profile has it. First DirectInput's order, then the numbers; what
 Windows says afterwards is what counts, and a problem is said in the card.
 
 - **DirectInput's order** is the order of Windows' own list of HID devices. A device replugged keeps its place in it until
@@ -77,8 +78,8 @@ Windows says afterwards is what counts, and a problem is said in the card.
   order. Each drops out for a few seconds; calibration, names and settings stay. It stops at the first that can't be
   moved, or if Windows doesn't put it last.
 - **The numbers** go as below.
-- Devices in the profile that aren't plugged in are left out: plug them in and restore again.
-- A program with a device open stops it, and is named; **Force** then closes such programs and tries again.
+- Devices that aren't in the profile go after its own.
+- A program with a device open stops it, and is named; tick **Close Programs** and press it again to close such programs.
 
 ### Changing the numbers
 

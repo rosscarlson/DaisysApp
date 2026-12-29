@@ -2,7 +2,7 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
-- **4.34.0f (Gaming → Devices → Restore):** on the rig with the racing set: the card says Racing, with PXN-HB and TinyUSB HID moved; Restore Racing (no game running) → each device drops out in turn, the card goes, the order matches. If not, the card says why; the `Reorder:` lines are in the Devices log. After a restart: the same again.
+- **4.34.0m (Gaming → Devices → Force Order):** on the rig with the racing set: the card says Racing, DirectInput Order with PXN-HB 10 → 5 and TinyUSB HID 7 → 10; Flight greyed (the Warthog stick); Force Racing Order (no game running) → each device drops out in turn, the card goes, the order matches. If not, the card says why; the `Reorder:` lines are in the Devices log. After a restart: the same again.
 - **4.33.0 (Tools → Downloader):** checked with real downloads (harness and a copy of the app, by UI Automation): the
   Gilded Age playlist, one of its videos, a 4K video's versions, best / MP4 / 360p / a picked version, Opus / MP3 / M4A /
   WAV, skipped when there, stopped, quit in the middle. Not tried: a real Ctrl+V (it looks the address up by itself), a

@@ -10,8 +10,8 @@ using DaisysApp.Shared.Widgets;
 namespace DaisysApp.Applets.GameDevices;
 
 /// <summary>
-/// The tab: on top, while what's plugged in matches no profile, a picture of what changed (<see cref="ChangeMap"/>) and
-/// Restore, which puts it back; on the left the profiles, and every device as a block that opens to its details, with its number and a green dot while it has input;
+/// The tab: on top, a profile (the one that fits what's plugged in, or another picked) beside what's plugged in now
+/// (<see cref="ChangeMap"/>), and the button that makes its order; on the left the profiles, and every device as a block that opens to its details, with its number and a green dot while it has input;
 /// the one picked on the right, its picture, its axes and buttons, its Properties, and its axes' calibration under them (<see cref="CalibrationPanel"/>; clicking an axis picks it there).
 /// </summary>
 internal sealed class DevicesView : Grid
@@ -64,7 +64,7 @@ internal sealed class DevicesView : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
         ColumnDefinitions.Add(new ColumnDefinition());
 
-        restoreForce.Content = T("Force");
+        restoreForce.Content = T("Close Programs");
         restoreForce.ToolTip = T("Close the programs that have a device open");
         alertCard = Ui.Card(alertBody, new Thickness(0, 0, 0, 12));
         alertCard.SetResourceReference(Border.BorderBrushProperty, "DangerBrush");
@@ -274,70 +274,108 @@ internal sealed class DevicesView : Grid
         Render();
     }
 
-    /// <summary>The card on top: the profile, Restore, and the picture of what moved. Gone when everything's as it was.</summary>
+    /// <summary>The card on top: a drop-down of the profiles, how what's plugged in differs from the one picked, in each of
+    /// Windows' two numberings, and the button that makes its order.</summary>
     private void ShowChange()
     {
-        var p = settings.Active;
-        bool moved = hub.Alerts.Any(a => a.Order), others = hub.Alerts.Any(a => !a.Order);
-        if (hub.Alerts.Count == 0 && !restoring && restoreNote == null) restoreForce.IsChecked = false;
-        alertCard.Visibility = hub.Alerts.Count > 0 || restoring || restoreNote != null ? Visibility.Visible : Visibility.Collapsed;
+        var p = hub.Viewed;
         (restoreForce.Parent as Panel)?.Children.Remove(restoreForce);
         alertBody.Children.Clear();
-        if (alertCard.Visibility != Visibility.Visible) return;
-        alertCard.SetResourceReference(Border.BorderBrushProperty, moved ? "DangerBrush" : "CardBorderBrush");
+        alertCard.Visibility = p != null && hub.Devices.Any(d => d.Connected) ? Visibility.Visible : Visibility.Collapsed;
+        if (p == null || alertCard.Visibility != Visibility.Visible) return;
+        var missing = hub.Missing(p);
+        var (numbers, order) = hub.Against(p);
+        int wrong = numbers.Now.Concat(order.Now).Where(r => r.Wrong).Select(r => r.Key).Distinct().Count();
+        bool others = numbers.Now.Any(r => r.Other);
+        // (a profile only looked at isn't something wrong)
+        alertCard.SetResourceReference(Border.BorderBrushProperty, p == settings.Active && missing.Count == 0 && wrong > 0 ? "DangerBrush" : "CardBorderBrush");
 
-        var icon = Ui.Icon(hub.Alerts.Count > 0 ? Warning : Check, 16);
-        if (moved) icon.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
-        else if (others) icon.Foreground = Ui.Brush(DaisysApp.Shell.TitleBadges.Amber);
-        else icon.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
-        icon.Margin = new Thickness(0, 0, 8, 0);
+        var box = new ComboBox { Width = 190, VerticalAlignment = VerticalAlignment.Center, IsEnabled = !applying };
+        AutomationProperties.SetName(box, T("Profile"));
+        foreach (var x in hub.Profiles)
+        {
+            var not = hub.Missing(x);
+            var item = new ComboBoxItem { Content = x.Name, Tag = x, IsEnabled = not.Count == 0 };
+            if (not.Count > 0) item.ToolTip = T("Not plugged in:") + "\n" + string.Join("\n", not);
+            ToolTipService.SetShowOnDisabled(item, true);
+            ToolTipService.SetInitialShowDelay(item, 150);
+            box.Items.Add(item);
+            if (x == p) box.SelectedItem = item;
+        }
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedItem is not ComboBoxItem { Tag: DeviceProfile x } || x == hub.Viewed) return;
+            restoreNote = null;
+            Dispatcher.BeginInvoke(() => hub.View(x));   // (draws the card, and this, again)
+        };
+
+        bool fine = missing.Count == 0 && wrong == 0 && !others;
+        var icon = Ui.Icon(fine ? Check : Warning, 15);
+        icon.Margin = new Thickness(14, 0, 7, 0);
         icon.VerticalAlignment = VerticalAlignment.Center;
-        int count = hub.Alerts.Where(a => a.Order).Select(a => a.Key).Distinct().Count();
-        string name = p?.Name ?? "";
-        var title = Ui.Header(restoring ? F("Restoring {0}…", name) : p == null ? T("No profile") : moved ? name + ": " + P(count, "{0} device moved", "{0} devices moved")
-            : others ? F("{0}: different devices", name) : name, new Thickness(0));
-        title.VerticalAlignment = VerticalAlignment.Center;
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, title } };
+        if (missing.Count == 0 && wrong > 0) icon.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
+        else if (!fine) icon.Foreground = Ui.Brush(DaisysApp.Shell.TitleBadges.Amber);
+        else icon.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
+        var state = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+            Text = restoring ? T("Putting the devices in order…") : missing.Count > 0 ? T("Not plugged in:") + " " + string.Join(", ", missing)
+                : wrong > 0 ? P(wrong, "{0} device out of place", "{0} devices out of place") : others ? T("In place, with other devices too") : T("Everything in place") };
+        state.ToolTip = state.Text;
+        var head = new DockPanel();
+        DockPanel.SetDock(box, Dock.Left);
+        DockPanel.SetDock(icon, Dock.Left);
+        head.Children.Add(box);
+        if (!restoring) head.Children.Add(icon);
+        else state.Margin = new Thickness(14, 0, 0, 0);
+        head.Children.Add(state);
 
         var buttons = new List<UIElement>();
-        if (restoring) { }
-        else if (hub.Alerts.Count == 0)
-            buttons.Add(Ui.Button(T("Close"), () => { restoreNote = null; Render(); }));
-        else
+        if (!restoring && missing.Count == 0 && wrong > 0)
         {
-            restoreForce.Visibility = restoreNote != null && moved ? Visibility.Visible : Visibility.Collapsed;
+            restoreForce.Visibility = restoreNote != null ? Visibility.Visible : Visibility.Collapsed;
             buttons.Add(restoreForce);
-            if (others || p == null) buttons.Add(Ui.Button(T("Save as Profile"), SaveNew, T("Save what's plugged in now as a profile")));
-            else buttons.Add(ConfirmButton.Make(T("Keep This Order"), () => hub.SaveProfile(p.Name), F("{0} takes the order as it is now", p.Name)));
-            if (moved && p != null)
-            {
-                var restore = Ui.IconButton(Restore, F("Restore {0}", p.Name), T("Put the devices back in this profile's order. They drop out for a few seconds, one at a time"), () => RestoreProfile(p), accent: true);
-                restore.IsEnabled = !applying;
-                buttons.Add(restore);
-            }
+            if (p == settings.Active) buttons.Add(ConfirmButton.Make(F("Update {0}", p.Name), () => hub.SaveProfile(p.Name), F("{0} takes the order as it is now", p.Name)));
+            var make = Ui.IconButton(Restore, F("Force {0} Order", p.Name), T("Puts the devices in this profile's order. Each one moved drops out for a few seconds"), () => RestoreProfile(p), accent: true);
+            make.IsEnabled = !applying;
+            buttons.Add(make);
         }
+        else if (!restoring && !fine && hub.Alerts.Count > 0)
+            buttons.Add(Ui.Button(T("Save as Profile"), SaveNew, T("Save what's plugged in now as a profile")));
         foreach (var b in buttons.OfType<Button>()) b.Margin = new Thickness(8, 0, 0, 0);
-        alertBody.Children.Add(Ui.HeaderRow(head, buttons.ToArray()));
+        var row = Ui.HeaderRow(head, buttons.ToArray());
+        row.Margin = new Thickness(0);
+        alertBody.Children.Add(row);
         if (restoring)
         {
             var bar = Ui.Bar(4);
             bar.IsIndeterminate = true;
             bar.Margin = new Thickness(0, 10, 0, 0);
             alertBody.Children.Add(bar);
+            return;
         }
-        else if (restoreNote != null)
+        if (restoreNote != null)
         {
-            var note = Ui.Note(restoreNote, 6);
+            var note = Ui.Note(restoreNote, 8);
             note.SetResourceReference(TextBlock.ForegroundProperty, "ErrorTextBrush");
             alertBody.Children.Add(note);
         }
-        if (p == null || hub.Alerts.Count == 0) return;
-        if (restoring) return;
-        var (now, then) = hub.Sides();
-        alertBody.Children.Add(new ChangeMap(now, then, p.Name));
+        if (missing.Count > 0 || wrong == 0) return;
+        // the numbering that's wrong as a picture, one that's all right as a line over it
+        var maps = new WrapPanel();
+        alertBody.Children.Add(maps);
+        foreach (var (title, tip, sides) in new[]
+                 {
+                     (T("Joystick Numbers"), T("The number each device has: what older games go by"), numbers),
+                     (T("DirectInput Order"), T("The order games and Windows' Game Controllers list the devices in"), order),
+                 })
+        {
+            if (!sides.Same) { maps.Children.Add(new ChangeMap(title, tip, sides, p.Name)); continue; }
+            var line = ChangeMap.Title(title, tip, true);
+            line.Margin = new Thickness(0, 12, 0, 0);
+            alertBody.Children.Insert(alertBody.Children.IndexOf(maps), line);
+        }
     }
 
-    /// <summary>A row per profile: Restore on the ones that don't match, the one in use ticked (bold while it matches), its devices in its tooltip, Rename (the
+    /// <summary>A row per profile: the one in use ticked (bold while it matches), its devices in its tooltip, Rename (the
     /// pencil, or a double-click on its name: Enter keeps it, Esc doesn't), Delete.</summary>
     private void ShowProfiles()
     {
@@ -363,16 +401,6 @@ internal sealed class DevicesView : Grid
             tick.SetResourceReference(TextBlock.ForegroundProperty, hub.Alerts.Count == 0 ? "SuccessBrush" : "TextSecondaryBrush");
             DockPanel.SetDock(tick, Dock.Left);
             row.Children.Add(tick);
-            if (!active || hub.Alerts.Any(a => a.Order))
-            {
-                var restore = Ui.IconButton(Restore, "", F("Restore {0}", p.Name), () => RestoreProfile(p));
-                restore.Padding = new Thickness(8, 4, 8, 4);
-                restore.Margin = new Thickness(0, 0, 4, 0);
-                restore.IsEnabled = !applying;
-                AutomationProperties.SetName(restore, F("Restore {0}", p.Name));
-                DockPanel.SetDock(restore, Dock.Right);
-                row.Children.Add(restore);
-            }
             var name = new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
                 FontWeight = active && hub.Alerts.Count == 0 ? FontWeights.SemiBold : FontWeights.Normal, Background = Brushes.Transparent };
             var edit = new TextBox { Text = p.Name, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };

@@ -8,45 +8,60 @@ using DaisysApp.Shell;
 namespace DaisysApp.Applets.GameDevices;
 
 /// <summary>
-/// What changed, as a picture: what's plugged in now on the left, the profile on the right, each by joystick
-/// number, a line from each device to its place there. Grey: where it belongs; red, with an arrow to green: it moved (in
-/// DirectInput's order: its place there is beside its name, as the number can be the same); amber: it's only on one side.
+/// One of Windows' two numberings as a picture: what's plugged in now on the left, a profile on the right, each side sorted
+/// by its own numbers, a line from each device to its place there. Grey: right as it is; red, with an arrow to green:
+/// wrong; amber: it's only on one side.
 /// </summary>
 internal sealed class ChangeMap : Grid
 {
-    private const double RowH = 28, Gap = 4, LinesW = 130;
+    private const double RowH = 28, Gap = 4, LinesW = 100, ListW = 225;
 
-    public ChangeMap(List<DevicesHub.Row> now, List<DevicesHub.Row> profile, string name)
+    public ChangeMap(string title, string tip, DevicesHub.Sides sides, string name)
     {
-        MaxWidth = 900;
+        var (now, profile) = sides;
         HorizontalAlignment = HorizontalAlignment.Left;
-        Margin = new Thickness(0, 10, 0, 0);
-        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 385 });
-        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LinesW) });
-        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 385 });
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Put(Ui.Header(T("Now"), new Thickness(0, 0, 0, 6)), 0, 0);
-        Put(Ui.Header(name, new Thickness(0, 0, 0, 6)), 0, 2);
+        Margin = new Thickness(0, 12, 40, 0);
+        foreach (double w in new[] { ListW, LinesW, ListW }) ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w) });
+        for (int i = 0; i < 3; i++) RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var head = Title(title, tip, sides.Same);
+        SetColumnSpan(head, 3);
+        Put(head, 0, 0);
+        TextBlock Side(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6), TextTrimming = TextTrimming.CharacterEllipsis };
+        Put(Side(T("Now")), 1, 0);
+        Put(Side(name), 1, 2);
 
         var left = new StackPanel();
         var right = new StackPanel();
         var lines = new Canvas { Width = LinesW, IsHitTestVisible = false };
-        foreach (var r in now) left.Children.Add(Line(r, r.Moved || r.Renumbered ? "DangerBrush" : null, r.Other ? F("Not in {0}", name) : Place(r)));
-        foreach (var r in profile) right.Children.Add(Line(r, r.Moved || r.Renumbered ? "SuccessBrush" : null, r.Other ? T("Not plugged in") : Place(r)));
+        foreach (var r in now) left.Children.Add(Line(r, r.Wrong ? "DangerBrush" : null, r.Other ? F("Not in {0}", name) : ""));
+        foreach (var r in profile) right.Children.Add(Line(r, r.Wrong ? "SuccessBrush" : null, r.Other ? T("Not plugged in") : ""));
         // (the ones that moved last, over the rest)
-        foreach (var (r, i) in now.Select((r, i) => (r, i)).OrderBy(x => x.r.Moved || x.r.Renumbered))
+        foreach (var (r, i) in now.Select((r, i) => (r, i)).OrderBy(x => x.r.Wrong))
         {
             int j = profile.FindIndex(p => p.Key == r.Key);
-            if (j >= 0) Connect(lines, Middle(i), Middle(j), r.Moved || r.Renumbered);
+            if (j >= 0) Connect(lines, Middle(i), Middle(j), r.Wrong);
         }
-        Put(left, 1, 0);
-        Put(lines, 1, 1);
-        Put(right, 1, 2);
+        Put(left, 2, 0);
+        Put(lines, 2, 1);
+        Put(right, 2, 2);
     }
 
-    /// <summary>Its place in DirectInput's order, if that's what changed.</summary>
-    private static string Place(DevicesHub.Row r) => r.Moved ? F("DirectInput {0}", r.Position) : "";
+    /// <summary>The numbering's name, and a green tick when it's all as the profile has it (on its own, that's all that's shown).</summary>
+    public static StackPanel Title(string title, string tip, bool same)
+    {
+        var text = Ui.Header(title, new Thickness(0));
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8), ToolTip = tip, Background = Brushes.Transparent, Children = { text } };
+        if (!same) return row;
+        var tick = Ui.Icon("\ue73e", 13);
+        tick.Margin = new Thickness(8, 0, 5, 0);
+        tick.VerticalAlignment = VerticalAlignment.Center;
+        tick.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
+        var all = Ui.Secondary(T("All in place"));
+        all.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(tick);
+        row.Children.Add(all);
+        return row;
+    }
 
     private static double Middle(int row) => row * (RowH + Gap) + RowH / 2;
 
@@ -57,21 +72,20 @@ internal sealed class ChangeMap : Grid
         Children.Add(e);
     }
 
-    /// <summary>A device: its number, its name and, if it's only on this side or moved, that.</summary>
+    /// <summary>A device: its number, its name and, if it's only on this side, that.</summary>
     private static Border Line(DevicesHub.Row r, string? brush, string note)
     {
         var number = new TextBlock { Text = DevicesHub.Show(r.Number), FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var chip = new Border { Width = 26, CornerRadius = new CornerRadius(4, 0, 0, 4), Margin = new Thickness(0, 0, 9, 0), Child = number, ToolTip = T("Joystick number") };
-        chip.SetResourceReference(Border.BackgroundProperty, r.Renumbered && brush != null ? brush : "CardBorderBrush");
-        if (r.Renumbered) number.Foreground = brush == "SuccessBrush" ? Brushes.Black : Brushes.White;
+        var chip = new Border { Width = 26, CornerRadius = new CornerRadius(4, 0, 0, 4), Margin = new Thickness(0, 0, 9, 0), Child = number };
+        chip.SetResourceReference(Border.BackgroundProperty, r.Wrong && brush != null ? brush : "CardBorderBrush");
+        if (r.Wrong) number.Foreground = brush == "SuccessBrush" ? Brushes.Black : Brushes.White;
         var row = new DockPanel();
         DockPanel.SetDock(chip, Dock.Left);
         row.Children.Add(chip);
         if (note.Length > 0)
         {
             var why = new TextBlock { Text = note, FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 8, 0) };
-            if (r.Other) why.Foreground = Ui.Brush(TitleBadges.Amber);
-            else why.SetResourceReference(TextBlock.ForegroundProperty, brush == "SuccessBrush" ? brush : "ErrorTextBrush");
+            why.Foreground = Ui.Brush(TitleBadges.Amber);
             DockPanel.SetDock(why, Dock.Right);
             row.Children.Add(why);
         }
@@ -81,6 +95,7 @@ internal sealed class ChangeMap : Grid
         frame.SetResourceReference(Border.BackgroundProperty, "ControlBrush");
         if (r.Other) frame.BorderBrush = Ui.Brush(TitleBadges.Amber);
         else frame.SetResourceReference(Border.BorderBrushProperty, brush ?? "CardBorderBrush");
+        frame.ToolTip = r.Name;
         AutomationProperties.SetName(frame, r.Name);
         return frame;
     }

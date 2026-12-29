@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0m** (local)
+- **Gaming → Devices:** pick any profile in the card on top to see how what's plugged in now differs from it, and **Force**
+  its order. The one that fits is picked by itself. A profile with a device that isn't plugged in is greyed, and its
+  tooltip says which.
+- **Gaming → Devices:** Windows' two numberings each have their own picture (**Joystick Numbers**, **DirectInput Order**),
+  both sides counted from 1 with arrows to where a device belongs. One that's all right is just a line.
+
 **4.34.0l** (local)
 - **Shortcuts:** a **+** beside a shortcut's × adds another key or button that does the same, in a row of its own
   under it (its × removes it). Clearing the shortcut itself puts its first extra in its place. (Core 0.78:
