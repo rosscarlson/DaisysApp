@@ -3,6 +3,28 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.0**
+- **Gaming → ButtonBox:** a **binding map widget** on your monitor (the switches and knobs as on the box, each part's
+  Description, lit as they're used), shown only for the profiles you turn it on for (the 4 × 4 grid icon beside
+  All2Joy); the box's screen **Bindings** widget drawn the same way, live.
+- **Gaming → ButtonBox:** box inputs linked from other modules' shortcuts belong to one profile (unlinking takes them
+  off that profile only), with a pencil for their Description; a **+** on any shortcut adds another key or button
+  (Core 0.78–0.79).
+- **Gaming → ButtonBox:** right-click a switch or knob on the face to **Copy**, **Paste**, **Clear** or make it
+  joystick buttons; each profile comes back on the screen page it showed last; push buttons wrap round their pages;
+  the System profile's input pages are widgets and the profile can be moved.
+- **Gaming → ButtonBox:** the round knob: the tab's knob follows the page the real knob is turned to (knob firmware
+  2.0), names a word a line, a bigger marker between 9 and 3 o'clock, positions kept, and each profile's icon picked in
+  the Profiles list, with icons for iRacing, Forza Horizon, Elite Dangerous, Star Citizen, GTA VI, Cyberpunk 2077 and
+  Overwatch. Subtext is gone.
+- **Gaming → ButtonBox:** box firmware 2.7 (no knob turns lost while the screen is drawn), firmware checks in the
+  gear's window, flashing fixes; Star Citizen standby icon, On foot's air check, temperatures in °C.
+- **Gaming → Devices:** **Restore** and **Force** put shuffled devices back (joystick numbers and DirectInput's order),
+  wheels moved with all their parts, a picture of what changed, profiles to compare against, **Restart** for programs
+  closed to force an order.
+- **Audio → Noise:** **Keep my voice** (your voice no longer cuts out over a loud game), a one-sided mic no longer
+  halved, Voicemeeter's outputs named by their bus.
+
 **4.34.0zh** (local)
 - **Gaming → ButtonBox:** the knob's red marker for the profile pages stays between 9 and 3 o'clock (it went most of
   the way round), and it's half as big again. Each profile in the list has its knob icon beside it: click it to choose
