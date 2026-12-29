@@ -125,9 +125,8 @@ public sealed class BoxProfile
     /// still read).</summary>
     public bool OnKnob { get; set; } = true;
 
-    /// <summary>The knob page's subtext (the line under the name, which is the profile's) and its icon (the icon library's
-    /// name, e.g. "steering").</summary>
-    public string? KnobCaption { get; set; }
+    /// <summary>The knob page's icon (the icon library's name, e.g. "steering"; 4.34.0zh: chosen in the profile list too;
+    /// its subtext is gone).</summary>
     public string? KnobIcon { get; set; }
 
     /// <summary>What the knob does once this profile is in use: a page each, turned through; HOME goes back to the profiles.</summary>
@@ -230,7 +229,6 @@ public sealed class BoxProfile
 public sealed class KnobFunction
 {
     public string Name { get; set; } = "";
-    public string? Subtext { get; set; }
     public string? Icon { get; set; }
     public bool Dial { get; set; }
     public J2KAction? Press { get; set; }

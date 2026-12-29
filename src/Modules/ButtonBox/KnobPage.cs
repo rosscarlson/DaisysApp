@@ -31,26 +31,26 @@ internal static class KnobPage
     public static double Angle(int index, int count) =>
         count < 2 ? 0 : (index - (count - 1) / 2.0) * Math.Min(60, 180.0 / (count - 1));
 
-    /// <summary>A profile's page among the profiles (the knob's home): its name (as typed), its subtext, PRESS TO LOAD
-    /// or ACTIVE.</summary>
+    /// <summary>A profile's page among the profiles (the knob's home): its name (as typed), PRESS TO LOAD or ACTIVE.
+    /// (4.34.0zh) No subtext.</summary>
     public static BitmapSource Render(BoxProfile p, int index, int count, bool inUse) =>
-        Page("", p.KnobIcon, p.Name, p.KnobCaption, index, count, d =>
+        Page("", p.KnobIcon, p.Name, index, count, d =>
         {
             if (inUse) Spaced(d, "ACTIVE", 120, 203, 9, Acc, 1.0);
             else Spaced(d, "PRESS TO LOAD", 120, 203, 9, Grey, 1.0);
         });
 
-    /// <summary>One of the profile in use's functions: the profile's name on top, the function's icon, name and subtext
-    /// (PRESS or PRESS TO ADJUST when there's none), and the HOME button (touched, back to the profiles).</summary>
+    /// <summary>One of the profile in use's functions: the profile's name on top, the function's icon and name,
+    /// and the HOME button (touched, back to the profiles).</summary>
     public static BitmapSource RenderFunction(BoxProfile p, KnobFunction f, int index, int count) =>
-        Page(p.Name.ToUpperInvariant(), f.Icon, f.Name, f.Subtext ?? (f.Dial ? "Press to adjust" : "Press"), index, count, d =>
+        Page(p.Name.ToUpperInvariant(), f.Icon, f.Name, index, count, d =>
         {
             var pill = new Rect(120 - 30, 213 - 10, 60, 20);
             d.DrawRoundedRectangle(null, new Pen(Brush(Sec), 1.4), pill, 10, 10);
             Spaced(d, "HOME", 120, 213, 8.5, Sec, 1.0);
         });
 
-    private static BitmapSource Page(string caption, string? iconName, string title, string? subtext, int index, int count, Action<DrawingContext> bottom)
+    private static BitmapSource Page(string caption, string? iconName, string title, int index, int count, Action<DrawingContext> bottom)
     {
         var visual = new DrawingVisual();
         using (var d = visual.RenderOpen())
@@ -67,7 +67,6 @@ internal static class KnobPage
             double size = 30;
             while (size > 8 && Text(title, size, Black, White).WidthIncludingTrailingWhitespace > 176) size--;
             Centred(d, Text(title, size, Black, White), 120, 140);
-            if (!string.IsNullOrWhiteSpace(subtext)) Spaced(d, Fit(subtext.ToUpperInvariant(), 10, Bold, 170), 120, 162, 10, Sec, 1.0);
             Dots(d, 182, count, index);
             bottom(d);
             if (index > 0) Centred(d, Text("<", 16, Black, Dim), 32, 120);

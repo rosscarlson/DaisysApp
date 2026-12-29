@@ -109,14 +109,14 @@ internal sealed class KnobSync : IDisposable
         {
             var p = pages[i];
             bool used = IsInUse(p);
-            key = $"{p.Name}\n{p.KnobCaption}\n{p.KnobIcon}\n{i}/{pages.Count}\n{used}";
+            key = $"{p.Name}\n{p.KnobIcon}\n{i}/{pages.Count}\n{used}";
             render = () => KnobPage.Render(p, i, pages.Count, used);
         }
         else
         {
             var p = inUse!;
             var f = Functions[i];
-            key = $"{p.Name}\n{f.Name}\n{f.Subtext}\n{f.Icon}\n{f.Dial}\n{i}/{Functions.Count}";
+            key = $"{p.Name}\n{f.Name}\n{f.Icon}\n{f.Dial}\n{i}/{Functions.Count}";
             render = () => KnobPage.RenderFunction(p, f, i, Functions.Count);
         }
         if (drawn.TryGetValue(id, out var d) && d.Key == key) return d;

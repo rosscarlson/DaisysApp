@@ -753,12 +753,43 @@ internal sealed class ButtonBoxView : UserControl
         profileList.Items.Clear();
         foreach (var p in profiles)
         {
-            var item = new ListBoxItem { Content = p.Name, Tag = p, Padding = new Thickness(6, 5, 6, 5) };
+            var item = new ListBoxItem { Content = ProfileRow(p), Tag = p, Padding = new Thickness(6, 3, 6, 3) };
             AutomationProperties.SetName(item, p.Name);
             profileList.Items.Add(item);
             if (p == Showing) profileList.SelectedItem = item;
         }
         filling = false;
+    }
+
+    /// <summary>(4.34.0zh) A profile in the list: its knob icon (click it to choose one; dashed when it has none) and its name.</summary>
+    private FrameworkElement ProfileRow(BoxProfile p)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var face = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(5), Background = Brushes.Black };
+        if (IconLibrary.GeometryOf(p.KnobIcon) is { } g && !g.IsEmpty())
+            face.Child = new Viewbox { Width = 18, Height = 18, Child = new System.Windows.Shapes.Path { Data = g, Fill = Ui.Brush("#1EB2E6"), Width = 24, Height = 24 } };
+        else
+        {
+            face.Background = Brushes.Transparent;
+            var dashes = new System.Windows.Shapes.Rectangle { StrokeDashArray = new DoubleCollection { 2, 2 }, StrokeThickness = 1, RadiusX = 5, RadiusY = 5 };
+            dashes.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextSecondaryBrush");
+            face.Child = dashes;
+        }
+        var tile = new Button { Content = face, Padding = new Thickness(0), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, Focusable = true,
+            Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) },
+            ToolTip = T("Its icon on the knob: click to choose one") };
+        AutomationProperties.SetName(tile, F("Icon for {0}", p.Name));
+        tile.Click += (_, _) =>
+        {
+            var w = new IconPickerWindow(p.KnobIcon, Ui.Brush("#1EB2E6"), Brushes.Black) { Owner = Window.GetWindow(this) };
+            if (w.ShowDialog() != true) return;
+            p.KnobIcon = w.Result;
+            Save(p);
+            Render();
+        };
+        row.Children.Add(tile);
+        row.Children.Add(new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center });
+        return row;
     }
 
     /// <summary>(4.34.0zb) Whether the binding map widget shows while this profile is in use.</summary>
@@ -806,7 +837,6 @@ internal sealed class ButtonBoxView : UserControl
         {
         // its name, which is also its name on the knob (renamed as the box is left)
         s.Children.Add(Field(T("Profile"), p.Name, T("Its name, here and on the knob"), v => { if (v.Length > 0) Rename(p, v); }, p, top: 0));
-        s.Children.Add(Field(T("Subtext"), p.KnobCaption ?? "", T("The line under the name on the knob, e.g. Sim racing"), v => p.KnobCaption = v.Length > 0 ? v : null, p));
         s.Children.Add(new TextBlock { Text = T("Games"), Margin = new Thickness(0, 12, 0, 4) });
         var games = Ui.ProgramList(p.Programs, () => Save(p), T("Take {0} off this profile"));
         // (4.33.0e) All2Joy right of Select App: every switch and knob a joystick button, in order
@@ -1504,7 +1534,6 @@ internal sealed class ButtonBoxView : UserControl
             head.Children.Add(new TextBlock { Text = F("{0}.", i + 1), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
             box.Children.Add(head);
             box.Children.Add(Field(T("Name"), f.Name, T("Its name on the knob"), v => f.Name = v, p, top: 4));
-            box.Children.Add(Field(T("Subtext"), f.Subtext ?? "", T("The line under it (empty: Press, or Press to adjust)"), v => f.Subtext = v.Length > 0 ? v : null, p));
             var line = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             var kind = Ui.Choice(new[] { (T("Press"), false), (T("Dial"), true) }, f.Dial, v => { f.Dial = v; Save(p); Render(); }, 90);
             kind.ToolTip = T("Press: does its action. Dial: a press starts adjusting, each click of a turn does Left or Right, a press ends it.");

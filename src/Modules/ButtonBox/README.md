@@ -39,9 +39,10 @@ see-through and click-through like every widget (right-click it to edit or delet
    button** first: **Joystick** (1, 2…, as many as the box has) and **Button** (1–128). Anything else there is as in
    Button2Key.
 3. **Profiles** on the left: **New**, **Copy**, **Delete**, and the arrows (the order, here and on the knob; System
-   too). Picking
+   too). Each has its knob icon beside it: click it to choose one (games DA has widgets for have their own icons, first in
+   the list). Picking
    one makes it the profile in use (the box and the knob change with it). Under them, the profile: **Profile** (its
-   name, here and on the knob: typing a new one renames it), **Subtext** (the line under the name on the knob), its
+   name, here and on the knob: typing a new one renames it), its
    **Games** (program names, or **Select App**), and **All2Joy** beside it (click twice): every switch and knob a
    button of the box's joystick, in the face's order (1–40), the Page buttons left as the screen's (a new profile
    starts so). The joystick is the box's own USB device, there whenever the box is plugged in (DA only tells it which
@@ -189,14 +190,14 @@ in the tab, and one picked in the tab is the one on the knob.
 
 **Functions:** once a profile is in use, the knob shows its functions instead (click the round knob on the box's face
 to set them): a page each, turned through; **HOME** (touched, at the bottom of the screen) goes back to the profiles.
-A function has a **Name**, a **Subtext** (empty: Press, or Press to adjust), an icon, and is a **Press** (pressing the
+A function has a **Name**, an icon, and is a **Press** (pressing the
 knob does its action) or a **Dial** (pressing starts adjusting: each click of a turn does **Turn left** or **Turn
 right**, until it's pressed again). The actions are Button2Key's (keys, macros, the mouse, a program, a profile), sent
 while ButtonBox is on and the app isn't the window in front. The arrows order them, the bin removes one.
 
 A page is drawn here in the look designed for the knob (black, the cyan-to-navy ring, a red marker where the page is
-among the others, its icon, its name, the line under it, a dot per page, PRESS TO LOAD or ACTIVE) and sent to the knob
-as a picture; the profile card shows it (its name, **Subtext**; click it for its icon: the icon library Button2Key
+among the others, from 9 to 3 o'clock, its icon, its name, a dot per page, PRESS TO LOAD or ACTIVE) and sent to the knob
+as a picture; the profile card shows it (click it for its icon: the icon library Button2Key
 Remote uses), and the box's face shows the page in use. **Knob** in ButtonBox connections (the gear) is how it's connected:
 **USB: Automatic** (the default: every Espressif port in USB-Serial/JTAG mode is asked), a COM port, or **Network
 (WiFi)**: its address (`bbknob.local`, or an IP address) and **Search**, which looks for it on this PC's networks (its

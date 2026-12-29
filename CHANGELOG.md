@@ -5,7 +5,9 @@ module's guide describes that module.)
 
 **4.34.0zh** (local)
 - **Gaming → ButtonBox:** the knob's red marker for the profile pages stays between 9 and 3 o'clock (it went most of
-  the way round), and it's half as big again.
+  the way round), and it's half as big again. Each profile in the list has its knob icon beside it: click it to choose
+  one; the icon picker starts with new icons for iRacing, Forza Horizon, Elite Dangerous, Star Citizen, GTA VI, Cyberpunk
+  2077 and Overwatch. The knob's Subtext (profiles' and functions') is gone, and with it the line under the name.
 
 **4.34.0zg** (local)
 - **Gaming → ButtonBox:** the tab's round knob follows the real knob's page as it's turned (4.34.0zf's never got the

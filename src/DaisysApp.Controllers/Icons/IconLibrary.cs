@@ -8,11 +8,16 @@ namespace DaisysApp.Controllers;
 /// The icon library: Material Design Icons (Pictogrammers, pictogrammers.com; Apache 2.0), about 7,000 icons in one
 /// style, each a single path on a 24 × 24 grid, so it can be drawn in any colour, here and on any device. Built into the
 /// library (Icons/mdi.txt.gz: name, aliases and tags, path, a line each); read the first time it's needed. Button2Key
-/// Remote's buttons and ButtonBox's knob pages use it (Button2Key Remote's until 4.29.1b).
+/// Remote's buttons and ButtonBox's knob pages use it (Button2Key Remote's until 4.29.1b). (4.34.0zh) Games' icons
+/// drawn for DA (Icons/games.txt, the same format; a game's added there with its widgets) come first.
 /// </summary>
 public static class IconLibrary
 {
-    public sealed record Icon(string Name, string Words, string Path);
+    public sealed record Icon(string Name, string Words, string Path)
+    {
+        /// <summary>One of DA's games' icons (games.txt).</summary>
+        public bool Game { get; init; }
+    }
 
     private static List<Icon>? icons;
     private static Dictionary<string, Icon>? byName;
@@ -33,6 +38,20 @@ public static class IconLibrary
         var list = new List<Icon>();
         try
         {
+            using var games = typeof(IconLibrary).Assembly.GetManifestResourceStream("games.txt");
+            if (games != null)
+            {
+                using var reader = new StreamReader(games);
+                while (reader.ReadLine() is { } line)
+                {
+                    var parts = line.Split('\t');
+                    if (!line.StartsWith('#') && parts.Length == 3) list.Add(new Icon(parts[0], parts[1], parts[2]) { Game = true });
+                }
+            }
+        }
+        catch (Exception ex) { Logging.ErrorLog.Write("Reading the games' icons", ex); }
+        try
+        {
             using var stream = typeof(IconLibrary).Assembly.GetManifestResourceStream("mdi.txt.gz");
             if (stream != null)
             {
@@ -46,7 +65,7 @@ public static class IconLibrary
             }
         }
         catch (Exception ex) { Logging.ErrorLog.Write("Reading the icon library", ex); }
-        byName = list.ToDictionary(i => i.Name, StringComparer.OrdinalIgnoreCase);
+        byName = list.GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         return list;
     }
 
@@ -83,7 +102,8 @@ public static class IconLibrary
         var words = text.ToLowerInvariant().Split(new[] { ' ', ',', '-' }, StringSplitOptions.RemoveEmptyEntries);
         if (words.Length == 0) return All.ToList();
         return All.Where(i => words.All(w => i.Name.Contains(w) || i.Words.Contains(w)))
-            .OrderBy(i => Rank(i.Name, words[0]))
+            .OrderBy(i => !i.Game)
+            .ThenBy(i => Rank(i.Name, words[0]))
             .ThenBy(i => i.Name.Length)
             .ToList();
     }
