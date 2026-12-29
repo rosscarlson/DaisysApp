@@ -79,7 +79,12 @@ Windows says afterwards is what counts, and a problem is said in the card.
   moved, or if Windows doesn't put it last.
 - **The numbers** go as below.
 - Devices that aren't in the profile go after its own.
+- A device with several parts (a Fanatec wheel is three) moves with all of them, in their own order: Windows gives out the
+  ids games know a wheel by in that order. If they're mixed up, the card says so, and Force puts them right.
 - A program with a device open stops it, and is named; tick **Close Programs** and press it again to close such programs.
+- What was closed is listed in the card: **Restart** *program* or **Restart All** starts it again as it was (its options
+  and folder, as administrator only if it was), × leaves it closed. One that can't be started from here (a Windows service,
+  a Store app, part of a program still running) is greyed, with why in its tooltip.
 
 ### Changing the numbers
 
@@ -97,7 +102,7 @@ counts:
    a restart. Windows won't switch off a device a program has open, so the whole app lets go of every controller
    first; if another program has one, the tab names the device and the program (the details are in the Devices log).
    With **Force** ticked, those programs are closed and it's tried again (up to three times; Windows' own processes
-   and Daisy's App are left alone), and the tab lists what it closed, to start again if needed.
+   and Daisy's App are left alone), and the card on top has a **Restart** button for each.
 
 When every number is right and that matches a profile, it's the one in use; matching none, the profile in use takes
 the new order if it has the same devices, else the card stays, to save one. If Windows didn't move them, the tab says
