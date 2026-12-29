@@ -21,11 +21,18 @@ The box's face is drawn as it's built, top to bottom:
 | 2 rows of 4 | Knobs 1–8, encoders that also press in | **Turn left**, **Turn right** (each click a short press), **Press** |
 | Round | The round knob: picks the profile (below) | |
 
-Under each control: what each of its inputs does (**J1 B5** = joystick 1, button 5).
+Under each control: what each of its inputs does: its **Description** when it has one (4.34.0t, to read as a keymap),
+else what it sends (**J1 B5** = joystick 1, button 5).
+
+**Binding map widget** (4.34.0t; the keyboard button right of the gear, or right-click the face → Make Widget): the
+switches and knobs laid out as on the box (not the push buttons or the round knob), each with its name and what each
+part does in the profile in use, lit as it's used; it follows profile changes by itself and is placed, sized,
+see-through and click-through like every widget (right-click it to edit or delete it).
 
 1. **Click a control** to pick it (or press it on the box: with the tab in front nothing is sent, the control lights up
    and is picked). A switch or knob has a **Name** at the top of its details (what it's for in this profile, e.g.
-   Throttle; since 4.33.0g): shown under it on the face and on the **Bindings** widget. While it's used: a switch shows ▲ or ▼, a knob's pointer turns with it (a click is 30°) and it
+   Throttle; since 4.33.0g): shown under it on the face, on the **Bindings** widget, and on the round knob when it's used
+   (a switch with no Name: its up's or down's Description, 4.34.0s). While it's used: a switch shows ▲ or ▼, a knob's pointer turns with it (a click is 30°) and it
    fills while pressed, and the input's line under it (bold blue) and its row on the right light up. Its inputs are listed on the right, each with **Change…** and **×** (clear).
 2. **Change…** (or double-click the control) opens Button2Key's window with **Description** at the top (optional:
    shown at the top right of the box's screen for 2 s while it's pressed; empty: nothing) and **Press a joystick
@@ -93,7 +100,8 @@ drop-downs (its group, then the widget; since 4.33.0n): picking one puts it in t
 A widget also has its **Size** (across × down from its top left), the arrows to move it, and **Remove**; a widget placed
 over others replaces them. The face shows the page live, as the box does. A widget with nothing to show (no game,
 SimEffects off…) is a round red error icon on the box, or one icon in the middle when no widget on the page has data
-(4.33.0n); why is written in red under the screen in the tab. Across the top of every page (since 4.33.0b): its name on the left, and on the
+(4.33.0n); a Star Citizen widget while the game runs but has nothing for it (loading, menus, not at a ship's controls)
+is a blue standby icon instead, a ring with a dot (4.34.0r). Why is written in red under the screen in the tab. Across the top of every page (since 4.33.0b): its name on the left, and on the
 right what's being pressed for 2 s (the binding's **Description**, or a linked shortcut's name; nothing if it has none).
 
 | Widget | Size | Shows |
@@ -286,6 +294,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | `ButtonBoxApplet.cs` | The sub-tab and the tray menu |
 | `ButtonBoxView.cs` | The tab: on / off and the box, the profile (its games), the profiles; the face; the control picked |
 | `BoxLayout.cs` | The face: its controls and their input ids |
+| `BindingMap.cs` | An input's words (`Binding.Text`), and the binding map widget (Core's `Widget`) |
 | `BoxProfiles.cs` | The settings, the profile format and where profiles are saved |
 | `BoxEngine.cs` | The thread: the box's inputs through Button2Key's `ActionRunner` (a knob's click a 40 ms press), the joystick map for the box, a game starting picking its profile |
 | `KnobPage.cs` | A knob page drawn (the v3 look), and as runs for the knob |
