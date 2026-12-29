@@ -85,6 +85,15 @@ public sealed class BoxProfile
     /// <summary>A control's name in this profile: the user's, else its own.</summary>
     public string NameOf(BoxControl c) => Names.TryGetValue(c.Id, out var n) && !string.IsNullOrWhiteSpace(n) ? n : c.Name;
 
+    /// <summary>(4.34.0s) The name to show on the knob for an input used: its control's name; a switch with none given
+    /// its up's or down's Description when that has one.</summary>
+    public string NameOf(BoxControl c, string inputId)
+    {
+        if (Names.TryGetValue(c.Id, out var n) && !string.IsNullOrWhiteSpace(n)) return n;
+        if (c.Kind == ControlKind.Toggle && Inputs.TryGetValue(inputId, out var a) && !string.IsNullOrWhiteSpace(a.Description)) return a.Description.Trim();
+        return c.Name;
+    }
+
     /// <summary>Its place in the list and on the knob (lowest first).</summary>
     public int Order { get; set; }
 

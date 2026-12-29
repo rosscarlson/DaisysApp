@@ -111,7 +111,7 @@ internal sealed class BoxEngine : IDisposable
             }
             // (4.33.0b) to anything linked to it directly (another module's shortcut: Core's BoxInputs)
             Shared.Hotkeys.BoxInputs.Raise(id, down);
-            if (down && Named != null && BoxLayout.ControlOf(id) is { Kind: not ControlKind.Button } c && Active() is { } p) Named(p.NameOf(c));
+            if (down && Named != null && BoxLayout.ControlOf(id) is { Kind: not ControlKind.Button } c && Active() is { } p) Named(p.NameOf(c, id));
             events.Enqueue((id, down));
             wake.Set();
         };

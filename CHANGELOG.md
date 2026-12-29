@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0s** (local)
+- **Gaming → ButtonBox:** a switch with no name of its own shows its up's or down's **Description** on the round knob
+  when it's moved (its own name, "Switch 3", only when that's empty too).
+
 **4.34.0r** (local)
 - **Gaming → ButtonBox:** a Star Citizen widget with nothing to show while the game is running (loading, in the
   menus, not at a ship's controls) shows a blue standby icon (a ring with a dot) instead of the red error icon; red
