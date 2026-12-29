@@ -63,6 +63,13 @@ Read only when working in this folder. Keep it short.
   View: `touchSub`, `PageList` (click, drag by grip, bin), pencil + **+** icons, the panel's title the page's name,
   `PageCaption` under the face's buttons ("Race (2/3)"), `TouchPage.PageName/DefaultName` ("Page 1.2"). Tested in
   DaisysDev (add, pick, drag, title); not the box's presses, removing, Next/Previous.
+- **4.34.0p: the System profile is ordinary.** Its old fixed pages 2–4 are widgets (`Widgets/InputWidgets.cs`,
+  `BoxInputsWidget`, ids allinputs/switches/knobs, 2 × 2, a 480 × 232 plan scaled; lit from `BoxEngine.IsLit` via
+  `LiveScreen.IsLit`/`Poke`, flips via `LiveScreen.FlipSwitches/FlipKnobs`). A page showing one is a checking page
+  (`TouchSync.Checking` → `BoxEngine.Checking`: no actions, empty joystick map; knob 8 inverts the switch/knob used
+  last on Switches/Knobs). System's pages are widget pages with MorePages; `SystemVersion` 3 filled pages 2–4 once;
+  `Sort` no longer pins it last (its Order put last once on that upgrade); new profiles go before it when it's last.
+  Still special: no joystick, no knob functions, can't be deleted, box commands run while paused.
 - **DaisysDev testing:** `%TEMP%\bbtest\uia.ps1` (-Path, -Click, -Shot), `scripts/mouse.ps1 X Y` and
   `scripts/drag.ps1` for real clicks (the face's push buttons ignore UIA; a notice banner shifts the layout ~65 px).
   Copy the built module dll/pdb into `%TEMP%\DaisysDev\modules\ButtonBox`; the window takes ~25 s to appear.
