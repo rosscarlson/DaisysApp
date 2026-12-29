@@ -64,58 +64,60 @@ internal sealed class HeaderWidget : LiveWidget
 }
 
 /// <summary>(4.33.0g) The box's switches and knobs as they sit on the face (two rows of four switches, two rows of four
-/// knobs), each with its name in the profile (its own name, dimmer, until it's given one): what's where, at a glance.
-/// Made for a 2 × 2 page with Show Name off, so it has the whole screen.</summary>
+/// knobs). Since 4.34.0zd drawn as the desktop binding map: the user's name for each (if any) and what each part does,
+/// lit live as it's used. Made for a 2 × 2 page with Show Name off, so it has the whole screen.</summary>
 internal sealed class BindingsWidget : LiveWidget
 {
-    public override int Fps(LiveData data) => 2;
+    // (4.34.0zd) as the desktop binding map: each switch and knob a box with the user's name for it (if any) and what
+    // each part does (its Description, or a linked shortcut's words; "—"), lit while it's used
+    private static readonly BoxControl[] Controls = BoxLayout.Controls.Where(c => c.Kind != ControlKind.Button)
+        .OrderBy(c => c.Kind == ControlKind.Toggle ? 0 : 1).ThenBy(c => c.Number).ToArray();
+    private static readonly string[] Parts = Controls.SelectMany(c => c.Inputs).Select(i => i.Id).ToArray();
 
-    public override object? Key(LiveData data) => string.Join("\n", data.Names.OrderBy(kv => kv.Key).Select(kv => kv.Key + "=" + kv.Value));
+    public override int Fps(LiveData data) => 30;
+
+    public override object? Key(LiveData data)
+    {
+        var lit = new System.Text.StringBuilder(Parts.Length);
+        foreach (var id in Parts) lit.Append(data.IsLit(id) ? '1' : '0');
+        return lit + "\n" + string.Join("\n", data.Names.OrderBy(kv => kv.Key).Select(kv => kv.Key + "=" + kv.Value));
+    }
+
+    private static string Words(LiveData data, string inputId) =>
+        data.Names.TryGetValue(TouchSync.DisplayKey + inputId, out var w) && !string.IsNullOrWhiteSpace(w) ? w : "—";
 
     public override void Draw(DrawingContext d, Rect r, LiveData data)
     {
         Card(d, r);
-        var rows = new[] { ControlKind.Toggle, ControlKind.Toggle, ControlKind.Knob, ControlKind.Knob };
-        double pad = Math.Max(4, r.Height * 0.02), rowH = (r.Height - pad * 2) / 4, colW = (r.Width - pad * 2) / 4;
-        for (int row = 0; row < 4; row++)
+        double pad = Math.Max(3, r.Height * 0.015), gap = Math.Max(2, r.Width * 0.006);
+        double colW = (r.Width - pad * 2) / 4, rowH = (r.Height - pad * 2) / 4;
+        // one size for every line: 4 lines (a named knob) fit a box's height
+        double size = Math.Clamp((rowH - gap * 2 - 6) / 4 / 1.33, 7, 24);
+        double lineH = size * 1.33;
+        for (int k = 0; k < Controls.Length && k < 16; k++)
         {
-            var kind = rows[row];
-            int first = row % 2 * 4 + 1;
-            // (between the switches and the knobs: a line)
-            if (row == 2) d.DrawRectangle(B(Dim), null, new Rect(r.X + pad * 2, r.Y + pad + rowH * 2 - 0.5, r.Width - pad * 4, 1));
-            for (int col = 0; col < 4; col++)
+            var c = Controls[k];
+            var box = new Rect(r.X + pad + k % 4 * colW + gap / 2, r.Y + pad + k / 4 * rowH + gap / 2, colW - gap, rowH - gap);
+            bool any = c.Inputs.Any(i => data.IsLit(i.Id));
+            d.DrawRoundedRectangle(null, P(any ? Cyan : Dim, any ? 2 : 1), box, Math.Min(8, box.Height * 0.08), Math.Min(8, box.Height * 0.08));
+            var lines = new List<(string Text, Typeface Face, Color Colour)>();
+            if (data.Names.TryGetValue(c.Id, out var name) && !string.IsNullOrWhiteSpace(name)) lines.Add((name.Trim(), Bold, Cyan));
+            foreach (var i in c.Inputs)
             {
-                int number = first + col;
-                var c = BoxLayout.Controls.First(x => x.Kind == kind && x.Number == number);
-                bool named = data.Names.TryGetValue(c.Id, out var name) && !string.IsNullOrWhiteSpace(name);
-                var cell = new Rect(r.X + pad + col * colW, r.Y + pad + row * rowH, colW, rowH);
-                double icon = Math.Clamp(rowH * 0.28, 8, 26), cx = cell.X + cell.Width / 2, cy = cell.Y + rowH * 0.08 + icon / 2;
-                if (kind == ControlKind.Knob)
-                {
-                    d.DrawEllipse(null, P(named ? Cyan : Grey, 2), new Point(cx, cy), icon / 2, icon / 2);
-                    d.DrawLine(P(named ? Cyan : Grey, 2), new Point(cx, cy), new Point(cx, cy - icon / 2 + 2));
-                }
-                else
-                {
-                    d.DrawRoundedRectangle(null, P(named ? Cyan : Grey, 2), new Rect(cx - icon * 0.3, cy - icon / 2, icon * 0.6, icon), icon * 0.3, icon * 0.3);
-                    d.DrawEllipse(B(named ? Cyan : Grey), null, new Point(cx, cy - icon * 0.2), icon * 0.15, icon * 0.15);
-                }
-                // the name under it: as big as fits the cell, on up to two lines
-                string text = named ? name!.Trim() : c.Name;
-                double top = cy + icon / 2 + rowH * 0.06, room = cell.Bottom - top - 2, width = cell.Width - 6;
-                double size = Math.Clamp(rowH * 0.24, 8, 22);
-                FormattedText t;
-                while (true)
-                {
-                    t = Text(text, size, named ? Bold : Semi, named ? White : Grey);
-                    t.MaxTextWidth = width;
-                    t.TextAlignment = TextAlignment.Center;
-                    t.MaxLineCount = 2;
-                    t.Trimming = TextTrimming.CharacterEllipsis;
-                    if ((t.Height <= room && t.Width <= width + 0.5) || size <= 8) break;
-                    size -= 1;
-                }
-                d.DrawText(t, new Point(cell.X + 3, top));
+                string w = Words(data, i.Id);
+                bool on = data.IsLit(i.Id);
+                lines.Add((w, on ? Bold : Semi, on ? Cyan : w == "—" ? Grey : White));
+            }
+            double y = box.Y + (box.Height - lines.Count * lineH) / 2;
+            foreach (var (text, face, colour) in lines)
+            {
+                var t = Text(text, size, face, colour);
+                t.MaxTextWidth = Math.Max(1, box.Width - 6);
+                t.MaxLineCount = 1;
+                t.Trimming = TextTrimming.CharacterEllipsis;
+                t.TextAlignment = TextAlignment.Center;
+                d.DrawText(t, new Point(box.X + 3, y + (lineH - t.Height) / 2));
+                y += lineH;
             }
         }
     }

@@ -204,6 +204,12 @@ internal sealed class TouchSync
         catch (Exception ex) { Logging.ErrorLog.Write("ButtonBox", ex); }
     }
 
+    /// <summary>(4.34.0zd) An input's words among the live screen's names: "§" + its id.</summary>
+    public const string DisplayKey = "§";
+
+    /// <summary>(4.34.0zd) Another module's shortcut linked or unlinked: the Bindings widget's words again.</summary>
+    public void Refresh() => SetLive();
+
     private void SetLive()
     {
         Live.Brightness = settings.Brightness;
@@ -219,7 +225,10 @@ internal sealed class TouchSync
             Sub = Math.Clamp(Sub, 0, p.PagesOf(i).Count - 1);
             var page = p.Page(i, Sub);
             checks = page.Widgets.Select(w => w.Kind).Where(k => BoxInputsWidget.Ids.Contains(k)).Distinct().ToArray();
-            Live.Set(page, i, TouchPage.PageName(p, i, Sub), p.Names);
+            // (4.34.0zd) with each input's words for the Bindings widget ("§Knob1Left": its Description or link's)
+            var names = new Dictionary<string, string>(p.Names);
+            foreach (var input in BoxLayout.Inputs) names[DisplayKey + input.Id] = Binding.Display(p, input);
+            Live.Set(page, i, TouchPage.PageName(p, i, Sub), names);
         }
         else { checks = Array.Empty<string>(); Live.Set(null, 0); }
         // what turns the brightness: the first input set to Screen brighter, in the profile (or System's Tools page)

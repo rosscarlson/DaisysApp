@@ -44,6 +44,7 @@ public sealed class ButtonBoxApplet : IApplet
         Shared.Hotkeys.BoxInputs.Provided = true;
         Shared.Hotkeys.BoxInputs.Profile = settings.Active;
         Shared.Hotkeys.BoxInputs.LinksChanged += engine.Refresh;
+        Shared.Hotkeys.Hotkeys.Changed += touch.Refresh;
         view = new ButtonBoxView(settings, engine, knob, touch, profiles);
     }
 
@@ -64,6 +65,7 @@ public sealed class ButtonBoxApplet : IApplet
     {
         Shared.Hotkeys.BoxInputs.Provided = false;
         Shared.Hotkeys.BoxInputs.LinksChanged -= engine.Refresh;
+        Shared.Hotkeys.Hotkeys.Changed -= touch.Refresh;
         view.CloseWidgets();
         settings.Save();
         engine.Dispose();

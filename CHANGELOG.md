@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0zd** (local)
+- **Gaming → ButtonBox:** the screen's **Bindings** widget is drawn like the desktop binding map: each switch and knob
+  a box with your name for it (if any) and what each part does (its Description, or a linked shortcut's words; "—"),
+  lit live as it's used. It follows links made or removed in other modules.
+
 **4.34.0zc** (local)
 - **Gaming → ButtonBox:** the binding map's per-profile switch is an icon (a 4 × 4 grid, "Enable Widget"), green while
   on, in the app's chip style; the System profile's long note is gone.
