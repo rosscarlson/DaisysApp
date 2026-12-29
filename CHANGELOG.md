@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0zc** (local)
+- **Gaming → ButtonBox:** the binding map's per-profile switch is an icon (a 4 × 4 grid, "Enable Widget"), green while
+  on, in the app's chip style; the System profile's long note is gone.
+
 **4.34.0zb** (local)
 - **Gaming → ButtonBox:** **Map widget** beside All2Joy (in the System profile, beside its name): the binding map
   widget shows while that profile is in use, or not (on at first).

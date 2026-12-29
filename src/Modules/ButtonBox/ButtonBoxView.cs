@@ -753,15 +753,28 @@ internal sealed class ButtonBoxView : UserControl
     /// <summary>(4.34.0zb) Whether the binding map widget shows while this profile is in use.</summary>
     private FrameworkElement MapToggle(BoxProfile p)
     {
-        var t = new System.Windows.Controls.Primitives.ToggleButton { Content = T("Map widget"), IsChecked = p.ShowMap, Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(8, 0, 0, 0),
-            ToolTip = T("The binding map widget shows while this profile is in use (off: hidden for this profile)") };
-        AutomationProperties.SetName(t, "Map widget");
-        t.Click += (_, _) =>
+        // (the app's on/off chip, as the tab's On / Off; 4.34.0zc: a 4 × 4 grid drawn in it, its colour the chip's text)
+        var grid = new UniformGrid { Rows = 4, Columns = 4, Width = 17, Height = 17 };
+        for (int k = 0; k < 16; k++)
         {
-            p.ShowMap = t.IsChecked == true;
+            var dot = new Rectangle { Margin = new Thickness(1.1) };
+            dot.SetBinding(Shape.FillProperty, new System.Windows.Data.Binding(nameof(Control.Foreground))
+                { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(System.Windows.Controls.Primitives.ToggleButton), 1) });
+            grid.Children.Add(dot);
+        }
+        var t = Ui.Chip("", p.ShowMap, T("Enable Widget"));
+        t.Content = grid;
+        t.Padding = new Thickness(10, 4, 10, 4);
+        t.Margin = new Thickness(8, 0, 0, 0);
+        t.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(t, "Map widget");
+        Ui.OnToggle(t, on =>
+        {
+            if (p.ShowMap == on) return;
+            p.ShowMap = on;
             Save(p);
             if (map != null) map.Showing = MapShown;
-        };
+        });
         return t;
     }
 
@@ -772,14 +785,11 @@ internal sealed class ButtonBoxView : UserControl
         deleteButton.IsEnabled = !p.IsSystem && profiles.Count > 1;
         if (p.IsSystem)
         {
-            var head = new DockPanel();
-            var toggle = MapToggle(p);
-            toggle.VerticalAlignment = VerticalAlignment.Center;
-            DockPanel.SetDock(toggle, Dock.Right);
-            head.Children.Add(toggle);
-            head.Children.Add(Ui.Header(p.Name));
-            s.Children.Add(head);
-            s.Children.Add(Ui.Note(T("The box's own profile: no joystick buttons, and the inputs do the box's own commands (knob 1: the screen's brightness, its press the screen off / on; knob 2 the same for the round knob's screen). Its pages are like any profile's. The All inputs, Switches and Knobs widgets (under Tools) light up what's pressed, to check the box by: while a page with one is showing, the inputs do nothing else, and on Switches or Knobs knob 8's press inverts the switch or knob used last."), 4));
+            s.Children.Add(Ui.Header(p.Name));
+            var mapChip = MapToggle(p);
+            mapChip.HorizontalAlignment = HorizontalAlignment.Left;
+            mapChip.Margin = new Thickness(0, 8, 0, 0);
+            s.Children.Add(mapChip);
         }
         else
         {
