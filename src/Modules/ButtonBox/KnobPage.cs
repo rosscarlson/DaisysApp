@@ -20,15 +20,16 @@ internal static class KnobPage
         RingA = Color.FromRgb(30, 178, 230), RingB = Color.FromRgb(12, 70, 160), Inner = Color.FromRgb(10, 52, 120),
         White = Color.FromRgb(240, 240, 240), Grey = Color.FromRgb(110, 110, 110), Dim = Color.FromRgb(60, 60, 60);
 
-    private const double RingR = 113, RingW = 3.2, RingAAt = -60, DiscR = 13.5, C = Size / 2.0;
+    private const double RingR = 113, RingW = 3.2, RingAAt = -60, DiscR = 20.25, C = Size / 2.0;
 
     private static readonly Typeface Black = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
     private static readonly Typeface Bold = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
     /// <summary>Where page <paramref name="index"/> of <paramref name="count"/> sits on the ring (degrees clockwise
-    /// from 12 o'clock): 60° apart, closer when there are more than 5, centred on the top.</summary>
+    /// from 12 o'clock): 60° apart, closer when there are more than 4, centred on the top. (4.34.0zh) Never below 9 and 3
+    /// o'clock.</summary>
     public static double Angle(int index, int count) =>
-        count < 2 ? 0 : (index - (count - 1) / 2.0) * Math.Min(60, 240.0 / (count - 1));
+        count < 2 ? 0 : (index - (count - 1) / 2.0) * Math.Min(60, 180.0 / (count - 1));
 
     /// <summary>A profile's page among the profiles (the knob's home): its name (as typed), its subtext, PRESS TO LOAD
     /// or ACTIVE.</summary>

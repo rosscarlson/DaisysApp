@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0zh** (local)
+- **Gaming → ButtonBox:** the knob's red marker for the profile pages stays between 9 and 3 o'clock (it went most of
+  the way round), and it's half as big again.
+
 **4.34.0zg** (local)
 - **Gaming → ButtonBox:** the tab's round knob follows the real knob's page as it's turned (4.34.0zf's never got the
   knob's word for it), and the screen's Bindings widget's text is a little smaller.
