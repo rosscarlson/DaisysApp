@@ -14,7 +14,7 @@ namespace DaisysApp.Applets.Tools.Keyboards;
 /// a key that sends Win + … never shows Windows the Win (no Start menu, no Copilot); then it goes on as it came. A
 /// modifier already sent is let go of first (after a key no one uses, so Win or Alt let go of alone opens nothing).
 /// <see cref="Capture"/> keeps back every key until all are let go and says what they were. Sent keys carry
-/// <see cref="Marker"/> and are passed by. Windows doesn't let it send keys to a program run as administrator.
+/// <see cref="Marker"/> and are passed by. Windows doesn't show its hook the keys typed in a program run as administrator, so none are remapped there.
 /// </summary>
 internal sealed class Remapper : IDisposable
 {
@@ -334,7 +334,7 @@ internal sealed class Remapper : IDisposable
     private static bool ExtOf(int vk) => (MapVirtualKey((uint)vk, MAPVK_VK_TO_VSC_EX) & 0xFF00) == 0xE000;
 
     /// <summary>Where sent keys go: Windows (a test harness swaps it).</summary>
-    private Action<INPUT[]> output = inputs => SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+    private Action<INPUT[]> output = inputs => DaisysApp.Shared.Win32.Native.Send(inputs);
 
     private void Send(KBDLLHOOKSTRUCT k, bool up) =>
         Send((int)k.vkCode, (k.flags & LLKHF_EXTENDED) != 0, (int)k.scanCode, up);
@@ -389,5 +389,4 @@ internal sealed class Remapper : IDisposable
     [DllImport("user32.dll")] private static extern IntPtr SetTimer(IntPtr hwnd, IntPtr id, uint ms, IntPtr fn);
     [DllImport("user32.dll")] private static extern bool KillTimer(IntPtr hwnd, IntPtr id);
     [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code, uint type);
-    [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
 }

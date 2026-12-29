@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1b** (local)
+- **Keys to programs run as administrator** (Star Citizen): everything that presses keys or the mouse (Button2Key,
+  Button2Key Remote, ButtonBox, Tools → Keyboard…) now reaches them without starting Daisy's App as administrator. A
+  small helper with administrator rights sends them while such a program is in front; it starts by itself (a task
+  beside the Update one, no question from Windows) and closes with the app.
+
 **4.35.1a** (local)
 - **Gaming → ButtonBox:** when the game that picked a profile stops, the box goes back to **System** (unless you
   picked a profile yourself meanwhile). The toggle for it is beside Enable Widget on the System profile (on at first).

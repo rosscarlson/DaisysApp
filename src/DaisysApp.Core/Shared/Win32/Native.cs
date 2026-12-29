@@ -167,8 +167,12 @@ public static class Native
 
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
 
-    /// <summary>Sends the inputs to Windows as if typed or clicked; how many it took.</summary>
-    public static uint Send(params INPUT[] inputs) => inputs.Length == 0 ? 0 : SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+    /// <summary>Sends the inputs to Windows as if typed or clicked; how many it took. The one way keys and mouse are sent, in
+    /// every module: a program run as administrator gets them too (<see cref="AdminInput"/>).</summary>
+    public static uint Send(params INPUT[] inputs) =>
+        inputs.Length == 0 ? 0 : AdminInput.TrySend(inputs) ? (uint)inputs.Length : SendDirect(inputs);
+
+    internal static uint SendDirect(INPUT[] inputs) => SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
 }
 
 /// <summary>

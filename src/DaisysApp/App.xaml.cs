@@ -88,6 +88,12 @@ public partial class App : Application
             Shutdown(ModuleTasks.RunHere(e.Args));
             return;
         }
+        // the Input task (elevated): sends the app's keys to programs run as administrator, until the app closes
+        if (e.Args.Length > 0 && e.Args[0] == Shared.Win32.AdminInput.Argument)
+        {
+            Shutdown(Shared.Win32.AdminInput.RunHelper());
+            return;
+        }
         // the Update task (elevated): the newest release downloaded and installed with no window (a quick update)
         if (e.Args.Length > 0 && e.Args[0] == "--install-update")
         {
@@ -254,6 +260,8 @@ public partial class App : Application
         }
         // the Status overlay's keyboard keys (Core's; not in a product)
         if (AppPaths.Product == null) StatusOverlay.Start();
+        // keys for programs run as administrator (a product sends none)
+        if (AppPaths.Product == null) Shared.Win32.AdminInput.Start();
         if (failed.Count > 0)
         {
             Log.App.Warn("Shown at startup: " + string.Join(" ", failed));

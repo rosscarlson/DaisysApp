@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
+using DaisysApp.Shared.Win32;
 using DaisysApp.Shell;
 
 namespace DaisysApp.Applets.Support.QuickTools;
@@ -18,9 +19,8 @@ internal static class Actions
     /// <summary>Win+Ctrl+Shift+B: Windows resets the graphics driver (the screen blinks; nothing closes).</summary>
     public static string ResetGraphics()
     {
-        byte[] keys = { 0x5B, 0x11, 0x10, 0x42 }; // left Win, Ctrl, Shift, B
-        foreach (var k in keys) keybd_event(k, 0, 0, UIntPtr.Zero);
-        for (int i = keys.Length - 1; i >= 0; i--) keybd_event(keys[i], 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        ushort[] keys = [0x5B, 0x11, 0x10, 0x42]; // left Win, Ctrl, Shift, B
+        Native.Send([.. keys.Select(k => Native.INPUT.Key(k, 0, 0)), .. keys.Reverse().Select(k => Native.INPUT.Key(k, 0, Native.KEYEVENTF_KEYUP))]);
         return T("sent");
     }
 
@@ -176,7 +176,6 @@ internal static class Actions
 
     // ---- Windows ----
 
-    private const uint KEYEVENTF_KEYUP = 0x2;
     private const int SHCNE_ASSOCCHANGED = 0x08000000;
     private const uint SHERB_NOCONFIRMATION = 1, SHERB_NOPROGRESSUI = 2, SHERB_NOSOUND = 4;
     private const uint EWX_LOGOFF = 0, SHTDN_REASON_FLAG_PLANNED = 0x80000000;
@@ -189,7 +188,6 @@ internal static class Actions
         public long i64NumItems;
     }
 
-    [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool LockWorkStation();
     [DllImport("user32.dll", SetLastError = true)] private static extern bool ExitWindowsEx(uint flags, uint reason);
     [DllImport("powrprof.dll", SetLastError = true)] private static extern bool SetSuspendState(bool hibernate, bool force, bool wakeupEventsDisabled);

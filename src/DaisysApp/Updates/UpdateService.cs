@@ -347,6 +347,8 @@ public static class UpdateService
     {
         try
         {
+            // (since 4.35.1b) started only to add the Input task, which a LAN build's PC hasn't got from the installer
+            if (Shared.Win32.AdminInput.TaskRequested()) return Shared.Win32.AdminInput.AddTask(UpdatesFolder);
             Directory.CreateDirectory(UpdatesFolder);
             WriteStatus("checking", 0, null, null);
             var update = CheckAsync(staged: true).GetAwaiter().GetResult();

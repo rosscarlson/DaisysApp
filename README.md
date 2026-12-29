@@ -258,7 +258,7 @@ used); with other languages' files present it also reports what each is missing 
 | Start at sign-in | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` → `DaisysApp` |
 | Data the tools keep | Performance and sensor history in `logs\performance\`; Input Overlay's driving sessions in `%LOCALAPPDATA%\DaisysApp\ForzaSessions\`; SimEffects → Analysis's laps in `%APPDATA%\DaisysApp\AnalysisLaps.jsonl` (not cleaned up by Storage); the AI agent's conversations in `%LOCALAPPDATA%\DaisysApp\AI sessions\`; iRacing's races in `%LOCALAPPDATA%\DaisysApp\iRacing\`; Tools → DiskMark's runs in `logs\diskmark\`; Support → Stress Tests' runs in `logs\stresstests\`; Support's ping, speed test and event logs in `logs\network\` and its map tiles in `%LOCALAPPDATA%\DaisysApp\MapTiles\`; see each module's guide. Settings → General → **Storage** shows how much each takes and cleans them up |
 | Update downloads | `%TEMP%\DaisysApp-Update\`; a quick update's in `{app}\updates\` |
-| Update tasks | Task Scheduler → *DaisysApp* folder: **Update** and **Start** (see [Updates](#updates)) |
+| Tasks | Task Scheduler → *DaisysApp* folder: **Update** and **Start** (see [Updates](#updates)), and **Input** (since 4.35.1b), which sends the app's keys and mouse to programs run as administrator (Star Citizen), as Windows drops an ordinary program's; never to Windows' own (a terminal, regedit) |
 
 (The [wrapper](#the-wrapper) uses its own name in place of DaisysApp throughout: `Wrapper.exe`, `%APPDATA%\Wrapper\`…)
 
@@ -272,6 +272,7 @@ used); with other languages' files present it also reports what each is missing 
 | `--say <text>` | Speak the text with the AI's voice, in the running copy (what an AI session runs to talk to you) |
 | `--open <file>` | Open the file in the module that opens files (Tools → Notepad), in the running copy if there is one |
 | `daisysapp://…` | (since 4.18.0) A link, as a web page's Open in Daisy's App starts it (`daisysapp://session/…`: SimEffects → Analysis), in the running copy if there is one. Registered for the user by the installer and at each start (`HKCU\Software\Classes\daisysapp`, Daisy's App only) |
+| `--admin-input` | The Input task: send the running copy's keys to programs run as administrator, until it closes |
 | `--install-update` | The Update task: install the newest release from GitHub, with no window (a quick update) |
 | `--module-task <module> <class> …` | Run a module's job in a second copy, e.g. as administrator (Core's `ModuleTasks`) |
 

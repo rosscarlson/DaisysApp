@@ -6,6 +6,16 @@ short (under ~8 KB): condense what's done.
 
 ## Latest
 
+- **4.35.1b (local; asked 2026-12-29: Star Citizen only heard our keys with the app as administrator):** the user was
+  right: `StarCitizen.exe` and the RSI Launcher run at high integrity on GAMER11 (their manifests say asInvoker; what
+  elevates them wasn't found), and UIPI drops SendInput to them without an error. Core's `Shared/Win32/AdminInput`:
+  `Native.Send` (now the only sender: Remapper and QuickTools had their own) passes input to an elevated copy
+  (`--admin-input`, task `Input`) over a pipe while an elevated window is in front. A LAN build has no installer: the
+  app leaves `add-input-task` and runs the Update task, which adds Input. The helper takes only its own exe as client,
+  presses nothing in Windows' own programs, lets go of held keys when the app goes. uiAccess would need a signed exe.
+  Tested with a harness (`%TEMP%\da-input-test`: real tasks, the live game in front, sending swapped for a log, so not
+  a real key in the game). Tools → Keyboard still can't remap keys *typed* there (its hook doesn't see them).
+
 - **Status Overlay (4.31.0-4.31.1 released; 4.31.1a-d local, d on the share 2026-12-20, branches `status-overlay` a-c,
   `status-styles` a-d, not pushed; Core 0.69-0.71).** Core's `Shell/Status*.cs`:
   - `StatusOverlay`: the API (`Show`, with a note and drawing, `Volume`, `Mute`, `PlayPause`, `Shortcut`, `Named`,

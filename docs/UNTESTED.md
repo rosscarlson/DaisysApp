@@ -2,6 +2,9 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.35.1b (keys to Star Citizen without administrator):** update, start Daisy's App normally, Star Citizen in front:
+  a Button2Key / ButtonBox / Button2Key Remote key works (the first second or two after it comes to the front may not:
+  the helper is starting). The DaisysApp log says "Admin input: the helper is ready".
 - **4.34.0x (Gaming → Devices → Update with a wheel's parts mixed up):** on the rig: **Update Flight** (Confirm?) → the card
   says Everything in place and stays so after a restart of the app; Racing is fine too. After a PC restart: still, or the
   card says the parts are mixed up again (Windows put them back): Update once more.

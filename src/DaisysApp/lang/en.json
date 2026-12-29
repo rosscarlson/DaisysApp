@@ -5,6 +5,7 @@
   "No modules found: the modules folder next to {0}.exe is missing or empty. Reinstalling puts them back.": "No modules found: the modules folder next to {0}.exe is missing or empty. Reinstalling puts them back.",
   "The {0} module couldn't load: {1}": "The {0} module couldn't load: {1}",
   "{0} couldn't load: {1}": "{0} couldn't load: {1}",
+  "{0} runs as administrator, so it can't be sent keys.": "{0} runs as administrator, so it can't be sent keys.",
   "{0} couldn't start: {1}": "{0} couldn't start: {1}",
   "The graphics card left the window blank, so it's drawn without it this time. Resetting the graphics driver (Win+Ctrl+Shift+B) or restarting Windows usually fixes that; if it keeps happening, switch on Draw without the graphics card in Settings → General → Appearance.": "The graphics card left the window blank, so it's drawn without it this time. Resetting the graphics driver (Win+Ctrl+Shift+B) or restarting Windows usually fixes that; if it keeps happening, switch on Draw without the graphics card in Settings → General → Appearance.",
   "Couldn't open {0}: {1}": "Couldn't open {0}: {1}",

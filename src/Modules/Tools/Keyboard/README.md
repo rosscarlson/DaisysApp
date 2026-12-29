@@ -21,7 +21,7 @@ A key added again replaces its remap. A remapped key sends what it's made to sen
 repeats too), so the Copilot key as Right Ctrl works as Ctrl does: held with C, it's Ctrl + C. A key remapped without
 modifiers keeps the ones you hold (Ctrl with a key made F2 is Ctrl + F2).
 
-**Limits.** Windows doesn't let a program send keys to one run as administrator: there, a remapped key does nothing
+**Limits.** Windows doesn't show the app the keys you type in a program run as administrator: there, a key isn't remapped
 (unless Daisy's App runs as administrator too). It works while Daisy's App runs (not at the sign-in screen). A key
 that sends nothing Windows can see (some keyboards' own keys go only to their makers' programs) shows nothing in the
 first step and can't be remapped.

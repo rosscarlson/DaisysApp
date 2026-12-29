@@ -213,6 +213,8 @@ if `ToolSwitches.IsOn(moduleId, toolId)`. Switches take effect at the next start
 - **Where your data goes**: files a module keeps adding to (history, sessions) belong in `AppPaths.LogFolder` or
   `%LOCALAPPDATA%\<app>\`. Add the folder to the list in `src/DaisysApp/Shell/Storage.cs`, so Settings → General →
   Storage shows it and can clean it up.
+- **Keys and mouse**: `Shared.Win32.Native.Send(…)`, never `SendInput` or `keybd_event` of your own: it also reaches a
+  program run as administrator (`AdminInput`, since 4.35.1b).
 - **A job as administrator**: `ModuleTasks.RunAsync<T>(args, elevated: true)` runs a class of yours that implements
   `IModuleTask` in a second copy of DaisysApp.exe (Windows asks for permission first), and gives back its exit code;
   results go back through a file. Tools → Disk Usage reads a drive's file table this way (`FileTableTask`). Code two modules
