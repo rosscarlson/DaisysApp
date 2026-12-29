@@ -88,11 +88,24 @@ public sealed class BoxProfile
     /// <summary>A control's name in this profile: the user's, else its own.</summary>
     public string NameOf(BoxControl c) => Names.TryGetValue(c.Id, out var n) && !string.IsNullOrWhiteSpace(n) ? n : c.Name;
 
-    /// <summary>(4.34.0s) The name to show on the knob for an input used: its control's name; a switch with none given
-    /// its up's or down's Description when that has one.</summary>
+    /// <summary>(4.34.0w) The words for inputs linked to another module's shortcut (by input id): shown on the knob, the
+    /// binding map and the screen's header in place of that shortcut's own name.</summary>
+    public Dictionary<string, string> LinkNames { get; set; } = new();
+
+    /// <summary>(4.34.0w) A linked input's words: the user's (<see cref="LinkNames"/>), else the shortcut's name; null:
+    /// not linked.</summary>
+    public string? LinkedName(string inputId)
+    {
+        if (Shared.Hotkeys.BoxInputs.LinksOf(inputId) is not { Count: > 0 } links) return null;
+        return LinkNames.TryGetValue(inputId, out var n) && !string.IsNullOrWhiteSpace(n) ? n.Trim() : links[0].Spec.Name;
+    }
+
+    /// <summary>(4.34.0s) The name to show on the knob for an input used: its control's name; else a linked input's words
+    /// (4.34.0w); else a switch's up's or down's Description when that has one.</summary>
     public string NameOf(BoxControl c, string inputId)
     {
         if (Names.TryGetValue(c.Id, out var n) && !string.IsNullOrWhiteSpace(n)) return n;
+        if (LinkedName(inputId) is { } linked) return linked;
         if (c.Kind == ControlKind.Toggle && Inputs.TryGetValue(inputId, out var a) && !string.IsNullOrWhiteSpace(a.Description)) return a.Description.Trim();
         return c.Name;
     }

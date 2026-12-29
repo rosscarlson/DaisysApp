@@ -14,17 +14,18 @@ internal static class Binding
 
     public static string Text(BoxProfile p, BoxInput i)
     {
+        // (4.34.0w) linked to another module's shortcut: that's what it does, in the words set for it
+        if (p.LinkedName(i.Id) is { } linked) return "⇢ " + linked;
         bool has = p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty;
         if (has && !string.IsNullOrWhiteSpace(a!.Description)) return a.Description.Trim();
-        if (Shared.Hotkeys.BoxInputs.LinksOf(i.Id) is { Count: > 0 } links) return "⇢ " + links[0].Spec.Name;
         return has ? Short(a!) : "—";
     }
 
     /// <summary>(4.34.0v) For the binding map: only its Description (or a linked shortcut's name), else "—".</summary>
     public static string Display(BoxProfile p, BoxInput i)
     {
+        if (p.LinkedName(i.Id) is { } linked) return linked;
         if (p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty && !string.IsNullOrWhiteSpace(a.Description)) return a.Description.Trim();
-        if (Shared.Hotkeys.BoxInputs.LinksOf(i.Id) is { Count: > 0 } links) return links[0].Spec.Name;
         return "—";
     }
 

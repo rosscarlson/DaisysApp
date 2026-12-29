@@ -1336,11 +1336,25 @@ internal sealed class ButtonBoxView : UserControl
                 unlink.Margin = new Thickness(6, 0, 0, 0);
                 DockPanel.SetDock(unlink, Dock.Right);
                 link.Children.Add(unlink);
+                // (4.34.0w) its words on the knob, the binding map and the screen (the shortcut's own name until set)
+                var input = i;
+                var rename = Ui.IconButton("\uE70F", "", T("Description: what it shows on the knob, the binding map and the screen (empty: the shortcut's name)"), () =>
+                {
+                    string now = p.LinkNames.TryGetValue(input.Id, out var n) ? n : "";
+                    if (Ui.Prompt(this, T("Description"), F("What {0} shows on the knob, the binding map and the screen (empty: \"{1}\")", BoxLayout.Describe(input.Id), h.Spec.Name), now, T("OK")) is not { } v) return;
+                    if (string.IsNullOrWhiteSpace(v)) p.LinkNames.Remove(input.Id); else p.LinkNames[input.Id] = v.Trim();
+                    Save(p);
+                    Render();
+                });
+                rename.Margin = new Thickness(6, 0, 0, 0);
+                DockPanel.SetDock(rename, Dock.Right);
+                link.Children.Add(rename);
                 var name = new TextBlock { Text = F("Linked: {0}", h.Label), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
                 name.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
                 name.ToolTip = T("Set in that module's shortcut window (ButtonBox only): it does that instead of what's set here");
                 link.Children.Add(name);
                 text.Children.Add(link);
+                if (p.LinkNames.TryGetValue(i.Id, out var shownAs) && !string.IsNullOrWhiteSpace(shownAs)) text.Children.Add(Ui.Secondary(F("Shown as: {0}", shownAs)));
             }
             row.Children.Add(text);
             // lit while it's used on the box

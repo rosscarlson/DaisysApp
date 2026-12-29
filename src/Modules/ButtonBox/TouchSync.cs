@@ -123,7 +123,9 @@ internal sealed class TouchSync
         if (inUse == null) return;
         if (Shared.Hotkeys.BoxInputs.Linked(id))
         {
-            if (Shared.Hotkeys.BoxInputs.LinksOf(id).FirstOrDefault() is { } h)
+            // (4.34.0w) the words set for it in the profile, else the shortcut's (with its target)
+            if (inUse.LinkNames.TryGetValue(id, out var mine) && !string.IsNullOrWhiteSpace(mine)) Live.Say(mine);
+            else if (Shared.Hotkeys.BoxInputs.LinksOf(id).FirstOrDefault() is { } h)
                 Live.Say(h.Spec.Target is { } t ? $"{t} · {h.Spec.Name}" : h.Spec.Name);
             return;
         }

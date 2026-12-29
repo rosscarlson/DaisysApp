@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.34.0w** (local)
+- **Gaming → ButtonBox:** an input linked to another module's shortcut has a pencil beside its link: its
+  **Description**, shown on the round knob, the binding map widget and the screen's header in place of the
+  shortcut's own name (empty: that name). Kept in the profile.
+
 **4.34.0v** (local)
 - **Gaming → ButtonBox:** the binding map widget shows only each part's Description ("—" without one; no arrows or
   joystick buttons), each block centred.
