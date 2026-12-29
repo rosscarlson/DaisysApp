@@ -19,6 +19,10 @@ public sealed class Dictation : IDisposable
 
     public bool Running => recording != null;
 
+    /// <summary>How loud it is now, 0–1 (for DI's flower).</summary>
+    public double Level { get => level; private set => level = value; }
+    private double level;
+
     /// <summary>Starts recording; throws if there's no microphone.</summary>
     public void Start()
     {
@@ -27,7 +31,16 @@ public sealed class Dictation : IDisposable
         reading = Task.Run(() =>
         {
             var sound = new MemoryStream();
-            r.CopyTo(sound);
+            var part = new byte[Rate / 10]; // 50 ms
+            for (int n; (n = r.Read(part, 0, part.Length)) > 0;)
+            {
+                sound.Write(part, 0, n);
+                double sum = 0;
+                for (int i = 0; i + 1 < n; i += 2) { double v = BitConverter.ToInt16(part, i) / 32768.0; sum += v * v; }
+                // (speech is about 0.02–0.2 RMS: the root spreads it over the range)
+                Level = Math.Min(1, Math.Sqrt(Math.Sqrt(sum / Math.Max(1, n / 2)) * 4));
+            }
+            Level = 0;
             return sound.ToArray();
         });
     }

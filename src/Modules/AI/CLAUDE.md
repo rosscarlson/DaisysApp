@@ -19,17 +19,12 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
   (3.36.3, 🗜):** `AutoCompact()` from `Result`; `compactDue` only from a non-slash bubble (no loop); since 3.36.11
   (the user: "only after replies where you publish to github") also needs `published` (`Publishes`: `git push`,
   `gh release create|upload|edit`, `gh pr create|merge`). Local only. Buttons: 💬 🔊 🗜 Search (the user's order).
-- **Compacting (3.37.8–3.37.9):** the ✂ line counts up m:ss (`compactStart`, `CompactingText()`, refreshed in `Tick`,
-  which runs while `Busy`; the dashboard and doing line too while `doing` starts "Compacting the conversation ").
-  Read back, a transcript line with `isCompactSummary` ("This session is being continued…") is a `FoldedNote`
-  (ChatItems: one line, a click opens an `AssistantText`), not a bubble, in `DrawHistory` (remote tabs too). Live,
-  the summary never showed. Both built only (`docs/UNTESTED.md`).
+- **Compacting (3.37.8–3.37.9):** the ✂ line counts up (`CompactingText()`, refreshed in `Tick`). Read back, a line with
+  `isCompactSummary` is a `FoldedNote`, not a bubble (`DrawHistory`, remote tabs too).
 - **Tokens (3.14.0–3.22.1):** usage is mostly cached context: the app writes REQUESTS.md itself, read-first skips
   CLAUDE.md, the notes turn runs only after Edit/Write (`filesEdited`), each CLAUDE.md under ~8 KB.
-- **Undo (3.37.11; was off with an image since 3.18.7):** WPF undo's XamlWriter throws on a decoded PNG or
-  `ImageChip`, so `RichInput` keeps its own (`IsUndoEnabled` false): a `State` per step (each block by
-  `XamlWriter.Save`, image containers swapped for a placeholder TextBlock meanwhile, the bitmaps kept), steps closed
-  by `Flush` (700 ms idle, Enter, paste, image, Undo). `Clear()` (send) is a step. Harness `%TEMP%\undotest`.
+- **Undo (3.37.11):** WPF undo's XamlWriter throws on a decoded PNG or `ImageChip`, so `RichInput` keeps its own
+  (`IsUndoEnabled` false): a `State` per step, closed by `Flush` (700 ms idle, Enter, paste, image, Undo). Harness `%TEMP%\undotest`.
 - **Box buttons (3.37.12):** Context; Pause ⏸/▶ and Stop ■ in a `UniformGrid` (`pauseRow`; a collapsed one leaves
   the other the width); `compactButton` (`/compact`) once `Info.Started`, disabled while `compactingLine`; Send + 🎤.
   Ctrl+Shift+1…9 = `tabs[n-1]` (`AiView.TabNumber`, keypad too). Built only.
@@ -56,6 +51,13 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
   the host, stripped by `WithoutBrief`; the app reads `result` out (`speakReply`), not `--say`. A mic opening cost
   1.6 s of UI in `AudioLevelsView.Refresh` with Voicemeeter: filtered in `DeviceService`. Fixture: DaisysDev,
   `TalkKey` F24, `VoiceMuted`, `keybd_event` 0x87 (it really sends what the mic hears).
+- **DI (4.35.1c, asked 2026-12-29: a talking helper over games; the user's name for it, "crystal", a daisy that morphs, click = talk
+  / click = mute, very brief, a whiteboard to copy from):** `Di/`. Its own Claude process (`ClaudeProcess.Start`'s `more`: `--tools
+  WebSearch,WebFetch --strict-mcp-config --disable-slash-commands --effort low`; ~9–11 s with a search), folder
+  `%LOCALAPPDATA%\DaisysApp\DI`. The answer is `sentence <board>Markdown</board>` (any AI can write it), said as soon as `<board>`
+  streams in; `Split` enforces brevity whatever the AI writes. No Read tool on purpose: it reads web pages and loads
+  pictures by address, so local files would be a way out. The widget is pre-sized (`Di.Place`), else Core makes a new one
+  click-through. The flower's timer stops at rest. Board pictures are files (`DI pictures`): WPF's undo throws on a decoded one.
 - **Files dropped (3.26.7):** chips (`attached`) above the box, sent as paths (`Attachments.Note`) in `sent` only.
   Remote: `files` [{name, data}] on `send`, the server `Attachments.Save`s them (two weeks). A new remote tab's first
   message (`sendOverride`) doesn't take files.
@@ -88,5 +90,6 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
 - A local Whisper model for speech, if Windows' dictation proves too inaccurate.
 - A per-session Keep session notes switch (the setting is global).
 - Daisy's App Mobile: handle `daisy_name` (3.16.2), send `compact_after_release`/`brief_replies` on `new` (3.16.5).
+- DI: a picture of the screen with the question ("where do I get *this*"), off by default.
 - Not started: a block above "Claude Account" listing active sessions on every remote PC (needs a server op listing
   running sessions, asked of each of `RemoteSettings.Pcs`).

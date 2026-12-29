@@ -61,6 +61,7 @@ internal sealed class AiView : UserControl, IRemoteHost
 
     private readonly PlanUsage usage;
     private readonly ChatSearch search;
+    private readonly Di di;
 
     public AiView(AiSettings settings, PlanUsage usage)
     {
@@ -133,9 +134,17 @@ internal sealed class AiView : UserControl, IRemoteHost
         }
         squeeze.Checked += Squeeze;
         squeeze.Unchecked += Squeeze;
-        // (left to right: Conversation, voice, Auto-Compact, Search)
+        // DI: the talking helper, open or not (never by itself); on the AI and account of the session showing
+        di = new Di(settings, () => Exe, usage);
+        var helper = new ToggleButton { Content = new TextBlock { Text = "🌼", FontSize = 13 }, Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = T("DI: talk to the AI over anything") };
+        AutomationProperties.SetName(helper, "DI");
+        helper.SetResourceReference(StyleProperty, "ChipToggle");
+        helper.Checked += (_, _) => di.Open(Showing?.Info);
+        helper.Unchecked += (_, _) => di.Close();
+        di.OpenChanged += () => helper.IsChecked = di.IsOpen;
+        // (left to right: Conversation, voice, Auto-Compact, DI, Search)
         var stripLine = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        foreach (var b in new UIElement[] { find, squeeze, speak, talk })
+        foreach (var b in new UIElement[] { find, helper, squeeze, speak, talk })
         {
             DockPanel.SetDock(b, Dock.Right);
             stripLine.Children.Add(b);
@@ -664,6 +673,7 @@ internal sealed class AiView : UserControl, IRemoteHost
 
     public void CloseAll()
     {
+        di.Close();
         foreach (var t in tabs) t.View.Close();
     }
 

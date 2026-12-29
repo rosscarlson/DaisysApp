@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.35.1c (AI → DI, the 🌼 button):** tried in a copy of the app: a real click listens and the next one stops, F24 bound to
+  Talk / Mute, the gear and its window, real answers with web search on the whiteboard (list, table, links, a picture).
+  Not tried: a question really spoken into a microphone, the answer heard aloud (tested muted), over a game (Star Citizen
+  in front, a controller button), another Claude account, Antigravity or an API provider, Light theme, pasting a picture, Copy Picture.
 - **4.35.1b (keys to Star Citizen without administrator):** update, start Daisy's App normally, Star Citizen in front:
   a Button2Key / ButtonBox / Button2Key Remote key works (the first second or two after it comes to the front may not:
   the helper is starting). The DaisysApp log says "Admin input: the helper is ready".

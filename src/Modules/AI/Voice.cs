@@ -22,6 +22,9 @@ public static class Voice
     /// <summary>Nothing is spoken (the voice button, since 3.35.3): what's being said stops, and what's waiting is dropped.</summary>
     public static volatile bool Muted;
 
+    /// <summary>Something is being said now.</summary>
+    public static volatile bool Talking;
+
     /// <summary>Stops what's being said and drops what's waiting (you're talking).</summary>
     public static void Hush() => hush++;
 
@@ -92,11 +95,13 @@ public static class Voice
                     sp.AudioOutputStream = output;
                 }
                 // (asynchronously, so the mute can cut it off: 1 is SVSFlagsAsync, 2 SVSFPurgeBeforeSpeak, 16 SVSFIsNotXML)
+                Talking = true;
                 sp.Speak(text, 1 | 16);
                 while (!sp.WaitUntilDone(100))
                     if (Muted || said != hush) { sp.Speak("", 2); break; }
             }
             catch (Exception ex) { Logging.Log.Here.Warn($"Speaking: {ex.Message}"); }
+            finally { Talking = false; }
     }
 
     private static dynamic? Token(string name)

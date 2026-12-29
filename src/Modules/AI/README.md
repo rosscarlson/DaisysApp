@@ -552,6 +552,37 @@ nothing is read, and the reply stays as short.
 nothing is spoken on this PC until it's on again, whatever the session or the Voice setting says. It's kept between
 runs. The question sound isn't speech and has its own switch; a session on another PC speaks there, by that PC's button.
 
+## DI
+
+Since 4.35.1c (`Di/`). **DI** ("Daisy's Intelligence") is an assistant to talk to over whatever you're doing, a game
+say: a crystal daisy on the desktop, and a whiteboard it shows things on. The **🌼** button (between 🗜 and Search)
+opens and closes it; it never opens by itself.
+
+- **Click anywhere on it** to talk (the flower opens wide and follows your voice), and again to stop: what you said is
+  asked, the answer is read out in a sentence or two, and anything worth seeing goes on the whiteboard. Clicking while
+  it speaks or works stops the voice and listens again. Listening for 2 minutes stops by itself, and nothing is sent.
+- **It's a widget** like the app's others: right-click it to move, stretch, set **Background** (none to start with),
+  **On top** or **Click through** (then only its shortcuts talk to it). Wide, its words are beside the flower; tall, under
+  it. It never takes the focus. The flower's shape and colour say what it's doing: green and open listening, a violet bud
+  working out what you said, violet waves thinking, an orange pinwheel searching the web, blue answering and speaking,
+  red and drooping when something went wrong, clear and still at rest.
+- **The gear** (bottom right, while the pointer is over it) sets its shortcuts, keys or controller buttons: **Talk /
+  Mute** (one button for both), **Push to Talk**, **Push to Mute**, and **Show / Hide Whiteboard**; **Whiteboard** there
+  opens it too. They're in Settings → Shortcuts as well, and work only while DI is open.
+- **The AI** is that of the session showing when you open it: its AI, Claude account and model, in a conversation of DI's
+  own that lasts until DI is closed (a session on another PC: this PC's Claude Code). Claude Code runs with a light
+  effort and only its web search, so nothing DI is told or finds can touch this PC; other AIs are refused whatever they'd ask
+  about. Antigravity has its own web search; the module's own agent (Gemini by API key, OpenAI, Ollama…) has none, so those answer
+  from what they know. It's told which program is in front (its file name), to know which game you mean.
+- **The whiteboard** is a small window like the Notepad's: text with formatting, tables, links (Ctrl+click opens one) and pictures (up to 15 MB,
+  from https addresses). It opens by itself when there's something new, without taking the focus. You can write on it and
+  paste into it, pictures too; what you changed goes with your next question ("add X to that"). **Copy** copies the selection or
+  everything as plain text; right-click for **Copy Line** (without its bullet), **Copy Link** and **Copy Picture**. **‹ ›** go
+  through the earlier answers (the last 30, until DI is closed).
+- **Speech** is Windows' own recognizer, as [🎤](#sessions)'s is, on this PC, with its mistakes: what was heard shows
+  beside the flower, and DI is told that names may be misheard. The voice is Settings → AI's; with 🔇 on, the answer only
+  shows.
+
 ## Your plan's usage
 
 The app keeps track of your Claude plan's limits for as long as it runs, whether or not this tab is open
@@ -794,7 +825,11 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 | `ContextWindow.cs` | Context: the small box for more to know mid-turn |
 | `Voice.cs` | The voice: Windows' voices listed, text spoken one after another, a reply made fit to read out, the line the sessions are told |
 | `Attachments.cs` | Files dropped on the box: the line and the paths the AI gets, sent to another PC and kept there |
-| `Dictation.cs` | Hold to talk: the app's input recorded (Core's `AppAudio`), then recognized by Windows (System.Speech dictation) |
+| `Di/DiWidget.cs` | [DI](#di): opened and closed (`Di`), its settings and shortcuts, the widget's face (`DiFace`) |
+| `Di/DiAssistant.cs` | DI's talk: listening, its own conversation with the AI, what it's told, the answer split into what's said and what's on the board |
+| `Di/DiFlower.cs` | The crystal daisy, drawn and moved by what DI is doing |
+| `Di/DiBoard.cs` | The whiteboard: its pages, pictures, copying, its window |
+| `Dictation.cs` | Hold to talk (and DI): the app's input recorded (Core's `AppAudio`), then recognized by Windows (System.Speech dictation) |
 | `RequestLog.cs` | REQUESTS.md: each request sent appended by the app, under the day's date |
 | `SaidWindow.cs` | Everything I've said: this session's and the project's messages, with Ctrl+F find |
 | `PromptsWindow.cs` | My prompts: the session's prompts as a chat, each with only the final reply |

@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1c** (local)
+- **AI → DI** (the 🌼 button between Auto-Compact and Search): an assistant to talk to over a game or anything else. A
+  see-through crystal daisy on the desktop (a widget) that opens, bends and spins with what it's doing: click it to talk,
+  again to stop. It uses the AI and account of the session showing, looks things up on the web, answers aloud in a
+  sentence or two and puts what's worth copying (lists, links, tables, pictures) on a small whiteboard window. A gear on it sets
+  keys or controller buttons for Talk / Mute, Push to Talk, Push to Mute and the whiteboard. It never opens by itself.
+
 **4.35.1b** (local)
 - **Keys to programs run as administrator** (Star Citizen): everything that presses keys or the mouse (Button2Key,
   Button2Key Remote, ButtonBox, Tools → Keyboard…) now reaches them without starting Daisy's App as administrator. A

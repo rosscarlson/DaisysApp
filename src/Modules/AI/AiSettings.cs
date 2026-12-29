@@ -140,6 +140,9 @@ public sealed class AiSettings
     public bool BriefReplies { get; set; }
     public const string BriefNote = "reply briefly unless I just told you to give me full detail";
 
+    /// <summary>DI, the talking helper: its widget's and whiteboard's places, and its shortcuts.</summary>
+    public DiSettings Di { get; set; } = new();
+
     /// <summary>How much it says back to a message you spoke (since 3.36.12): Brief or Standard; asking for more in the message overrides it.</summary>
     public string Talkativeness { get; set; } = Brief;
     public const string Brief = "brief", Standard = "standard";

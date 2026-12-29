@@ -39,8 +39,9 @@ internal sealed class ClaudeProcess : IAgent
     }
 
     /// <summary>Starts it for this session: a new one with its id and name, or the saved one resumed. On an account other
-    /// than Claude Code's own sign-in, with that account's folder as CLAUDE_CONFIG_DIR (ClaudeAccounts.FolderFor).</summary>
-    public static ClaudeProcess Start(string exe, SessionInfo s, Dispatcher ui, bool skipPermissions = false, string? configDir = null, string? appendPrompt = null)
+    /// than Claude Code's own sign-in, with that account's folder as CLAUDE_CONFIG_DIR (ClaudeAccounts.FolderFor).
+    /// <paramref name="more"/>: options of the caller's own (DI's).</summary>
+    public static ClaudeProcess Start(string exe, SessionInfo s, Dispatcher ui, bool skipPermissions = false, string? configDir = null, string? appendPrompt = null, string[]? more = null)
     {
         var args = new List<string>
         {
@@ -57,6 +58,7 @@ internal sealed class ClaudeProcess : IAgent
         string mode = skipPermissions ? "bypassPermissions" : s.Mode;
         if (mode.Length > 0) args.AddRange(new[] { "--permission-mode", mode });
         if (appendPrompt != null) args.AddRange(new[] { "--append-system-prompt", appendPrompt });
+        if (more != null) args.AddRange(more);
         var info = ClaudeCli.StartInfo(exe, args, Directory.Exists(s.Folder) ? s.Folder : null);
         if (configDir != null) info.Environment["CLAUDE_CONFIG_DIR"] = configDir;
         info.RedirectStandardInput = true;
