@@ -590,9 +590,9 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
 - **While the pointer is over it**, the button at the bottom left opens the whiteboard and the gear at the right sets its shortcuts, keys or
   controller buttons: **Talk / Mute** (one button for both), **Push to Talk**, **Push to Mute**, and **Show / Hide
   Whiteboard**. They're in Settings → Shortcuts as well, and work only while DI is open.
-- **Every other sound is muted while it listens** (`Quiet.cs`; 🎤 too), so the microphone hears only you: every program's, on
-  every output, as Windows' volume mixer does it. It comes back as you stop; what you'd muted yourself stays muted, and the microphone [Audio → Noise](../AudioTools/Noise/README.md) sends on is left alone. Should the app end in the
-  middle, it's put right the next time it starts. Sound that doesn't go through Windows' mixer (ASIO, exclusive mode) isn't muted.
+- **The speakers are muted while it listens** (`Quiet.cs`; 🎤 too), so the microphone hears only you: Windows' default playback
+  device, that one mute, back as it was when it stops. No other device or program is touched (since 4.35.1j), and it's left alone if
+  Audio → Noise sends your microphone there. If the app ends in the middle, it's unmuted at the next start.
 - **Speech** is understood on this PC, as [🎤](#sessions)'s is, by the same speech model (the whiteboard counts its download the
   first time), from Settings → General → Audio → Input; DI is told that names may be misheard. The voice is Settings → AI's;
   with 🔇 on, the answer only shows.
@@ -844,7 +844,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 | `Di/DiFlower.cs` | The crystal daisy, drawn and moved by what DI is doing |
 | `Di/DiBoard.cs` | The whiteboard: the conversation as a chat, pictures, copying, the box, its window |
 | `Dictation.cs` | Hold to talk (and DI): the app's input recorded (Core's `AppAudio`), its level and name, then recognized by the speech model, or by Windows (System.Speech dictation) when it isn't in English |
-| `Quiet.cs` | Every other sound muted while the app listens, and put back |
+| `Quiet.cs` | The speakers (Windows' default playback device) muted while the app listens, and put back |
 | `SpeechModel.cs` | The speech model: its download, and its process (`SpeechTask`, a second copy of the app, over a pipe), loaded when needed and ended when unused |
 | `RequestLog.cs` | REQUESTS.md: each request sent appended by the app, under the day's date |
 | `SaidWindow.cs` | Everything I've said: this session's and the project's messages, with Ctrl+F find |

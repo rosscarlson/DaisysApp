@@ -64,11 +64,22 @@ public sealed class Dictation : IDisposable
     {
         if (recording is not { } r || reading is not { } reader) return "";
         await Task.Delay(250); // (the last syllable often comes as the button goes up)
-        r.Finish();
-        byte[] heard = await reader;
-        r.Dispose();
-        recording = null;
-        await Quiet.End();
+        byte[] heard;
+        try
+        {
+            r.Finish();
+            heard = await reader;
+        }
+        finally
+        {
+            // (whatever happened, and once: Dispose may have come first)
+            if (recording == r)
+            {
+                recording = null;
+                r.Dispose();
+                await Quiet.End();
+            }
+        }
         // (what the microphone gave: the first thing to know when the words are wrong)
         int peak = 0;
         double sum = 0;

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using DaisysApp.Settings;
 using DaisysApp.Shared.Audio;
@@ -6,57 +5,46 @@ using DaisysApp.Shared.Audio;
 namespace DaisysApp.Applets.AI;
 
 /// <summary>
-/// Every other sound on this PC muted while the app listens to you (since 4.35.1f), so the microphone hears only you:
-/// each program's sound on each output, as Windows' volume mixer mutes it, and only those that weren't muted already.
-/// Not your own voice: what this app plays where Audio → Noise sends the microphone (AppAudio.MicrophoneOutput).
-/// Windows remembers a program's mute, so what was muted is written down until it's back: if the app ends in the middle, or a program
-/// closes meanwhile, it's unmuted the next time (<see cref="Recover"/>). Safe from any thread; it works in the background.
+/// The speakers muted while the app listens to you, so the microphone hears only you: Windows' default playback device,
+/// that one mute and nothing else (since 4.35.1j; 4.35.1f–i muted every program on every device, a microphone on its way
+/// to Discord among them). Left alone if it's muted already, or if it's where Audio → Noise sends the microphone.
+/// Windows remembers the mute, so the device is written down until it's back: if the app ends in the middle it's
+/// unmuted the next time (<see cref="Recover"/>). Safe from any thread; it works in the background.
 /// </summary>
 internal static class Quiet
 {
-    /// <summary>What's muted by this and not back yet: Windows' identifiers of the sounds.</summary>
-    public sealed class Muted { public List<string> Sounds { get; set; } = new(); }
+    /// <summary>What's muted by this and not back yet.</summary>
+    public sealed class Muted
+    {
+        /// <summary>The playback device's endpoint id; "" = none.</summary>
+        public string Device { get; set; } = "";
+
+        /// <summary>Programs' sounds 4.35.1f–i muted whose program had closed: Windows keeps them muted, so they're still given back.</summary>
+        public List<string> Sounds { get; set; } = new();
+    }
 
     private const string FileName = "AiMuted";
     private static readonly object sync = new();
-    private static readonly HashSet<string> muted = new();
+    private static Muted? muted;
     private static Task last = Task.CompletedTask;
-    private static Timer? again;
     private static int listening;
 
-    /// <summary>Starts muting (each call has its own <see cref="End"/>).</summary>
+    /// <summary>Mutes the speakers (each call has its own <see cref="End"/>).</summary>
     public static void Begin()
     {
-        lock (sync)
-        {
-            if (++listening > 1) return;
-            Next(Mute);
-            // (a sound that starts meanwhile)
-            again = new Timer(_ => { lock (sync) if (listening > 0 && last.IsCompleted) Next(Mute); }, null, 1000, 1000);
-        }
+        lock (sync) if (++listening == 1) Next(Mute);
     }
 
     /// <summary>The sound back as it was; done when it is.</summary>
     public static Task End()
     {
-        lock (sync)
-        {
-            if (listening == 0 || --listening > 0) return Task.CompletedTask;
-            again?.Dispose();
-            again = null;
-            return Next(Unmute);
-        }
+        lock (sync) return listening == 0 || --listening > 0 ? Task.CompletedTask : Next(Unmute);
     }
 
     /// <summary>At the app's start: what was left muted when it last ended.</summary>
     public static void Recover()
     {
-        lock (sync) Next(() =>
-        {
-            if (!JsonStore.Exists(FileName)) return;
-            muted.UnionWith(JsonStore.Load<Muted>(FileName).Sounds);
-            if (muted.Count > 0) Unmute();
-        });
+        lock (sync) Next(Unmute);
     }
 
     private static Task Next(Action job) => last = last.ContinueWith(_ =>
@@ -65,37 +53,67 @@ internal static class Quiet
         catch (Exception ex) { Logging.Log.Here.Warn($"Muting while listening: {ex.Message}"); }
     }, TaskScheduler.Default);
 
+    // (one at a time, in order: Next)
+    private static Muted State => muted ??= JsonStore.Exists(FileName) ? JsonStore.Load<Muted>(FileName) : new();
+
     private static void Mute()
     {
-        var clock = Stopwatch.StartNew();
-        // (written down before anything is muted)
-        var found = new List<string>();
-        Each((id, volume, voice) => { if (!voice && volume.GetMute(out bool on) == 0 && !on) found.Add(id); });
-        if (found.Count == 0) return;
-        muted.UnionWith(found);
-        JsonStore.Save(FileName, new Muted { Sounds = muted.ToList() });
-        int n = 0;
-        var none = Guid.Empty;
-        Each((id, volume, voice) => { if (!voice && found.Contains(id) && volume.GetMute(out bool on) == 0 && !on && volume.SetMute(true, ref none) == 0) n++; });
-        Logging.Log.Here.Info($"Listening: {n} sound(s) muted in {clock.ElapsedMilliseconds} ms");
+        if (State.Device.Length > 0) Unmute(); // (one that was unplugged when it should have come back)
+        if (State.Device.Length > 0 || DefaultOutput() is not { } id) return;
+        if (id.Equals(AppAudio.MicrophoneOutput, StringComparison.OrdinalIgnoreCase)) return;
+        With(id, volume =>
+        {
+            if (volume.GetMute(out bool on) != 0 || on) return;
+            // (written down before it's muted)
+            State.Device = id;
+            JsonStore.Save(FileName, State);
+            var none = Guid.Empty;
+            int r = volume.SetMute(true, ref none);
+            Logging.Log.Here.Info($"Listening: {AppAudio.Devices(false).FirstOrDefault(d => d.Id == id)?.Name} {(r >= 0 ? "muted" : $"couldn't be muted (0x{r:X8})")}");
+        });
     }
 
     private static void Unmute()
     {
-        var clock = Stopwatch.StartNew();
-        var back = new HashSet<string>();
-        var none = Guid.Empty;
-        Each((id, volume, _) => { if (muted.Contains(id) && volume.SetMute(false, ref none) == 0) back.Add(id); });
-        muted.ExceptWith(back);
-        // (one whose program has closed: kept for when it's there again)
-        JsonStore.Save(FileName, new Muted { Sounds = muted.ToList() });
-        Logging.Log.Here.Info($"Sound back: {back.Count} in {clock.ElapsedMilliseconds} ms{(muted.Count > 0 ? $", {muted.Count} not there now" : "")}");
+        if (State.Device.Length > 0)
+        {
+            bool back = false;
+            var none = Guid.Empty;
+            With(State.Device, volume => back = volume.SetMute(false, ref none) >= 0);
+            Logging.Log.Here.Info(back ? "Speakers back" : "The speakers aren't there to unmute: next time");
+            if (back)
+            {
+                State.Device = "";
+                JsonStore.Save(FileName, State);
+            }
+        }
+        if (State.Sounds.Count > 0) GiveBack();
     }
 
-    /// <summary>Every program's sound on every output, and whether it's your voice on its way to a program.</summary>
-    private static void Each(Action<string, ISimpleAudioVolume, bool> use)
+    private static string? DefaultOutput()
     {
-        string? microphone = AppAudio.MicrophoneOutput;
+        var e = CoreAudio.Enumerator();
+        try
+        {
+            if (e.GetDefaultAudioEndpoint(CoreAudio.eRender, 0 /* eConsole */, out var d) != 0 || d == null) return null;
+            try { return d.GetId(out string id) == 0 ? id : null; }
+            finally { Marshal.ReleaseComObject(d); }
+        }
+        finally { Marshal.ReleaseComObject(e); }
+    }
+
+    private static void With(string device, Action<IAudioEndpointVolume> use)
+    {
+        if (CoreAudio.Activate(device, typeof(IAudioEndpointVolume).GUID) is not IAudioEndpointVolume volume) return;
+        try { use(volume); }
+        finally { Marshal.ReleaseComObject(volume); }
+    }
+
+    /// <summary>Unmutes the programs' sounds 4.35.1f–i left muted that are there now.</summary>
+    private static void GiveBack()
+    {
+        var none = Guid.Empty;
+        var back = new HashSet<string>();
         foreach (var device in AppAudio.Devices(false))
         {
             if (CoreAudio.Activate(device.Id, typeof(IAudioSessionManager2).GUID) is not IAudioSessionManager2 manager) continue;
@@ -108,8 +126,8 @@ internal static class Quiet
                     if (all.GetSession(i, out var session) != 0) continue;
                     try
                     {
-                        if (session.GetSessionIdentifier(out string id) == 0 && session is ISimpleAudioVolume volume)
-                            use(id, volume, device.Id.Equals(microphone, StringComparison.OrdinalIgnoreCase) && session.GetProcessId(out int process) >= 0 && process == Environment.ProcessId);
+                        if (session.GetSessionIdentifier(out string id) == 0 && State.Sounds.Contains(id)
+                            && session is ISimpleAudioVolume volume && volume.SetMute(false, ref none) == 0) back.Add(id);
                     }
                     finally { Marshal.ReleaseComObject(session); }
                 }
@@ -120,6 +138,28 @@ internal static class Quiet
                 Marshal.ReleaseComObject(manager);
             }
         }
+        if (back.Count == 0) return;
+        State.Sounds.RemoveAll(back.Contains);
+        JsonStore.Save(FileName, State);
+        Logging.Log.Here.Info($"{back.Count} program(s) left muted by an earlier version unmuted, {State.Sounds.Count} not there now");
+    }
+
+    [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioEndpointVolume
+    {
+        [PreserveSig] int RegisterControlChangeNotify(IntPtr notify);
+        [PreserveSig] int UnregisterControlChangeNotify(IntPtr notify);
+        [PreserveSig] int GetChannelCount(out uint count);
+        [PreserveSig] int SetMasterVolumeLevel(float db, ref Guid context);
+        [PreserveSig] int SetMasterVolumeLevelScalar(float level, ref Guid context);
+        [PreserveSig] int GetMasterVolumeLevel(out float db);
+        [PreserveSig] int GetMasterVolumeLevelScalar(out float level);
+        [PreserveSig] int SetChannelVolumeLevel(uint channel, float db, ref Guid context);
+        [PreserveSig] int SetChannelVolumeLevelScalar(uint channel, float level, ref Guid context);
+        [PreserveSig] int GetChannelVolumeLevel(uint channel, out float db);
+        [PreserveSig] int GetChannelVolumeLevelScalar(uint channel, out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid context);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
     }
 
     [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
