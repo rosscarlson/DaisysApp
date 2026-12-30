@@ -23,8 +23,8 @@ public sealed class NoiseSettings
     /// <summary>Noise suppression on top: -1 off, 0–3 low, moderate, high, very high.</summary>
     public int Noise { get; set; } = 1;
 
-    /// <summary>While you talk over the game: 0 takes out the most (and cuts the voice when the game's as loud), 1 balanced,
-    /// 2 keeps the voice whole and lets more of the game through.</summary>
+    /// <summary>How little of what's left of the game, once subtracted, is turned down with your voice: 0 up to 18 dB,
+    /// 1 12 dB, 2 6 dB.</summary>
     public int KeepVoice { get; set; } = 1;
 
     public bool AutoGain { get; set; }

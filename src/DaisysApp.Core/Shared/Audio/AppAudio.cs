@@ -48,6 +48,17 @@ public static class AppAudio
     public static string? MicrophoneOutput { get => microphoneOutput; set => microphoneOutput = value; }
     private static volatile string? microphoneOutput;
 
+    /// <summary>While you talk to the app (since Core 0.81): Audio → Noise sends silence on, so nobody else hears it, and the
+    /// app hears you by <see cref="MicrophoneHeard"/> instead.</summary>
+    public static bool MicrophonePrivate { get => microphonePrivate; set => microphonePrivate = value; }
+    private static volatile bool microphonePrivate;
+
+    /// <summary>The cleaned microphone as Audio → Noise makes it, private or not: mono samples (its own buffer: copy them)
+    /// and their rate, on its sound thread.</summary>
+    public static event Action<float[], int>? MicrophoneHeard;
+
+    public static void HearMicrophone(float[] samples, int rate) => MicrophoneHeard?.Invoke(samples, rate);
+
     /// <summary>The endpoint id to record from, or null for Windows' default.</summary>
     public static string? Input => Active(Settings.Input, true);
 

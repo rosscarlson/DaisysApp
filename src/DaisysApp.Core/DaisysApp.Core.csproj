@@ -63,7 +63,7 @@
     <!-- 0.79 (4.34.0y): BoxInputs per profile: Profile, Value(input, profile), ProfileOf, InProfile, LinksOf(input, profile),
          ValuesOf, Link, Unlink, RenameProfile, DropProfile; Hotkey.Unbind(value);
          0.80 (4.35.1g): AppAudio.MicrophoneOutput (where Audio → Noise plays the microphone: never muted while the AI listens) -->
-    <AssemblyVersion>0.80.0.0</AssemblyVersion>
+    <AssemblyVersion>0.81.0.0</AssemblyVersion>
   </PropertyGroup>
 
   <ItemGroup>

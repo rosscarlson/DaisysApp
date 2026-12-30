@@ -4,9 +4,9 @@
 
 Takes the game's sound out of your microphone. When speakers play a game's dialogue, the mic picks it up and Discord
 hears it. Noise already knows what the PC is playing, so it can remove exactly that and keep your voice, and anyone
-else's in the room. This is echo cancellation: WebRTC's **AEC3**, the one Chrome and Discord use, run on the CPU (0.3–1%
-of one core on an i9-14900K; no graphics card, unlike NVIDIA Broadcast). On top of that it can
-suppress steady noise (fans, hum) and even out the mic's level.
+else's in the room. It learns how the left and right speakers reach the mic and subtracts them, on the CPU (about 3% of
+one core on an i9-14900K; no graphics card, unlike NVIDIA Broadcast). On top of that WebRTC's noise suppression, the one
+Chrome and Discord use, can take out steady noise (fans, hum) and even out the mic's level.
 
 Nothing on the system changes: no default device, no Voicemeeter setting, no device's format. It reads the mic and
 the game's device as any program can (shared mode), and plays the cleaned mic to an output you pick.
@@ -28,9 +28,8 @@ the game's device as any program can (shared mode), and plays the cleaned mic to
     input device: **Voicemeeter Out B3** (or *Voicemeeter Aux Output* / *VAIO3 Output*).
   - Without Voicemeeter: a virtual cable (VB-Cable's *CABLE Input*; Discord listens on *CABLE Output*).
   - It can't be the device it's taking out (it would take your voice out too).
-- **Keep my voice**: what happens while you talk over a loud game. **Off** takes out the most, and cuts your voice in and
-  out when the game is as loud as you are at the mic. **Balanced** (the default) keeps the voice and takes out less;
-  **Most** keeps it whole and lets the most through. Still too much game: speakers down or the mic closer.
+- **Keep my voice**: what little is left of the game after subtracting is turned down too, together with whatever of your voice is
+  at the same pitch: by at most 18 dB (**Off**), 12 dB (**Balanced**, the default) or 6 dB (**Most**).
 - **Noise suppression**: off, low, moderate (the default), high, very high. **Auto level**: WebRTC's gain control.
   **Level**: the cleaned mic ±12 dB.
 - **Start / Stop**: remembered. It starts with the app, and while a device is missing (Voicemeeter not running yet,
@@ -42,11 +41,11 @@ the game's device as any program can (shared mode), and plays the cleaned mic to
   **Bypass** passes the mic through as it is, to compare. **Listen** plays the cleaned mic on the app's output too
   (Settings → General → Audio). Use headphones, or it feeds back.
 
-How it works: each side is captured on its own thread as mono 10 ms frames, at its own rate (WebRTC resamples
-inside). Frames of what's playing go to the canceller's render side and the mic's frames to its capture side. It
-finds the delay between them (the speakers' latency through Voicemeeter, the room) and learns the room's echo by
-itself, in a few seconds. A small buffer feeds the output. The mic and the output keep separate clocks, so when more
-than 120 ms has piled up it drops back to 40 ms. That's a tiny skip every few minutes at worst.
+How it works: each side is captured on its own thread as 10 ms frames at 48 kHz (silence is played to the game's device so
+its loopback never stops), and the two are read in step. The mic is held back 30 ms, so what's played is always known first.
+A Kalman filter learns the way from each speaker to the mic (up to 270 ms, the room's echo included) in a few seconds, and
+again when something changes. A small buffer feeds the output: 40 ms, and 20 more each time it runs dry (to 140). Gaps, skips and
+times out of step go in the log, once a minute. While you talk to DI or 🎤, it sends silence on and the app hears you directly.
 
 Settings: `%APPDATA%\DaisysApp\AudioNoise.json`.
 
@@ -56,7 +55,8 @@ Settings: `%APPDATA%\DaisysApp\AudioNoise.json`.
 |---|---|
 | `NoiseView.cs` | The sub-tab: the devices and options, the live levels |
 | `NoiseTool.cs` | On or off with the app, retries, the title bar bubble, the shortcuts |
-| `NoiseEngine.cs` | The mic and the game's sound captured (WASAPI, loopback), the canceller fed, the output played (and Listen) |
+| `NoiseEngine.cs` | The mic and the game's sound captured (WASAPI, loopback), kept in step, the filter fed, the output played (and Listen), silence sent while you talk to the app |
 | `ChannelPick.cs` | The mic's channels as one, without the empty ones |
-| `WebRtcApm.cs` | `webrtc-apm.dll`'s C functions (WebRTC's audio processing, from the `SoundFlow.Extensions.WebRtc.Apm` package: only its Windows x64 DLL, which `AudioTools.csproj` copies beside the module) |
+| `EchoFilter.cs` | The game subtracted from the mic, and what's left of it turned down |
+| `WebRtcApm.cs` | `webrtc-apm.dll`'s C functions (WebRTC's noise suppression and gain, from the `SoundFlow.Extensions.WebRtc.Apm` package: only its Windows x64 DLL, which `AudioTools.csproj` copies beside the module) |
 | `NoiseSettings.cs` | `AudioNoise.json` |

@@ -59,6 +59,10 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
   everything (misheard words). `Touched` (a tool but the web used): WebFetch asks and pictures aren't fetched, else an address could
   carry data out. `OrderIn` matches a whole utterance only. The widget is pre-sized (`Di.Place`), else Core makes it click-through.
   Harness `%TEMP%\da-di-probe\diharness` (each argument is something said; REOPEN).
+- **Private mic (4.35.1l; the user: friends shouldn't hear them talk to DI):** Core 0.81 `AppAudio.MicrophonePrivate` (Noise's gain to 0) and
+  `MicrophoneHeard` → `Dictation.Feed` (16 kHz); the louder of it and the device's recording is recognized (DI's input is B3, after Noise).
+  Others' capture sessions on the app's input muted too (ids in `Sounds`). Muting Voicemeeter's session muted the whole microphone: skipped,
+  and undone if any other does that.
 - **Quiet (4.35.1j; the user: only "the main system audio device", nothing else touched):** the endpoint mute of Windows' default
   playback device, id in `AiMuted.json` until it's back; not if it's Noise's output (Core's `AppAudio.MicrophoneOutput`). 4.35.1f–i muted
   every session on every device (Noise's own output in f): never again. `Sounds` in the file = what they left muted, still given back.

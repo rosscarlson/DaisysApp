@@ -3,6 +3,20 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1l** (local)
+- **Audio → Noise: your voice no longer drops in and out while a game or music plays.** It now subtracts what the speakers play
+  (left and right, each by its own way to the mic) instead of turning the mic down while it hears it. In tests with a game as
+  loud as the voice, the voice was cut 37% of the time before and 0% now, with more of the game gone. Any gaps go in the log.
+- Its sound threads go ahead of a busy game's, and it keeps more sound ready after a gap.
+- **AI → DI and 🎤: nobody else hears you while you talk to it.** Noise sends silence on, and other programs recording DI's input
+  (Discord) hear silence, until you're done.
+
+**4.35.1k** (local)
+- **Gaming → ButtonBox, Star Citizen On foot:** water (and food, health, oxygen) read right when the game sends them
+  without a maximum: 3% water showed as a full ring. Low food or water (under 25%) now flashes its ring and the
+  status chip says **DRINK!** / **EAT!**; the Food and Water widgets say it under the figure. The vitals the game sends
+  go to the log once a minute.
+
 **4.35.1j** (local)
 - **AI → DI and 🎤 mute only your speakers while listening:** Windows' default playback device, and nothing else. Before, every
   program on every device was muted. Any program an earlier build left muted is unmuted.

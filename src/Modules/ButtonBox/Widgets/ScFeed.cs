@@ -25,6 +25,7 @@ internal static class ScFeed
 
     /// <summary>The newest frame (null: none for 2 s), and why there's none.</summary>
     public static volatile ScReading? Latest;
+    private static long vitalsLogged;
     public static volatile string Status = "";
     /// <summary>The passphrase found in the game's files (for the connections window), and where.</summary>
     public static volatile string? Found;
@@ -118,6 +119,12 @@ internal static class ScFeed
                     if (head[0] != 0) continue; // compressed: not asked for
                     var r = ScReading.Parse(msg, contract);
                     Latest = r;
+                    // (4.35.1k) the vitals as the game sends them, once a minute: to see what water and food really read
+                    if (r.HasActor && Environment.TickCount64 - vitalsLogged > 60_000)
+                    {
+                        vitalsLogged = Environment.TickCount64;
+                        log.Info($"Star Citizen vitals: health {r.Health}/{r.HealthMax}, oxygen {r.Oxygen}/{r.OxygenMax}, food {r.Hunger}/{r.HungerMax}, water {r.Thirst}/{r.ThirstMax}");
+                    }
                     if (first) { first = false; Status = T("Connected"); }
                     Interlocked.Exchange(ref latestAt, Environment.TickCount64);
                 }

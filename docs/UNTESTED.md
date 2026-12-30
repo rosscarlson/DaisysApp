@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.35.1l (Noise's own canceller; private while talking to DI):** GAMER11, Discord, a friend listening: talk over a loud game and over music
+  (Noise on, not bypassed) for a few minutes; then talk to DI: the friend hears nothing, DI hears you, and your mic is back after.
+  Still drops: the log (Tools → Logs) has "Audio → Noise: in the last minute, … gap(s)". Checked with simulated rooms and Noise's
+  engine on live Windows devices (made-up game, a synthetic voice); not with a real room, a real voice or Discord.
 - **4.35.1j (only the speakers muted while listening):** GAMER11, in Discord with a friend: does the mic still drop in and out with DI
   *not* listening? Then it isn't the muting: Noise → Keep my voice → Most, then Noise suppression Off, and the log export (Tools → Logs).
   Checked on PLEX with Noise's engine and tones: other devices and programs untouched; the rig's drops weren't reproduced.
