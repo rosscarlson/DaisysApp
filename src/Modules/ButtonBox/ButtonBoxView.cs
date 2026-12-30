@@ -168,7 +168,30 @@ internal sealed class ButtonBoxView : UserControl
         var rightScroll = new ScrollViewer { Content = right, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         Grid.SetColumn(rightScroll, 2);
         grid.Children.Add(rightScroll);
-        Content = grid;
+        // (4.35.1h) two pages: the profiles (the box, its controls) and the Plugins Manager
+        var pages = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        var profilesChip = Ui.Chip(T("Profiles"), true, T("The profiles: what each control does, the screen's pages"));
+        var pluginsChip = Ui.Chip(T("Plugins"), false, T("Plugins Manager: where widgets' figures come from, and what else the box can control (Voicemeeter, …), each with its settings"));
+        pages.Children.Add(profilesChip);
+        pages.Children.Add(pluginsChip);
+        var pluginsPage = PluginsPage();
+        pluginsPage.Visibility = Visibility.Collapsed;
+        void ShowPage(bool plugins)
+        {
+            profilesChip.IsChecked = !plugins;
+            pluginsChip.IsChecked = plugins;
+            grid.Visibility = plugins ? Visibility.Collapsed : Visibility.Visible;
+            pluginsPage.Visibility = plugins ? Visibility.Visible : Visibility.Collapsed;
+            if (plugins) ShowPlugin(); else if (IsVisible) Render();
+        }
+        profilesChip.Click += (_, _) => ShowPage(false);
+        pluginsChip.Click += (_, _) => ShowPage(true);
+        var root = new DockPanel();
+        DockPanel.SetDock(pages, Dock.Top);
+        root.Children.Add(pages);
+        root.Children.Add(pluginsPage);
+        root.Children.Add(grid);
+        Content = root;
 
         Ui.Every(this, 40, Tick, shown: on => { touch.Live.Previewing = on; if (on) Render(); else SetTabPause(false); });
         engine.ActiveChanged += () => { SyncMap(); knob.Update(this.profiles); touch.Update(this.profiles); touchPage = touch.Shown; touchSub = touch.Sub; if (IsVisible) Render(); };
@@ -583,7 +606,6 @@ internal sealed class ButtonBoxView : UserControl
             ShowVia();
             ShowStatus();
         };
-        s.Children.Add(StarCitizenRows());
         var close = new Button { Content = T("Close"), IsCancel = true, IsDefault = true, MinWidth = 80, Padding = new Thickness(10, 4, 10, 4),
             HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
         s.Children.Add(close);
@@ -592,43 +614,89 @@ internal sealed class ButtonBoxView : UserControl
         w.ShowDialog();
     }
 
-    /// <summary>(4.33.0h) Star Citizen's telemetry for its widgets: the passphrase (empty: the game's own, read from its
-    /// files) and how it's going.</summary>
-    private StackPanel StarCitizenRows()
+    // (4.35.1h) the Plugins Manager: the list, and the picked plugin's page
+    private readonly ListBox pluginList = new() { BorderThickness = new Thickness(0) };
+    private readonly Border pluginCard = Ui.Card(new StackPanel());
+    private string pluginShown = "voicemeeter";
+
+    private FrameworkElement PluginsPage()
     {
-        var p = new StackPanel();
-        p.Children.Add(new TextBlock { Text = T("Star Citizen"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 4) });
-        var line = new DockPanel();
-        var pass = new TextBox { Text = settings.ScPassphrase,
-            ToolTip = T("Star Citizen's Game Telemetry Passphrase (Options → Comms, FOIP, VR & Head Tracking). Empty: read from the game's files") };
-        AutomationProperties.SetName(pass, T("Star Citizen passphrase"));
-        var state = Ui.Secondary(wrap: true);
-        state.Margin = new Thickness(0, 6, 0, 0);
-        void Show()
+        var list = new StackPanel();
+        list.Children.Add(Ui.Header(T("Plugins")));
+        list.Children.Add(Ui.Note(T("Display plugins give widgets for the box's screen; control plugins give commands for its buttons and knobs (Plugin command)."), new Thickness(0, 0, 0, 8)));
+        pluginList.SetResourceReference(BackgroundProperty, "CardBrush");
+        pluginList.ItemContainerStyle = Ui.ListRow;
+        foreach (var type in new[] { PluginType.Control, PluginType.Display })
         {
-            string found = settings.ScPassphrase.Length > 0 ? "" : (ScFeed.FindPassphrase() != null ? T("Using the passphrase in the game's files. ") : T("No passphrase found in the game's files: paste it here. "));
-            string status = ScFeed.Status.Length > 0 ? ScFeed.Status : T("Read while a Star Citizen widget is showing");
-            state.Text = found + status + "\n" + T("In the game: Options → Comms, FOIP, VR & Head Tracking → Game Telemetry: Yes.");
+            pluginList.Items.Add(new ListBoxItem { Content = Ui.Secondary(type == PluginType.Control ? T("Control") : T("Display")), IsEnabled = false, Focusable = false });
+            foreach (var p in BoxPlugins.All.Where(x => x.Type == type))
+                pluginList.Items.Add(new ListBoxItem { Content = PluginRow(p), Tag = p });
         }
-        pass.LostKeyboardFocus += (_, _) =>
+        pluginList.SelectionChanged += (_, _) =>
         {
-            if (pass.Text.Trim() == settings.ScPassphrase) return;
-            settings.ScPassphrase = pass.Text.Trim();
-            settings.Save();
-            ScFeed.Passphrase = settings.ScPassphrase;
-            ScFeed.Restart();
-            Show();
+            if (pluginList.SelectedItem is not ListBoxItem { Tag: BoxPlugin p }) return;
+            pluginShown = p.Id;
+            ShowPlugin();
         };
-        var check = Small(T("Check"), Show, T("Shows how Star Citizen's telemetry is going"));
-        check.Margin = new Thickness(6, 0, 0, 0);
-        DockPanel.SetDock(check, Dock.Right);
-        line.Children.Add(check);
-        line.Children.Add(pass);
-        p.Children.Add(new TextBlock { Text = T("Telemetry passphrase"), Margin = new Thickness(0, 0, 0, 2) });
-        p.Children.Add(line);
-        p.Children.Add(state);
-        Show();
-        return p;
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LeftWidth) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.Children.Add(new ScrollViewer { Content = Ui.Card(list), VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        pluginCard.MaxWidth = 620;
+        pluginCard.HorizontalAlignment = HorizontalAlignment.Left;
+        pluginCard.VerticalAlignment = VerticalAlignment.Top;
+        var right = new ScrollViewer { Content = pluginCard, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        Grid.SetColumn(right, 2);
+        grid.Children.Add(right);
+        return grid;
+    }
+
+    private static FrameworkElement PluginRow(BoxPlugin p)
+    {
+        var row = new DockPanel { Margin = new Thickness(2, 3, 2, 3) };
+        var icon = Ui.Icon(p.Glyph, 16);
+        icon.Margin = new Thickness(0, 0, 10, 0);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(icon);
+        var state = Ui.Secondary(p.Enabled ? T("On") : T("Off"));
+        state.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(state, Dock.Right);
+        row.Children.Add(state);
+        row.Children.Add(new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center });
+        return row;
+    }
+
+    /// <summary>The picked plugin's page: its name, on / off, what it is, its widgets, its own settings.</summary>
+    private void ShowPlugin()
+    {
+        var p = BoxPlugins.All.FirstOrDefault(x => x.Id == pluginShown) ?? BoxPlugins.All[0];
+        foreach (ListBoxItem item in pluginList.Items)
+            if (item.Tag == p && pluginList.SelectedItem != item) { pluginList.SelectedItem = item; return; }
+        var s = new StackPanel();
+        var onChip = Ui.Chip(p.Enabled ? T("On") : T("Off"), p.Enabled, p.Type == PluginType.Control
+            ? T("Off: its commands aren't offered, and inputs set to them do nothing") : T("Off: its widgets aren't offered for the screen (ones already placed stay)"));
+        onChip.Margin = new Thickness(0);
+        onChip.MinWidth = 60;
+        AutomationProperties.SetName(onChip, F("{0} on", p.Name));
+        Ui.OnToggle(onChip, on =>
+        {
+            settings.PluginsOff.RemoveAll(x => x.Equals(p.Id, StringComparison.OrdinalIgnoreCase));
+            if (!on) settings.PluginsOff.Add(p.Id);
+            settings.Save();
+            onChip.Content = on ? T("On") : T("Off");
+            foreach (ListBoxItem item in pluginList.Items) if (item.Tag == p) item.Content = PluginRow(p);
+        });
+        s.Children.Add(Ui.HeaderRow(p.Name, onChip));
+        s.Children.Add(Ui.Secondary(p.Type == PluginType.Control ? T("Control plugin") : T("Display plugin")));
+        s.Children.Add(Ui.Note(p.About, 8));
+        if (p.WidgetGroup is { } g)
+        {
+            var widgets = WidgetCatalog.All.Where(k => k.Group == g).Select(k => k.Name).ToList();
+            if (widgets.Count > 0) s.Children.Add(Ui.Note(F("Widgets ({0}): {1}", widgets.Count, string.Join(", ", widgets)), 8));
+        }
+        p.BuildPage(s);
+        pluginCard.Child = s;
     }
 
     private void UseKnob(string address)
@@ -1059,7 +1127,8 @@ internal sealed class ButtonBoxView : UserControl
         var info = placed == null ? null : WidgetCatalog.Find(placed.Kind);
         box.Children.Add(Ui.Header(placed == null ? T("Add a widget") : info?.Name ?? placed.Kind));
         // (4.33.0n) the widget: its group, then the widget in it (drop-downs; they were a button for every widget)
-        var groups = WidgetCatalog.All.Select(k => k.Group).Distinct().ToList();
+        // (4.35.1h) a group whose plugin is off isn't offered (unless this cell's widget is from it)
+        var groups = WidgetCatalog.All.Select(k => k.Group).Distinct().Where(g => BoxPlugins.GroupOn(g) || g == info?.Group).ToList();
         string group = pickGroup is { } pg && pg.Cell == touchCell && groups.Contains(pg.Group) ? pg.Group : info?.Group ?? groups[0];
         var pickRow = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
         var groupBox = Ui.Choice(groups.Select(g => (g, g)), group, v => { pickGroup = (touchCell, v); ShowDetails(); }, 130);

@@ -161,8 +161,8 @@ The Star Citizen widgets (4.33.0h) read the game's own telemetry service (RSI's 
 while one is showing, at up to 10 frames a second. In the game turn on Options → Comms, FOIP, VR & Head Tracking →
 **Game Telemetry**. The passphrase comes from the game's files (`user.cfg`'s `server.game.telemetry.passphrase`, else
 the one it saved in `user\client\0\Profiles\default\attributes.xml`, in the running game's folder or the usual
-install places); if it isn't found, copy **Game Telemetry Passphrase** from the game into ButtonBox connections (the
-gear) → Star Citizen. A widget says why it's empty (the game isn't running, telemetry off, wrong passphrase, not at a
+install places); if it isn't found, copy **Game Telemetry Passphrase** from the game into ButtonBox → Plugins → Star
+Citizen (4.35.1h; it was in the connections window). A widget says why it's empty (the game isn't running, telemetry off, wrong passphrase, not at a
 ship's controls). Nothing is sent to the game (no game actions). Each profile has its own pages; a profile coming into use
 shows its first.
 
@@ -179,6 +179,21 @@ every switch (up / down) and knob (turn right, press, turn left), then the switc
 
 Everything on it is drawn here in the knob's look (black, cyan and navy, red) and sent to the box as pictures; it
 keeps each page until it's switched off, and gets them again when the app finds it.
+
+### Plugins
+
+(4.35.1h) The tab's **Plugins** page (beside **Profiles** at the top) is the Plugins Manager: every plugin, each on or
+off, with a page of its own settings.
+
+- **Display plugins** give the screen its widgets: Star Citizen (its passphrase), Elite Dangerous (its journal folder,
+  `Saved Games\Frontier Developments\Elite Dangerous` unless set; widgets to come), iRacing, SimEffects, Hardware, Tools.
+  One that's off isn't offered when a widget is picked (ones placed stay).
+- **Control plugins** give the buttons and knobs commands: an input's binding → **Plugin command** → the plugin and a
+  command. **Voicemeeter** (its Remote API, Core's `VoicemeeterRemote`): Restart audio engine (`Command.Restart = 1`),
+  Show, Shut down, Input 1–8 / Bus 1–8 mute on / off, or Custom… (any script line, `Strip[0].Mute = 1; Bus[0].Gain = -6`).
+  Its page says whether Voicemeeter is found and tries commands. One that's off does nothing.
+
+The binding window (Button2Key's, shared) offers Plugin command while a control plugin is on, in Button2Key too.
 
 ### The round knob
 
@@ -275,7 +290,7 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 
 | File | |
 |---|---|
-| `%APPDATA%\DaisysApp\ButtonBox.json` | On / off, the profile in use, auto-switching, the knob's way (`KnobOnNetwork`, `KnobPort`: empty = USB Automatic) and address (`KnobHost`), `KnobReverse`, the box's port (`BoxPort`, empty: Automatic), Star Citizen's telemetry passphrase (`ScPassphrase`, empty: the game's files) and port (`ScPort`, 2942) |
+| `%APPDATA%\DaisysApp\ButtonBox.json` | On / off, the profile in use, auto-switching, the knob's way (`KnobOnNetwork`, `KnobPort`: empty = USB Automatic) and address (`KnobHost`), `KnobReverse`, the box's port (`BoxPort`, empty: Automatic), Star Citizen's telemetry passphrase (`ScPassphrase`, empty: the game's files) and port (`ScPort`, 2942), plugins off (`PluginsOff`), Elite's journal folder (`EliteFolder`) |
 | `%APPDATA%\DaisysApp\ButtonBox\Profiles\<name>.json` | One file per profile: its games and what each input does (Button2Key's action format) |
 
 ```json
@@ -298,7 +313,9 @@ comes with the module (`Firmware\knob.bin`, version `KnobSync.BundledFirmware`),
 | File | |
 |---|---|
 | `ButtonBoxApplet.cs` | The sub-tab and the tray menu |
-| `ButtonBoxView.cs` | The tab: on / off and the box, the profile (its games), the profiles; the face; the control picked |
+| `ButtonBoxView.cs` | The tab: on / off and the box, the profile (its games), the profiles; the face; the control picked; the Plugins page |
+| `Plugins/BoxPlugins.cs` | The plugins (`BoxPlugin`: display or control, its widget group, its settings page) and Voicemeeter's commands (4.35.1h) |
+| `PluginActions.cs` (`DaisysApp.Controllers/Actions/`) | Control plugins (`IActionPlugin`) for `ActionKind.Plugin`, run off the runner's thread |
 | `BoxLayout.cs` | The face: its controls and their input ids |
 | `BindingMap.cs` | An input's words (`Binding.Text`), and the binding map widget (Core's `Widget`) |
 | `BoxProfiles.cs` | The settings, the profile format and where profiles are saved |

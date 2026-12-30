@@ -87,7 +87,7 @@ public sealed class J2KDevice
 
 /// <summary>What an input does. Joystick is a button of a device's own joystick (the button box's), pressed by the
 /// device itself: <see cref="ActionRunner"/> leaves it alone.</summary>
-public enum ActionKind { Keys, Mouse, Run, Profile, Macro, Joystick }
+public enum ActionKind { Keys, Mouse, Run, Profile, Macro, Joystick, Plugin }
 
 /// <summary>One step of a macro: keys pressed together (usually one), then a pause before the next step.</summary>
 public sealed class MacroStep
@@ -159,6 +159,11 @@ public sealed class J2KAction
     /// screen); asked for by <see cref="BindingWindow.AskDescription"/>.</summary>
     public string? Description { get; set; }
 
+    /// <summary>(4.35.1h) Plugin: the control plugin's id (<see cref="PluginActions"/>) and its command (one of its
+    /// <see cref="IActionPlugin.Commands"/>' ids, or one typed in).</summary>
+    public string? Plugin { get; set; }
+    public string? Command { get; set; }
+
     [JsonIgnore] public bool UsesLongPress => Kind == ActionKind.Keys && LongMs > 0 && LongKeys.Count > 0;
 
     /// <summary>The pause after a macro step.</summary>
@@ -172,6 +177,7 @@ public sealed class J2KAction
         ActionKind.Run => string.IsNullOrWhiteSpace(Program),
         ActionKind.Macro => Steps == null || !Steps.Any(s => s.Keys.Count > 0),
         ActionKind.Joystick => (JoyButton ?? 0) <= 0,
+        ActionKind.Plugin => string.IsNullOrWhiteSpace(Plugin) || string.IsNullOrWhiteSpace(Command),
         _ => string.IsNullOrWhiteSpace(Profile),
     };
 
@@ -190,6 +196,8 @@ public sealed class J2KAction
                 return F("Profile: {0}", Profile);
             case ActionKind.Joystick:
                 return F("Joystick {0} · button {1}", Joystick ?? 1, JoyButton);
+            case ActionKind.Plugin:
+                return PluginActions.Describe(Plugin, Command);
             case ActionKind.Macro:
                 var steps = (Steps ?? new()).Where(s => s.Keys.Count > 0).Select(s => KeyCatalog.Describe(s.Keys));
                 string list = string.Join(" → ", steps);
