@@ -183,7 +183,8 @@ internal sealed class DiBoard
             using var ms = new MemoryStream();
             range.Save(ms, DataFormats.Rtf);
             data.SetData(DataFormats.Rtf, Encoding.ASCII.GetString(ms.ToArray()));
-            Clipboard.SetDataObject(data, true);
+            // (not flushed: with a clipboard watcher about, that can hold the window up for seconds)
+            Clipboard.SetDataObject(data, false);
         }
         catch (Exception ex)
         {
@@ -247,21 +248,37 @@ internal sealed class DiBoard
         BitmapSource? picture = null;
         p.Inlines.Clear();
         p.Inlines.Add(new Run("…"));
-        try
-        {
-            string file = Path.Combine(Pictures, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)))[..32] + ".img");
-            if (File.Exists(file)) picture = await Task.Run(() => Load(file));
-            else if (fetch)
-            {
-                var bytes = await Web.GetByteArrayAsync(url);
-                picture = await Task.Run(() => { Directory.CreateDirectory(Pictures); File.WriteAllBytes(file, bytes); return Load(file); });
-            }
-        }
+        try { picture = await GetPictureAsync(url, fetch); }
         catch (Exception ex) { Logging.Log.Here.Warn($"DI: a picture couldn't be shown: {ex.Message}"); }
         if (closed) return;
         p.Inlines.Clear();
         if (picture != null) p.Inlines.Add(new InlineUIContainer(Shown(picture, name)));
         else p.Inlines.AddRange(((Paragraph)Markdown.Blocks(PictureLink(url, name), chat).First()).Inlines.ToList());
+    }
+
+    /// <summary>A picture put on the clipboard; false if it isn't here and may not be fetched.</summary>
+    public async Task<bool> CopyPictureAsync(string url, bool fetch)
+    {
+        if (await GetPictureAsync(url, fetch) is not { } picture) return false;
+        Clipboard.SetImage(picture);
+        return true;
+    }
+
+    /// <summary>A picture kept here, or fetched (once: the whiteboard and the clipboard can want the same one).</summary>
+    private readonly Dictionary<string, Task<BitmapSource?>> fetching = new();
+
+    private Task<BitmapSource?> GetPictureAsync(string url, bool fetch)
+    {
+        if (fetching.TryGetValue(url, out var going) && !going.IsCompleted) return going;
+        return fetching[url] = Get();
+        async Task<BitmapSource?> Get()
+        {
+            string file = Path.Combine(Pictures, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)))[..32] + ".img");
+            if (File.Exists(file)) return await Task.Run(() => Load(file));
+            if (!fetch) return null;
+            var bytes = await Web.GetByteArrayAsync(url);
+            return await Task.Run(() => { Directory.CreateDirectory(Pictures); File.WriteAllBytes(file, bytes); return Load(file); });
+        }
     }
 
     /// <summary>Read from its file (WPF's copy writes a picture down as its address, and throws on one that has none).</summary>

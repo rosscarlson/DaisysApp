@@ -28,7 +28,10 @@ internal sealed class DiAssistant : IDisposable
         "Every reply has up to two parts. First, what is read aloud: one short plain sentence (two at most) that answers the question, with no Markdown, links, lists or symbols. " +
         "Then, only when what they asked needs more than that sentence (steps, a list, a table, code, numbers, links, an explanation, a comparison), the full answer for the window they read and copy from: " +
         "<board>Markdown</board>. Make it complete for what they asked and nothing beyond it, easy to copy from (tables and lists where they fit), with no introduction and without repeating the sentence. No board for a simple question, or when they are only telling you something. " +
-        "A picture there is ![name](https address of the image file itself) on a line of its own, and only one you found. Write nothing between steps and nothing after the board. " +
+        "A picture there is ![name](https address of the image file itself) on a line of its own, and only one you found. " +
+        "When they ask for something on their clipboard (copy it, so they can paste it), and only then, end with <clip>exactly what to paste</clip>: plain text with no Markdown, quotes or introduction (a table: a line per row, a tab between columns), " +
+        "or just ![name](address) for a picture. The app puts it there and shows it, so say in the sentence that it's on their clipboard, don't use a command for it, and don't repeat it on the board. " +
+        "Write nothing between steps and nothing after these parts. " +
         "Their words come from a speech recognizer and can be misheard, names above all: take the likeliest meaning in the context so far. If you can't tell what they meant, ask in one short sentence. " +
         "Look things up on the web when the answer could have changed, with WebSearch and WebFetch (they need no approval), never with a command. Use your other tools when they ask for something that needs them; they have to approve each one, so use few.";
 
@@ -441,8 +444,8 @@ internal sealed class DiAssistant : IDisposable
                 break;
             case "content_block_delta" when Str(Obj(ev, "delta"), "type") == "text_delta" && !compacting:
                 text.Append(Str(Obj(ev, "delta"), "text"));
-                // (the sentence to say is whole once the board starts: said while the board's still being written)
-                if (!said && text.ToString() is var so && so.IndexOf("<board>", StringComparison.OrdinalIgnoreCase) is > 0 and var at) Say(so[..at]);
+                // (the sentence to say is whole once the board, or what to copy, starts: said while that's still being written)
+                if (!said && text.ToString() is var so && Regex.Match(so, "<(board|clip)>", RegexOptions.IgnoreCase) is { Success: true, Index: > 0 and var at }) Say(so[..at]);
                 break;
         }
     }
@@ -578,11 +581,48 @@ internal sealed class DiAssistant : IDisposable
             Fail(why);
             return;
         }
+        string? clip = ClipIn(answer);
         var (spoken, shown, more) = Split(answer);
         board.Reply(shown, more, pictures: !settings.Di.Touched);
+        if (clip != null) _ = CopyAsync(clip);
         if (!said) Say(spoken.Length > 0 ? spoken : shown.Length > 0 ? T("It's on the whiteboard.") : "");
         if (State is not (DiState.Listening or DiState.Hearing or DiState.Speaking)) Rest();
         if (compactNext) { compactNext = false; Compact(); }
+    }
+
+    private const string Clip = @"<clip>[ \t]*\r?\n?(.*?)\s*</clip>";
+
+    /// <summary>What an answer puts on the clipboard (a code block's marks round it left out), or null.</summary>
+    internal static string? ClipIn(string answer)
+    {
+        // (only a whole one: not what an answer that was cut off had of it)
+        var m = Regex.Match(answer, Clip, RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        if (!m.Success) return null;
+        string clip = m.Groups[1].Value.Replace("\r\n", "\n");
+        if (Regex.Match(clip, @"^\s*```[^\n]*\n(.*?)\n?```\s*$", RegexOptions.Singleline) is { Success: true } code) clip = code.Groups[1].Value;
+        return clip.Trim().Length > 0 ? clip : null;
+    }
+
+    private async Task CopyAsync(string clip)
+    {
+        bool done = false;
+        try
+        {
+            var picture = Regex.Match(clip.Trim(), @"^!\[[^\]]*\]\((https://[^)\s]+)\)$");
+            done = picture.Success ? await board.CopyPictureAsync(picture.Groups[1].Value, fetch: !settings.Di.Touched) : Ui.Copy(clip.Replace("\n", "\r\n"));
+        }
+        catch (Exception ex) { Logging.Log.Here.Warn($"DI: to the clipboard: {ex.Message}"); }
+        Logging.Log.Here.Info($"DI: {(done ? "on" : "couldn't be put on")} the clipboard ({clip.Length} characters)");
+        if (!done && !disposed) Fail(T("It couldn't be put on the clipboard."));
+    }
+
+    /// <summary>What went on the clipboard, as the whiteboard shows it (so you see what you'll paste).</summary>
+    private static string ClipShown(string clip)
+    {
+        if (clip.Trim().StartsWith("![")) return "📋 " + T("On the clipboard") + ":\n\n" + clip.Trim();
+        var lines = clip.Replace("```", "\u2032\u2032\u2032").Split('\n');
+        const int most = 30;
+        return "📋 " + T("On the clipboard") + ":\n\n```\n" + string.Join("\n", lines.Take(most)) + (lines.Length > most ? "\n" + F("… ({0} lines)", lines.Length) : "") + "\n```";
     }
 
     /// <summary>
@@ -591,6 +631,8 @@ internal sealed class DiAssistant : IDisposable
     /// </summary>
     internal static (string Spoken, string Shown, bool More) Split(string answer)
     {
+        string? clip = ClipIn(answer);
+        answer = Regex.Replace(answer, @"<clip>.*?(</clip>|\z)", "", RegexOptions.Singleline | RegexOptions.IgnoreCase);
         var m = Regex.Match(answer, @"<board>(.*?)(</board>|\z)", RegexOptions.Singleline | RegexOptions.IgnoreCase);
         string board = m.Success ? m.Groups[1].Value.Trim() : "";
         string rest = (m.Success ? answer.Remove(m.Index, m.Length) : answer).Replace("</board>", "", StringComparison.OrdinalIgnoreCase).Trim();
@@ -598,7 +640,7 @@ internal sealed class DiAssistant : IDisposable
         var list = Regex.Match(rest, @"(?m)^\s*([-*|]|\d+[.)])\s");
         string brief = Brief(list.Success ? rest[..list.Index] : rest);
         bool cut = list.Success || brief.Length < Regex.Replace(Voice.Plain(rest), @"\s+", " ").Trim().Length;
-        return (brief, (rest + "\n\n" + board).Trim(), board.Length > 0 || cut);
+        return (brief, (rest + "\n\n" + board + "\n\n" + (clip != null ? ClipShown(clip) : "")).Trim(), board.Length > 0 || cut);
     }
 
     /// <summary>The first sentence or two, as they're read out.</summary>

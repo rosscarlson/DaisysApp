@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1h** (local)
+- **AI → DI puts things on your clipboard:** ask it to ("put that on my clipboard", "copy the third one") and paste. Text, a
+  table (into Excel's cells) or a picture; the whiteboard shows what went there.
+
 **4.35.1g** (local)
 - **AI → DI and 🎤 hear you through Audio → Noise again:** muting other sounds while listening also muted the cleaned
   microphone Noise sends on. What Noise sends is now left alone.

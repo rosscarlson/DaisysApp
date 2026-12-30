@@ -570,6 +570,9 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
   PC's Claude Code; another AI than last time starts a new session), in an empty folder of its own, with a light effort.
 - **Say, on its own:** "**new session**" (or "start a new session. Today we're…": the rest is asked in it), "**compact**",
   "**stop**" or "never mind". **New Session** and **Compact** are on the whiteboard too.
+- **The clipboard:** ask for something on it ("put that on my clipboard", "copy just the address") and paste it: text, a
+  table (tabs between the columns, so Excel fills its cells) or a picture. It needs no OK, happens only when you ask, and the
+  whiteboard shows what went there (📋). It can't read what's on it: paste that in the whiteboard's box.
 - **Its tools** are a tab's (files, commands, your MCP servers; no agents of its own, so it's quick), and it asks before using one, whatever *Allow everything*
   says, since a word can be misheard: aloud, and on the whiteboard with **Allow**, **Allow all this session** and **Deny**. Click
   one, or talk: "yes", "no", or what you'd like instead. Only the web needs no OK, and once the session has used

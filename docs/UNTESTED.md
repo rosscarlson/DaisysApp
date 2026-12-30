@@ -2,6 +2,8 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.35.1h (DI's clipboard):** by voice: a question, then "put that on my clipboard", paste into a game's chat or Notepad; a table
+  into Excel; a picture into Discord. Checked typed, against Claude, reading the clipboard back.
 - **4.35.1g (DI through Noise):** GAMER11, Noise on, the mic back on its usual route (AT 2020 → B2 → Noise → VAIO3 → B3), DI's input B3:
   it hears you, and a game or music goes quiet meanwhile. Checked with tones, not with Noise itself and a microphone.
 - **4.35.1f (DI as a session):** the flower alone, smaller; tell it what you're doing, ask a short question, then one that needs a table →
