@@ -13,7 +13,7 @@ public sealed class BindingWindow : Window
 {
     private readonly J2KAction a;
     private readonly ComboBox kind = new() { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly StackPanel keysPanel = new(), macroPanel = new(), mousePanel = new(), runPanel = new(), profilePanel = new(), joyPanel = new(), mediaPanel = new();
+    private readonly StackPanel keysPanel = new(), macroPanel = new(), mousePanel = new(), runPanel = new(), profilePanel = new(), joyPanel = new(), mediaPanel = new(), pluginPanel = new();
     // the "What it does" list, in its order (the last entry, after these, is "Nothing")
     private readonly List<ActionKind> kinds = new() { ActionKind.Keys, MediaKey, ActionKind.Macro, ActionKind.Mouse, ActionKind.Run, ActionKind.Profile };
     /// <summary>"Press a media key", this window's own choice: saved as Keys with that one key, so whatever reads or
@@ -75,6 +75,13 @@ public sealed class BindingWindow : Window
         {
             kinds.Insert(1, ActionKind.Joystick);
             kind.Items.Insert(1, T("Press a joystick button"));
+        }
+        // (4.35.1h) a control plugin's command (Voicemeeter's, …), when one's on (or this already is one); before Nothing
+        var plugins = PluginActions.All.Where(p => p.Enabled || p.Id.Equals(a.Plugin, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (plugins.Count > 0)
+        {
+            kinds.Add(ActionKind.Plugin);
+            kind.Items.Insert(kind.Items.Count - 1, T("Plugin command"));
         }
         // one media key, tapped or repeated, is the media choice's own (anything more to it stays under Press keys)
         int mediaKey = a.Keys.Count == 1 ? mediaKeys.FindIndex(k => k.Id.Equals(a.Keys[0], StringComparison.OrdinalIgnoreCase)) : -1;
@@ -235,6 +242,8 @@ public sealed class BindingWindow : Window
             joyPanel.Children.Add(joyHint);
         }
         panel.Children.Add(joyPanel);
+        if (plugins.Count > 0) BuildPlugin(plugins);
+        panel.Children.Add(pluginPanel);
 
         kind.SelectionChanged += (_, _) =>
         {
@@ -268,6 +277,7 @@ public sealed class BindingWindow : Window
         runPanel.Visibility = k == ActionKind.Run ? Visibility.Visible : Visibility.Collapsed;
         profilePanel.Visibility = k == ActionKind.Profile ? Visibility.Visible : Visibility.Collapsed;
         joyPanel.Visibility = k == ActionKind.Joystick ? Visibility.Visible : Visibility.Collapsed;
+        pluginPanel.Visibility = k == ActionKind.Plugin ? Visibility.Visible : Visibility.Collapsed;
         bool isLong = longPress.IsChecked == true;
         mode.IsEnabled = !isLong;
         var m = (PressMode)Math.Max(mode.SelectedIndex, 0);
@@ -309,9 +319,58 @@ public sealed class BindingWindow : Window
         if (a.Kind != ActionKind.Run) a.Program = a.Arguments = null;
         if (a.Kind != ActionKind.Profile) a.Profile = null;
         if (a.Kind != ActionKind.Joystick) a.Joystick = a.JoyButton = null;
+        if (a.Kind != ActionKind.Plugin) a.Plugin = a.Command = null;
         if (AskDescription) a.Description = description.Text.Trim() is { Length: > 0 } words ? words : null;
         Result = a.IsEmpty ? null : a;
         DialogResult = true;
+    }
+
+    /// <summary>(4.35.1h) Plugin command: the plugin, then one of its commands (or, if it takes them, one typed in).</summary>
+    private void BuildPlugin(List<IActionPlugin> plugins)
+    {
+        var plugin = new ComboBox { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var p in plugins) plugin.Items.Add(p.Name);
+        var command = new ComboBox { MinWidth = 300, HorizontalAlignment = HorizontalAlignment.Left };
+        var custom = new TextBox { ToolTip = T("The plugin's own command, as it takes it (Voicemeeter: a script line like Strip[0].Mute = 1)") };
+        System.Windows.Automation.AutomationProperties.SetName(custom, T("Custom command"));
+        var customRow = Row(T("Command text"), custom, stretch: true);
+        var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        hint.SetResourceReference(StyleProperty, "SecondaryText");
+        bool filling = false;
+        IActionPlugin Current() => plugins[Math.Max(plugin.SelectedIndex, 0)];
+        void FillCommands()
+        {
+            filling = true;
+            var p = Current();
+            command.Items.Clear();
+            foreach (var c in p.Commands) command.Items.Add(c.Name);
+            if (p.AcceptsCustom) command.Items.Add(T("Custom…"));
+            int i = p.Commands.ToList().FindIndex(c => c.Id == a.Command);
+            command.SelectedIndex = i >= 0 ? i : p.AcceptsCustom && !string.IsNullOrWhiteSpace(a.Command) ? p.Commands.Count : 0;
+            if (command.SelectedIndex >= p.Commands.Count) custom.Text = a.Command ?? "";
+            filling = false;
+            ShowCommand();
+        }
+        void ShowCommand()
+        {
+            var p = Current();
+            a.Plugin = p.Id;
+            bool isCustom = command.SelectedIndex >= p.Commands.Count;
+            customRow.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+            a.Command = isCustom ? custom.Text.Trim() : command.SelectedIndex >= 0 ? p.Commands[command.SelectedIndex].Id : null;
+            hint.Text = (p.Enabled ? "" : T("This plugin is off (in ButtonBox → Plugins): it won't do anything until it's on. "))
+                + (isCustom ? "" : F("Sends: {0}", a.Command ?? ""));
+        }
+        int at = plugins.FindIndex(p => p.Id.Equals(a.Plugin, StringComparison.OrdinalIgnoreCase));
+        plugin.SelectedIndex = Math.Max(at, 0);
+        plugin.SelectionChanged += (_, _) => FillCommands();
+        command.SelectionChanged += (_, _) => { if (!filling) ShowCommand(); };
+        custom.TextChanged += (_, _) => { if (!filling) ShowCommand(); };
+        pluginPanel.Children.Add(Row(T("Plugin"), plugin));
+        pluginPanel.Children.Add(Row(T("Command"), command));
+        pluginPanel.Children.Add(customRow);
+        pluginPanel.Children.Add(hint);
+        FillCommands();
     }
 
     private void BuildMacro()

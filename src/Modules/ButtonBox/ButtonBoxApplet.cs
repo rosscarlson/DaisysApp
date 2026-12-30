@@ -21,6 +21,8 @@ public sealed class ButtonBoxApplet : IApplet
     public ButtonBoxApplet()
     {
         var profiles = BoxProfileStore.LoadAll();
+        // (4.35.1h) the plugins (the control ones offered as Plugin command in every binding window)
+        BoxPlugins.Load(settings);
         if (!profiles.Any(p => p.Name.Equals(settings.Active, StringComparison.OrdinalIgnoreCase))) settings.Active = profiles[0].Name;
         engine = new BoxEngine(settings);
         engine.SetProfiles(profiles);

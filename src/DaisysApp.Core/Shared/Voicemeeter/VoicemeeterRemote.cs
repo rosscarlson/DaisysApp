@@ -179,7 +179,13 @@ public static unsafe class VoicemeeterRemote
     /// <summary>Applies several "Name=value" assignments at once (Voicemeeter's parameter script).</summary>
     public static void Set(IEnumerable<(string Name, double Value)> values)
     {
-        string script = string.Join(";", values.Select(v => v.Name + "=" + v.Value.ToString("0.###", CultureInfo.InvariantCulture)));
+        Send(string.Join(";", values.Select(v => v.Name + "=" + v.Value.ToString("0.###", CultureInfo.InvariantCulture))));
+    }
+
+    /// <summary>(4.35.1h) Sends a parameter script as it is ("Command.Restart = 1", "Strip[0].Mute = 1; Bus[0].Gain = -6"):
+    /// the ButtonBox Voicemeeter plugin's commands.</summary>
+    public static void Send(string script)
+    {
         byte[] bytes = Encoding.ASCII.GetBytes(script + "\0");
         int r;
         lock (gate)

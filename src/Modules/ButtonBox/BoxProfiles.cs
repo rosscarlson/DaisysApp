@@ -63,6 +63,12 @@ public sealed class ButtonBoxSettings
     public string ScPassphrase { get; set; } = "";
     public int ScPort { get; set; } = 2942;
 
+    /// <summary>(4.35.1h) The plugins turned off in the Plugins Manager, by id (all are on at first).</summary>
+    public List<string> PluginsOff { get; set; } = new();
+
+    /// <summary>(4.35.1h) Elite Dangerous's journal folder (empty: Saved Games\Frontier Developments\Elite Dangerous).</summary>
+    public string EliteFolder { get; set; } = "";
+
     /// <summary>(4.34.0l) Each knob's clicks from the top (0-11, "Knob3"), kept so its pointer in the tab still matches
     /// the real knob when DA starts again (Reset Position puts it right if it was turned with DA closed).</summary>
     public Dictionary<string, int> KnobDetents { get; set; } = new();

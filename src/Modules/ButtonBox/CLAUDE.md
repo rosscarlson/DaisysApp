@@ -41,13 +41,18 @@ Read only when working in this folder. Keep it short.
   `%TEMP%\bbtest\icongen` (`dotnet run` → icons.txt + icons.png). **Add a game's icon there whenever DA gets support
   for a new game** (single colour, like its logo; the user says if they dislike one). Subtext removed (profiles'
   `KnobCaption`, functions' `Subtext`, and the Press/Press to adjust line). Tried in DaisysDev (list, picker).
+- **Plugins (4.35.1h):** `Plugins/BoxPlugins.cs`: `BoxPlugin` (Display = a widget group, or Control), on/off in
+  `settings.PluginsOff`, a settings page each; the tab's Profiles / Plugins chips at the top switch pages. Control
+  plugins implement Controllers' `IActionPlugin` (`PluginActions`, `ActionKind.Plugin` + `J2KAction.Plugin/Command`,
+  run on a Task). Voicemeeter: `Command.Restart = 1` etc. through Core's `VoicemeeterRemote.Send`; `toggle:<param>`
+  flips a mute. Elite: journal folder only, widgets next (add them as group "Elite Dangerous"). Untested in DA.
 - **DaisysDev testing:** `%TEMP%\bbtest\uia.ps1` (-Path, -Click, -Shot), `dlg.ps1 -Window <title> -Shot`, `wins.ps1`;
   `scripts/mouse.ps1 X Y` for real clicks (the face's push buttons ignore UIA). Copy the built module dll (and
   Controllers dll into every module folder) into `%TEMP%\DaisysDev\modules\...`; the window takes ~15–25 s.
 
 ## Next
 
-- The user's feedback on the game icons and on 4.34.0zh (not on the network yet; build only when asked).
+- The user's tries of 4.35.1h: the Plugins page, Voicemeeter Restart from a box button; then Elite widgets.
 - With the box: inputs widgets, binding map lights, page memory, right-click menu, flash box 2.7, `spi 20`/`27`.
 - With the knob (2.0): turning updates the tab's knob; the new marker range/size.
 - Star Citizen / iRacing widgets in the games.

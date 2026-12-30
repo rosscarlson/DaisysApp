@@ -3,9 +3,19 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
-**4.35.1h** (local)
+**4.35.1i** (local)
 - **AI → DI puts things on your clipboard:** ask it to ("put that on my clipboard", "copy the third one") and paste. Text, a
   table (into Excel's cells) or a picture; the whiteboard shows what went there.
+
+**4.35.1h** (local)
+- **Gaming → ButtonBox: plugins.** The tab has two pages, **Profiles** and **Plugins**. The Plugins Manager lists
+  display plugins (Star Citizen, Elite Dangerous, iRacing, SimEffects, Hardware, Tools: where widgets' figures come
+  from) and control plugins (Voicemeeter), each on or off with a page of its own settings. Star Citizen's passphrase
+  moved there from the connections window; Elite Dangerous has its journal folder (its widgets are next).
+- **Voicemeeter plugin:** an input set to **Plugin command → Voicemeeter** restarts its audio engine
+  (`Command.Restart = 1`, as the Stream Deck plugin sends), shows or shuts Voicemeeter down, mutes an input or bus on and
+  off, or sends any script line (Custom…). Its page tries commands and script lines.
+- **Plugin command** is a new choice in every binding window (Button2Key's too) while a control plugin is on.
 
 **4.35.1g** (local)
 - **AI → DI and 🎤 hear you through Audio → Noise again:** muting other sounds while listening also muted the cleaned

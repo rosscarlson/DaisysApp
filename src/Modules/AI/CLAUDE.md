@@ -54,7 +54,7 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
 - **DI (4.35.1c; the user, 2026-12-29: "nearly identical to a tab, just verbally", over anything, not only games):** `Di/`. Since
   4.35.1f a real session (`DiSettings.Session`, resumed; a tab's tools and MCP servers, `--effort low`, no `Agent`: with it, web pages went through agents, 48–75 s against ~20), folder
   `%LOCALAPPDATA%\DaisysApp\DI`; the widget only the flower ("I don't need to see text in the widget"), the whiteboard a chat (My prompts'
-  controls). Answer: `sentence <board>Markdown</board>`, said as `<board>` streams in; `<clip>` (4.35.1h) goes
+  controls). Answer: `sentence <board>Markdown</board>`, said as `<board>` streams in; `<clip>` (4.35.1i) goes
   on the clipboard, always shown on the whiteboard too (a web page could ask for one); `Split` keeps it short. It never follows Allow
   everything (misheard words). `Touched` (a tool but the web used): WebFetch asks and pictures aren't fetched, else an address could
   carry data out. `OrderIn` matches a whole utterance only. The widget is pre-sized (`Di.Place`), else Core makes it click-through.

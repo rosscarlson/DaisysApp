@@ -81,6 +81,13 @@ public sealed class ActionRunner
                 case ActionKind.Profile:
                     SwitchTo?.Invoke(a.Profile);
                     break;
+                case ActionKind.Plugin:
+                    // (4.35.1h) a control plugin's command (Voicemeeter's, …), in the background
+                    log.Info($"Plugin {a.Plugin}: {a.Command}");
+                    LastSent = PluginActions.Describe(a.Plugin, a.Command);
+                    LastSentAt = DateTime.Now;
+                    PluginActions.Run(a.Plugin, a.Command, e => log.Warn(e));
+                    break;
                 case ActionKind.Macro:
                     // a press while it's still playing is ignored
                     if (now >= r.MacroEnd) r.MacroEnd = PlayMacro(a, now);
