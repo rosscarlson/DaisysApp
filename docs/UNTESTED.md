@@ -2,6 +2,9 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.35.1j (only the speakers muted while listening):** GAMER11, in Discord with a friend: does the mic still drop in and out with DI
+  *not* listening? Then it isn't the muting: Noise → Keep my voice → Most, then Noise suppression Off, and the log export (Tools → Logs).
+  Checked on PLEX with Noise's engine and tones: other devices and programs untouched; the rig's drops weren't reproduced.
 - **4.35.1i (DI's clipboard):** by voice: a question, then "put that on my clipboard", paste into a game's chat or Notepad; a table
   into Excel; a picture into Discord. Checked typed, against Claude, reading the clipboard back.
 - **4.35.1g (DI through Noise):** GAMER11, Noise on, the mic back on its usual route (AT 2020 → B2 → Noise → VAIO3 → B3), DI's input B3:

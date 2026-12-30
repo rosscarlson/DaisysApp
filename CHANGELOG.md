@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1j** (local)
+- **AI → DI and 🎤 mute only your speakers while listening:** Windows' default playback device, and nothing else. Before, every
+  program on every device was muted. Any program an earlier build left muted is unmuted.
+- A recording that failed could leave the sound muted: fixed.
+
 **4.35.1i** (local)
 - **AI → DI puts things on your clipboard:** ask it to ("put that on my clipboard", "copy the third one") and paste. Text, a
   table (into Excel's cells) or a picture; the whiteboard shows what went there.

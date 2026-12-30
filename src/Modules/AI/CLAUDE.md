@@ -59,9 +59,10 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
   everything (misheard words). `Touched` (a tool but the web used): WebFetch asks and pictures aren't fetched, else an address could
   carry data out. `OrderIn` matches a whole utterance only. The widget is pre-sized (`Di.Place`), else Core makes it click-through.
   Harness `%TEMP%\da-di-probe\diharness` (each argument is something said; REOPEN).
-- **Quiet (4.35.1f; the user: "ALL other sound should be muted automatically" while listening):** per session, not per device: a device's
-  mute could take Voicemeeter's microphone with it. 4.35.1f muted Noise's own output (the user's mic: B2 → Noise → VAIO3 → B3): skipped by Core's `AppAudio.MicrophoneOutput`.
-  `AiMuted.json` = still to unmute (Windows keeps a program's mute).
+- **Quiet (4.35.1j; the user: only "the main system audio device", nothing else touched):** the endpoint mute of Windows' default
+  playback device, id in `AiMuted.json` until it's back; not if it's Noise's output (Core's `AppAudio.MicrophoneOutput`). 4.35.1f–i muted
+  every session on every device (Noise's own output in f): never again. `Sounds` in the file = what they left muted, still given back.
+  On Voicemeeter the endpoint mute works and its loopback goes silent too (Noise's reference). Harness `%TEMP%\da-di-probe\gaps`.
 - **Speech model (4.35.1e; the user: Windows' dictation "AWFUL", never got "can you hear me"; Claude takes no audio):** Parakeet
   v2 int8 through sherpa-onnx in `SpeechTask` (named pipe, `ModuleTasks`): all test phrases right, clean, at 10 dB of noise
   and at -46 dB, ~0.4 s; Whisper small.en as good but ~3 s. Own process: Music has another ONNX Runtime, System32 an older
