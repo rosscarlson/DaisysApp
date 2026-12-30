@@ -482,7 +482,9 @@ internal sealed class ScPilotDash : ScWidget
             (T("aUEC"), Money(s.Uec), White));
     }
 
-    public static float Ratio(float v, float max) => float.IsNaN(v) ? float.NaN : max > 0 ? v / max : v;
+    /// <summary>A gauge as 0–1. (4.35.1k) Without a maximum, a value above 1.5 is taken as percent: water at 3 (%) read
+    /// as 3 (a full ring) while the user nearly died of thirst.</summary>
+    public static float Ratio(float v, float max) => float.IsNaN(v) ? float.NaN : max > 0 ? v / max : v > 1.5f ? v / 100 : v;
 
     public static string Money(long v) => v >= 10_000_000 ? F("{0:0.0}M", v / 1e6) : v >= 100_000 ? F("{0:0}K", v / 1e3) : v.ToString("N0", CultureInfo.CurrentCulture);
 }
@@ -502,6 +504,7 @@ internal sealed class ScOnFootDash : ScWidget
         double tw = TitleWidth(r, T("On foot"));
         string place = s.Location.Count > 0 ? s.Location[^1] + (s.Armistice ? " · " + T("ARMISTICE") : "") : "";
         if (place.Length > 0) Put(d, place, r.Right - pad - 2, r.Y + small * 0.7, small, Bold, s.Armistice ? Green : Grey, 2, r.Width - tw - pad * 2);
+        bool flash = FlashOn(data);
         // the rings
         double chipH = r.Height * 0.2, ringsH = r.Bottom - top - chipH * 2 - 16;
         var rings = new (string Label, float V, Color C)[]
@@ -516,11 +519,19 @@ internal sealed class ScOnFootDash : ScWidget
         for (int i = 0; i < rings.Length; i++)
         {
             double cx = r.X + pad + cw * (i + 0.5), cy = top + 2 + radius + w / 2;
+            bool low = rings[i].V < Warn && (i >= 2 || rings[i].V < 0.1);
+            if (low && !flash) { Centred(d, rings[i].Label, cx, cy + radius + w / 2 + small * 0.9, small, Bold, rings[i].C); continue; }
             Ring(d, cx, cy, radius, rings[i].V, rings[i].C, w);
             string pct = float.IsNaN(rings[i].V) ? "—" : F("{0:0}", Math.Clamp(rings[i].V, 0, 1) * 100);
             Centred(d, pct, cx, cy, Fit(pct, radius * 0.7, Black, radius * 1.3), Black, Alert(rings[i].C));
             Centred(d, rings[i].Label, cx, cy + radius + w / 2 + small * 0.9, small, Bold, Grey);
         }
+        // (4.35.1k) food or water low: the status chip says so, flashing, and the low rings flash (the user nearly died
+        // of thirst with the dash showing nothing to warn)
+        float food = ScPilotDash.Ratio(s.Hunger, s.HungerMax), water = ScPilotDash.Ratio(s.Thirst, s.ThirstMax);
+        bool thirsty = water < Warn, hungry = food < Warn;
+        string need = thirsty && hungry ? T("EAT & DRINK") : thirsty ? T("DRINK!") : hungry ? T("EAT!") : "";
+        Color needColour = water < 0.1 || food < 0.1 ? Red : Yellow;
         bool air = s.Breathable;
         double y1 = r.Bottom - chipH * 2 - 6;
         Chips(d, new Rect(r.X + pad, y1, r.Width - pad * 2, chipH - 2), u,
@@ -537,8 +548,12 @@ internal sealed class ScOnFootDash : ScWidget
             (T("GRAVITY"), float.IsNaN(s.Gravity) ? "—" : F("{0:0.00} G", s.Gravity), White),
             (T("PRESSURE"), float.IsNaN(s.Pressure) ? "—" : F("{0:0.00} atm", s.Pressure), s.Pressure < 0.3 ? Red : s.Pressure < 0.7 ? Yellow : White),
             (T("RADIATION"), float.IsNaN(s.Radiation) ? "—" : F("{0:0.##}", s.Radiation), s.Radiation > 0.001 ? Yellow : Green),
-            (T("STATUS"), doing, s.Intoxication >= 3 ? Red : s.Intoxication > 0 ? Yellow : s.Locomotion == 2 ? Cyan : White));
+            need.Length > 0 ? (T("STATUS"), flash ? need : "", needColour)
+                : (T("STATUS"), doing, s.Intoxication >= 3 ? Red : s.Intoxication > 0 ? Yellow : s.Locomotion == 2 ? Cyan : White));
     }
+
+    /// <summary>(4.35.1k) Under this, food and water warn (the status chip, the ring flashing).</summary>
+    private const float Warn = 0.25f;
 
     /// <summary>A colour that turns yellow under a quarter and red under a tenth.</summary>
     public static Color Low(float v, Color c) => float.IsNaN(v) ? Grey : v < 0.1 ? Red : v < 0.25 ? Yellow : c;
@@ -680,14 +695,15 @@ internal static class ScWidgets
     }, needsShip: false);
 
     // (4.33.0i) on foot
-    public static LiveWidget Food() => Vital(T("Food"), s => ScPilotDash.Ratio(s.Hunger, s.HungerMax), Green);
-    public static LiveWidget Water() => Vital(T("Water"), s => ScPilotDash.Ratio(s.Thirst, s.ThirstMax), Blue);
+    public static LiveWidget Food() => Vital(T("Food"), s => ScPilotDash.Ratio(s.Hunger, s.HungerMax), Green, T("EAT!"));
+    public static LiveWidget Water() => Vital(T("Water"), s => ScPilotDash.Ratio(s.Thirst, s.ThirstMax), Blue, T("DRINK!"));
 
-    private static LiveWidget Vital(string title, Func<ScReading, float> of, Color c) => new ScValueWidget(title, s =>
+    // (4.35.1k) under a quarter, the word to act on under the figure
+    private static LiveWidget Vital(string title, Func<ScReading, float> of, Color c, string act) => new ScValueWidget(title, s =>
     {
         float v = of(s);
         var colour = ScOnFootDash.Low(v, c);
-        return new(ScWidget.Pct(v), ScWidget.Alert(colour), "", float.IsNaN(v) ? double.NaN : v, colour);
+        return new(ScWidget.Pct(v), ScWidget.Alert(colour), v < 0.25f ? act : "", float.IsNaN(v) ? double.NaN : v, colour);
     }, needsShip: false);
 
     public static LiveWidget BodyTemp() => new ScValueWidget(T("Body temperature"), s => new(Temp(s.BodyTemp),

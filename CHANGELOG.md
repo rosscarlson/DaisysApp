@@ -3,6 +3,12 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1k** (local)
+- **Gaming → ButtonBox, Star Citizen On foot:** water (and food, health, oxygen) read right when the game sends them
+  without a maximum: 3% water showed as a full ring. Low food or water (under 25%) now flashes its ring and the
+  status chip says **DRINK!** / **EAT!**; the Food and Water widgets say it under the figure. The vitals the game sends
+  go to the log once a minute.
+
 **4.35.1i** (local)
 - **AI → DI puts things on your clipboard:** ask it to ("put that on my clipboard", "copy the third one") and paste. Text, a
   table (into Excel's cells) or a picture; the whiteboard shows what went there.
