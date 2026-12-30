@@ -588,7 +588,7 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
   controller buttons: **Talk / Mute** (one button for both), **Push to Talk**, **Push to Mute**, and **Show / Hide
   Whiteboard**. They're in Settings → Shortcuts as well, and work only while DI is open.
 - **Every other sound is muted while it listens** (`Quiet.cs`; 🎤 too), so the microphone hears only you: every program's, on
-  every output, as Windows' volume mixer does it. It comes back as you stop; what you'd muted yourself stays muted. Should the app end in the
+  every output, as Windows' volume mixer does it. It comes back as you stop; what you'd muted yourself stays muted, and the microphone [Audio → Noise](../AudioTools/Noise/README.md) sends on is left alone. Should the app end in the
   middle, it's put right the next time it starts. Sound that doesn't go through Windows' mixer (ASIO, exclusive mode) isn't muted.
 - **Speech** is understood on this PC, as [🎤](#sessions)'s is, by the same speech model (the whiteboard counts its download the
   first time), from Settings → General → Audio → Input; DI is told that names may be misheard. The voice is Settings → AI's;

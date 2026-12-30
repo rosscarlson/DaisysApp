@@ -8,6 +8,7 @@ namespace DaisysApp.Applets.AI;
 /// <summary>
 /// Every other sound on this PC muted while the app listens to you (since 4.35.1f), so the microphone hears only you:
 /// each program's sound on each output, as Windows' volume mixer mutes it, and only those that weren't muted already.
+/// Not your own voice: what this app plays where Audio → Noise sends the microphone (AppAudio.MicrophoneOutput).
 /// Windows remembers a program's mute, so what was muted is written down until it's back: if the app ends in the middle, or a program
 /// closes meanwhile, it's unmuted the next time (<see cref="Recover"/>). Safe from any thread; it works in the background.
 /// </summary>
@@ -69,13 +70,13 @@ internal static class Quiet
         var clock = Stopwatch.StartNew();
         // (written down before anything is muted)
         var found = new List<string>();
-        Each((id, volume) => { if (volume.GetMute(out bool on) == 0 && !on) found.Add(id); });
+        Each((id, volume, voice) => { if (!voice && volume.GetMute(out bool on) == 0 && !on) found.Add(id); });
         if (found.Count == 0) return;
         muted.UnionWith(found);
         JsonStore.Save(FileName, new Muted { Sounds = muted.ToList() });
         int n = 0;
         var none = Guid.Empty;
-        Each((id, volume) => { if (found.Contains(id) && volume.GetMute(out bool on) == 0 && !on && volume.SetMute(true, ref none) == 0) n++; });
+        Each((id, volume, voice) => { if (!voice && found.Contains(id) && volume.GetMute(out bool on) == 0 && !on && volume.SetMute(true, ref none) == 0) n++; });
         Logging.Log.Here.Info($"Listening: {n} sound(s) muted in {clock.ElapsedMilliseconds} ms");
     }
 
@@ -84,16 +85,17 @@ internal static class Quiet
         var clock = Stopwatch.StartNew();
         var back = new HashSet<string>();
         var none = Guid.Empty;
-        Each((id, volume) => { if (muted.Contains(id) && volume.SetMute(false, ref none) == 0) back.Add(id); });
+        Each((id, volume, _) => { if (muted.Contains(id) && volume.SetMute(false, ref none) == 0) back.Add(id); });
         muted.ExceptWith(back);
         // (one whose program has closed: kept for when it's there again)
         JsonStore.Save(FileName, new Muted { Sounds = muted.ToList() });
         Logging.Log.Here.Info($"Sound back: {back.Count} in {clock.ElapsedMilliseconds} ms{(muted.Count > 0 ? $", {muted.Count} not there now" : "")}");
     }
 
-    /// <summary>Every program's sound on every output.</summary>
-    private static void Each(Action<string, ISimpleAudioVolume> use)
+    /// <summary>Every program's sound on every output, and whether it's your voice on its way to a program.</summary>
+    private static void Each(Action<string, ISimpleAudioVolume, bool> use)
     {
+        string? microphone = AppAudio.MicrophoneOutput;
         foreach (var device in AppAudio.Devices(false))
         {
             if (CoreAudio.Activate(device.Id, typeof(IAudioSessionManager2).GUID) is not IAudioSessionManager2 manager) continue;
@@ -104,7 +106,11 @@ internal static class Quiet
                 for (int i = 0; i < n; i++)
                 {
                     if (all.GetSession(i, out var session) != 0) continue;
-                    try { if (session.GetSessionIdentifier(out string id) == 0 && session is ISimpleAudioVolume volume) use(id, volume); }
+                    try
+                    {
+                        if (session.GetSessionIdentifier(out string id) == 0 && session is ISimpleAudioVolume volume)
+                            use(id, volume, device.Id.Equals(microphone, StringComparison.OrdinalIgnoreCase) && session.GetProcessId(out int process) >= 0 && process == Environment.ProcessId);
+                    }
                     finally { Marshal.ReleaseComObject(session); }
                 }
             }
@@ -144,6 +150,8 @@ internal static class Quiet
         [PreserveSig] int RegisterAudioSessionNotification(IntPtr events);
         [PreserveSig] int UnregisterAudioSessionNotification(IntPtr events);
         [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetSessionInstanceIdentifier(out IntPtr id);
+        [PreserveSig] int GetProcessId(out int id);
     }
 
     [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

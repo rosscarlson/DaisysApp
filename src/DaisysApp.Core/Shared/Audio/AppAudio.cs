@@ -43,6 +43,11 @@ public static class AppAudio
     /// <summary>The endpoint id to play on, or null for Windows' default (none picked, or it isn't connected).</summary>
     public static string? Output => Active(Settings.Output, false);
 
+    /// <summary>The playback device (its endpoint id) the app is sending the microphone to, for programs to record from
+    /// (Audio → Noise, while it's on); null: none. What the app plays there is your voice: it isn't muted with other sounds.</summary>
+    public static string? MicrophoneOutput { get => microphoneOutput; set => microphoneOutput = value; }
+    private static volatile string? microphoneOutput;
+
     /// <summary>The endpoint id to record from, or null for Windows' default.</summary>
     public static string? Input => Active(Settings.Input, true);
 

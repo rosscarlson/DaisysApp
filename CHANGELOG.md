@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1g** (local)
+- **AI → DI and 🎤 hear you through Audio → Noise again:** muting other sounds while listening also muted the cleaned
+  microphone Noise sends on. What Noise sends is now left alone.
+
 **4.35.1f** (local)
 - **AI → DI is a session you talk to:** it keeps what you've told it (also after closing and opening DI) until you say
   "**new session**"; "**compact**" compacts it and "**stop**" stops it. It no longer assumes you're in a game. It has the tools a tab

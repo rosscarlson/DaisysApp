@@ -63,6 +63,7 @@ public sealed class NoiseEngine : IDisposable
             reference.Stopped += Failed;
             var player = output;
             output.PlaybackStopped += (_, e) => { if (e.Exception != null && output == player) Failed(e.Exception); };
+            AppAudio.MicrophoneOutput = outDevice.ID;
             output.Play();
             reference.Start();
             mic.Start();
@@ -84,6 +85,7 @@ public sealed class NoiseEngine : IDisposable
     {
         bool was = Running;
         Running = false;
+        AppAudio.MicrophoneOutput = null;
         FrameSource? m, r;
         WasapiOut? o, l;
         WebRtcApm? a;
