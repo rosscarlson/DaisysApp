@@ -67,8 +67,11 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
   (`h`: `listen`, `di`): **never on PLEX's real microphone** (a film in the room was asked to Claude): it picks a silent input.
 - **Private mic (4.35.1l; the user: friends shouldn't hear them talk to DI):** Core 0.81 `AppAudio.MicrophonePrivate` (Noise's gain to 0) and
   `MicrophoneHeard` → `Dictation.Feed` (16 kHz); the louder of it and the device's recording is recognized (DI's input is B3, after Noise).
-  Others' capture sessions on the app's input muted too (ids in `Sounds`). Muting Voicemeeter's session muted the whole microphone: skipped,
-  and undone if any other does that.
+  **4.35.1n: on Windows 11 a capture session's mute IS the device's** (every session and the endpoint, any device, shared or not: harness `quiet who`), so
+  l's per-program mute was always undone and Discord heard. Now endpoint mutes (`Microphones` in the file): all devices others record, but `needed` ones; DI's
+  input only once `Ear.Clearly` hears you by Noise's feed (`InputToo`). What's left: `StillHear` → a ⚠ line.
+- **Paste (4.35.1n):** `<paste>` → clipboard + Ctrl+V only if the window in front is still the one from when you spoke, and only if your words had a word for it
+  (a web page could write the tag). No Enter, no trailing line break. Harness `wake\h paste`, `priv`.
 - **Quiet (4.35.1j; the user: only "the main system audio device", nothing else touched):** the endpoint mute of Windows' default
   playback device, id in `AiMuted.json` until it's back; not if it's Noise's output (Core's `AppAudio.MicrophoneOutput`). 4.35.1f–i muted
   every session on every device (Noise's own output in f): never again. `Sounds` in the file = what they left muted, still given back.

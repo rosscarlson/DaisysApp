@@ -9,8 +9,10 @@ namespace DaisysApp.Applets.AI;
 /// that one mute and nothing else (since 4.35.1j; 4.35.1f–i muted every program on every device, a microphone on its way
 /// to Discord among them). Left alone if it's muted already, or if it's where Audio → Noise sends the microphone.
 /// Your microphone is kept from everyone else meanwhile (since 4.35.1l: friends in Discord needn't hear it): Audio → Noise
-/// sends silence, and other programs recording the app's own input (not Voicemeeter) are muted there. No other
-/// microphone is touched.
+/// sends silence, and every recording device another program uses is muted (since 4.35.1n). Whole devices: Windows can't mute one
+/// program's recording, it mutes the device for all of them (4.35.1l tried, and had to undo it: friends still heard). So not one the app
+/// hears you by: what Audio → Noise or a mixer records, nor the app's input unless your voice comes straight from Noise. A program that
+/// records one of those still hears you: <see cref="StillHear"/>.
 /// Windows remembers the mutes, so they're written down until they're back: if the app ends in the middle they're
 /// undone the next time (<see cref="Recover"/>). Safe from any thread; it works in the background.
 /// </summary>
@@ -22,7 +24,10 @@ internal static class Quiet
         /// <summary>The playback device's endpoint id; "" = none.</summary>
         public string Device { get; set; } = "";
 
-        /// <summary>Programs muted on the microphone (and sounds 4.35.1f–i muted): Windows keeps them muted, so one whose program has
+        /// <summary>The recording devices (since 4.35.1n).</summary>
+        public List<string> Microphones { get; set; } = new();
+
+        /// <summary>Programs' sounds 4.35.1f–m muted: Windows keeps them muted, so one whose program has
         /// closed is given back when it's there again.</summary>
         public List<string> Sounds { get; set; } = new();
     }
@@ -32,16 +37,33 @@ internal static class Quiet
     private static Muted? muted;
     private static Task last = Task.CompletedTask;
     private static int listening;
+    private static bool direct;
+
+    /// <summary>Who still hears you while the app listens (a program, its device), as of the last time; empty: nobody.</summary>
+    public static IReadOnlyList<(string Program, string Device)> StillHear { get; private set; } = [];
 
     /// <summary>Mutes the speakers, and the microphone for everyone else (each call has its own <see cref="End"/>).</summary>
-    public static void Begin()
+    /// <param name="throughNoise">Your voice comes straight from Audio → Noise: the app's input can be muted too.</param>
+    public static void Begin(bool throughNoise = false)
     {
         lock (sync)
         {
             if (++listening > 1) return;
             AppAudio.MicrophonePrivate = true;
+            direct = throughNoise;
             Next(MuteOthers);
             Next(Mute);
+        }
+    }
+
+    /// <summary>Your voice turned out to come straight from Audio → Noise: the app's input is muted as well.</summary>
+    public static void InputToo()
+    {
+        lock (sync)
+        {
+            if (listening == 0 || direct) return;
+            direct = true;
+            Next(MuteOthers);
         }
     }
 
@@ -74,7 +96,7 @@ internal static class Quiet
     private static void Mute()
     {
         if (State.Device.Length > 0) Unmute(); // (one that was unplugged when it should have come back)
-        if (State.Device.Length > 0 || Default(CoreAudio.eRender) is not { } id) return;
+        if (State.Device.Length > 0 || AppAudio.Default(input: false, communications: false) is not { } id) return;
         if (id.Equals(AppAudio.MicrophoneOutput, StringComparison.OrdinalIgnoreCase)) return;
         With(id, volume =>
         {
@@ -103,18 +125,13 @@ internal static class Quiet
             }
         }
         if (State.Sounds.Count > 0) GiveBack();
-    }
-
-    private static string? Default(int flow)
-    {
-        var e = CoreAudio.Enumerator();
-        try
+        if (State.Microphones.Count > 0)
         {
-            if (e.GetDefaultAudioEndpoint(flow, 0 /* eConsole */, out var d) != 0 || d == null) return null;
-            try { return d.GetId(out string id) == 0 ? id : null; }
-            finally { Marshal.ReleaseComObject(d); }
+            var context = Guid.Empty;
+            foreach (string id in State.Microphones.ToList())
+                With(id, volume => { if (volume.SetMute(false, ref context) >= 0) State.Microphones.Remove(id); });
+            JsonStore.Save(FileName, State);
         }
-        finally { Marshal.ReleaseComObject(e); }
     }
 
     private static void With(string device, Action<IAudioEndpointVolume> use)
@@ -124,29 +141,39 @@ internal static class Quiet
         finally { Marshal.ReleaseComObject(volume); }
     }
 
-    /// <summary>Every other program recording the app's input, muted there (it records silence).</summary>
+    /// <summary>Every recording device another program uses, muted, but those the app hears you by.</summary>
     private static void MuteOthers()
     {
-        if ((AppAudio.Input ?? Default(CoreAudio.eCapture)) is not { } input) return;
-        bool? before = DeviceMuted(input);
-        // (written down before anything is muted)
-        var found = new HashSet<string>();
-        Each(input, (id, process, volume) => { if (process != Environment.ProcessId && process != 0 && !Mixer(process) && volume.GetMute(out bool on) == 0 && !on) found.Add(id); });
-        if (found.Count == 0) return;
-        State.Sounds = State.Sounds.Union(found).ToList();
-        JsonStore.Save(FileName, State);
-        int n = 0;
-        var none = Guid.Empty;
-        Each(input, (id, process, volume) => { if (process != Environment.ProcessId && found.Contains(id) && volume.SetMute(true, ref none) == 0) n++; });
-        Logging.Log.Here.Info($"Listening: the microphone muted for {n} other program(s)");
-        // (muting a program that has it to itself mutes the microphone: not that, then)
-        if (before == false && DeviceMuted(input) == true)
+        string? input = AppAudio.Input ?? AppAudio.Default(input: true, communications: false);
+        bool mixing = System.Diagnostics.Process.GetProcesses().Any(p => { using (p) return p.ProcessName.StartsWith("voicemeeter", StringComparison.OrdinalIgnoreCase); });
+        var hear = new List<(string, string)>();
+        var muted = new List<string>();
+        foreach (var d in AppAudio.Devices(true))
         {
-            Logging.Log.Here.Info("That muted the microphone itself: undone");
-            GiveBack();
-            var context = Guid.Empty;
-            With(input, volume => volume.SetMute(false, ref context));
+            // (a real microphone while Voicemeeter runs is its: it may have it in a way that doesn't show here)
+            bool needed = d.Id == AppAudio.MicrophoneFrom || d.Id == input && !direct
+                || mixing && !d.Name.Contains("Voicemeeter", StringComparison.OrdinalIgnoreCase) && !d.Name.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase);
+            var others = new HashSet<string>();
+            bool now = false;
+            Each(d.Id, (_, process, volume) =>
+            {
+                if (process == 0 || process == Environment.ProcessId || volume is not IAudioSessionControl2 session || session.GetState(out int state) != 0 || state == 2 /* expired */) return;
+                string name = ProgramOf(process);
+                if (Mixer(name)) needed |= state == 1 /* active */;
+                else { others.Add(name); now |= state == 1; }
+            });
+            if (others.Count == 0 || DeviceMuted(d.Id) != false) continue;
+            if (needed) { if (now) hear.AddRange(others.Select(o => (o, d.Name))); continue; }
+            // (written down before it's muted)
+            State.Microphones.Add(d.Id);
+            JsonStore.Save(FileName, State);
+            var none = Guid.Empty;
+            int r = -1;
+            With(d.Id, volume => r = volume.SetMute(true, ref none));
+            muted.Add($"{d.Name}{(r >= 0 ? "" : $" (failed: 0x{r:X8})")} for {string.Join(", ", others)}");
         }
+        StillHear = hear;
+        Logging.Log.Here.Info($"Listening{(direct ? " through Audio → Noise" : "")}: {(AppAudio.MicrophoneOutput != null ? "Noise sends silence" : "Noise isn't on")}; muted {(muted.Count > 0 ? string.Join("; ", muted) : "no recording device")}{(hear.Count > 0 ? "; still heard by " + string.Join(", ", hear.Select(h => $"{h.Item1} on {h.Item2}")) : "")}");
     }
 
     private static bool? DeviceMuted(string id)
@@ -156,16 +183,19 @@ internal static class Quiet
         return muted;
     }
 
-    /// <summary>Voicemeeter: it brings the microphone to everything, Audio → Noise and the app included.</summary>
-    private static bool Mixer(int process)
+    private static string ProgramOf(int process)
     {
         try
         {
             using var p = System.Diagnostics.Process.GetProcessById(process);
-            return p.ProcessName.StartsWith("voicemeeter", StringComparison.OrdinalIgnoreCase);
+            return p.ProcessName;
         }
-        catch (Exception) { return false; } // (gone, or not to be looked at)
+        catch (Exception) { return $"process {process}"; } // (gone, or not to be looked at)
     }
+
+    /// <summary>What brings the microphone on to other programs, Audio → Noise and the app among them.</summary>
+    private static bool Mixer(string program) =>
+        new[] { "voicemeeter", "NVIDIA Broadcast", "WaveLink", "Elgato.WaveLink", "SteelSeriesSonar", "krisp", "GoXLR" }.Any(m => program.StartsWith(m, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Unmutes what's written down and there now.</summary>
     private static void GiveBack()

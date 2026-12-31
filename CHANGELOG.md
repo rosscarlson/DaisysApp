@@ -3,6 +3,15 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1n** (local)
+- **AI → DI and 🎤: friends no longer hear what you say to it.** Windows can't mute one program's recording, only the whole device, so
+  muting Discord on DI's input was undone each time. Now the devices others record are muted whole, DI's input too when your voice comes
+  through Audio → Noise, and all of them come back after. If a program can still hear you, the whiteboard names it and its device.
+- **DI pastes:** "paste that system name for me" puts it on the clipboard and presses Ctrl+V in the window you're in, never Enter. If you've
+  moved to another window, it's only on the clipboard.
+- **DI's voice has its own device** (the gear → **Voice Plays On**): Windows' default communications device, unless you pick another.
+- **The whiteboard shows the session's size** at the top: tokens in its context, and your plan's 5 hours and week; more in its tooltip.
+
 **4.35.1m** (local)
 - **AI → DI: say "Hey Daisy"** instead of clicking, once **Listen for "Hey Daisy"** is on (the gear; off to start with), while DI is open.
   Go straight on ("Hey Daisy, what's…") or wait for the flower to open. It's heard by a small model on this PC, checked by the

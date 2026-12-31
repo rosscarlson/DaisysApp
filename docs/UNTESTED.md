@@ -2,6 +2,10 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.35.1n (friends don't hear you talk to DI; paste; the voice's device; the session's size):** GAMER11, in Discord with a friend: "Hey Daisy", then
+  a question: they hear only the name, and you again after. If not, the whiteboard's ⚠ line and the log's "Listening…" line say what was muted and who
+  still heard. "Paste that system name for me" in a game's search box (Star Citizen, Elite) and in a browser; DI's voice in the headphones.
+  Checked on PLEX with another program recording DI's input and a made-up voice, and pasting into a test window; not with Discord or a game.
 - **4.35.1m ("Hey Daisy", stopping by itself):** GAMER11, DI open, gear → Listen for "Hey Daisy": in your voice, in a quiet room, over a game and
   with friends talking: how often it misses, or opens by itself (Sensitivity → Low); a question in one go and after a wait; is 1.5 s
   too short; a click and a question. Checked with ~150 computer voices (97% heard, near-misses undone), two hours of recorded speech (no

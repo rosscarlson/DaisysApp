@@ -44,7 +44,9 @@ public sealed class Dictation : IDisposable
         shared = listening != null;
         e.Keep(secondsBefore);
         ear = e;
-        Quiet.Begin();
+        e.Direct -= Quiet.InputToo;
+        e.Direct += Quiet.InputToo;
+        Quiet.Begin(e.IsDirect);
         return e;
     }
 

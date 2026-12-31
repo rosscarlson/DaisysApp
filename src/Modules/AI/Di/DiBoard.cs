@@ -30,6 +30,10 @@ internal sealed class DiBoard
     private readonly TextBlock status = new() { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 8, 0, 0), FontSize = 13 };
     private readonly RichInput input = new() { MinHeight = 36, MaxHeight = 160, Padding = new Thickness(8, 6, 8, 6) };
     private readonly DockPanel content = new() { Margin = new Thickness(10) };
+    /// <summary>At the top, in the middle: how big the session is, and your plan's usage under it.</summary>
+    private readonly StackPanel size = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0), Background = Brushes.Transparent };
+    private readonly TextBlock sizeText = new() { FontSize = 12.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock planText = new() { FontSize = 12, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private Window? window;
     private FrameworkElement? asked;
     private bool closed, shownOnce;
@@ -62,8 +66,13 @@ internal sealed class DiBoard
         var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { pin, copy } };
         var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(left, Dock.Left);
+        DockPanel.SetDock(right, Dock.Right);
+        size.Children.Add(sizeText);
+        size.Children.Add(planText);
+        planText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         bar.Children.Add(left);
         bar.Children.Add(right);
+        bar.Children.Add(size);
         DockPanel.SetDock(bar, Dock.Top);
 
         var send = new Button { Content = T("Send"), Padding = new Thickness(12, 0, 12, 0), MinHeight = 36, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Bottom, ToolTip = T("Ctrl+Enter sends") };
@@ -105,6 +114,18 @@ internal sealed class DiBoard
 
     /// <summary>What it's doing, under the conversation.</summary>
     public string Status { set { if (status.Text != value) status.Text = value; } }
+
+    /// <param name="full">How full its context is, 0–1: amber from 70%, red from 90%.</param>
+    public void Size(string tokens, string plan, string tip, double full)
+    {
+        sizeText.Text = tokens;
+        planText.Text = plan;
+        planText.Visibility = plan.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        size.ToolTip = tip;
+        AutomationProperties.SetName(sizeText, tokens);
+        if (full >= 0.7) sizeText.Foreground = Palette.Brush(Palette.Of(full >= 0.9 ? SessionState.Error : SessionState.Waiting));
+        else sizeText.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+    }
 
     /// <summary>What you said (or wrote).</summary>
     public void Mine(string text, IReadOnlyList<ImageData>? images = null)
@@ -337,7 +358,7 @@ internal sealed class DiBoard
         }
         var w = new Window
         {
-            Title = T("DI Whiteboard"), Width = 620, Height = 640, MinWidth = 420, MinHeight = 200, Content = content, ShowActivated = activate,
+            Title = T("DI Whiteboard"), Width = 620, Height = 640, MinWidth = 540, MinHeight = 200, Content = content, ShowActivated = activate,
             Topmost = settings.Di.BoardTopmost, Icon = Application.Current.MainWindow?.Icon, WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
         if (settings.Di.BoardBounds is [var left, var top, var width, var height] && width > 200 && height > 150

@@ -62,8 +62,9 @@
          0.78 (4.34.0l): Hotkey.Extras / Values / BindExtra / ExtraFailed / ClashesOf (more keys or buttons for one binding, kept by Core in Shortcuts.json), ShortcutBox's + -->
     <!-- 0.79 (4.34.0y): BoxInputs per profile: Profile, Value(input, profile), ProfileOf, InProfile, LinksOf(input, profile),
          ValuesOf, Link, Unlink, RenameProfile, DropProfile; Hotkey.Unbind(value);
-         0.80 (4.35.1g): AppAudio.MicrophoneOutput (where Audio → Noise plays the microphone: never muted while the AI listens) -->
-    <AssemblyVersion>0.81.0.0</AssemblyVersion>
+         0.80 (4.35.1g): AppAudio.MicrophoneOutput (where Audio → Noise plays the microphone: never muted while the AI listens);
+         0.82 (4.35.1n): AppAudio.Default(input, communications), WaveOutOf(device), MicrophoneFrom -->
+    <AssemblyVersion>0.82.0.0</AssemblyVersion>
   </PropertyGroup>
 
   <ItemGroup>

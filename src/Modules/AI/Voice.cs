@@ -15,7 +15,7 @@ public static class Voice
     private const string Desktop = @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech\Voices";
     private const string OneCore = @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices";
     private const string NarratorKey = @"HKEY_CURRENT_USER\SOFTWARE\Microsoft\Narrator\NoRoam";
-    private static readonly BlockingCollection<(string Text, string Voice, int Hush)> queue = new();
+    private static readonly BlockingCollection<(string Text, string Voice, string On, int Hush)> queue = new();
     private static volatile int hush;
     private static Thread? worker;
 
@@ -65,7 +65,8 @@ public static class Voice
     public static string? Narrator() => Names().Contains(NarratorName) ? NarratorName : null;
 
     /// <summary>Speaks the text with the voice named ("" = Narrator's if SAPI has it, else Windows' default), after anything still being said.</summary>
-    public static void Say(string text, string voice)
+    /// <param name="on">Where: "" the app's output (Settings → General → Audio), <see cref="Calls"/>, or a device's id.</param>
+    public static void Say(string text, string voice, string on = "")
     {
         if (Muted || voice == Off || text.Trim().Length == 0) return;
         lock (queue)
@@ -75,20 +76,20 @@ public static class Voice
                 worker.SetApartmentState(ApartmentState.STA);
                 worker.Start();
             }
-        queue.Add((text, voice, hush));
+        queue.Add((text, voice, on, hush));
     }
 
     private static void Work()
     {
-        foreach (var (text, voice, said) in queue.GetConsumingEnumerable())
+        foreach (var (text, voice, on, said) in queue.GetConsumingEnumerable())
             try
             {
                 if (Muted || said != hush) continue;
                 // (a new one each time: Windows' default voice is the one it starts with)
                 dynamic sp = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpVoice")!)!;
                 if (Token(voice) is { } token) sp.Voice = token;
-                // the app's output (Settings → General → Audio), if one is picked
-                if (Shared.Audio.AppAudio.WaveOut is int device and >= 0)
+                // (-1: Windows' default)
+                if (Device(on) is int device and >= 0)
                 {
                     dynamic output = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpMMAudioOut")!)!;
                     output.DeviceId = device;
@@ -102,6 +103,29 @@ public static class Voice
             }
             catch (Exception ex) { Logging.Log.Here.Warn($"Speaking: {ex.Message}"); }
             finally { Talking = false; }
+    }
+
+    /// <summary>Windows' default device for calls.</summary>
+    public const string Calls = "calls";
+
+    private static int Device(string on)
+    {
+        if (on == Calls) on = Shared.Audio.AppAudio.Default(input: false, communications: true) ?? "";
+        // (one that isn't there now: the app's)
+        return on.Length > 0 && Shared.Audio.AppAudio.WaveOutOf(on) is int d and >= 0 ? d : Shared.Audio.AppAudio.WaveOut;
+    }
+
+    /// <summary>Reads it out with the voice picked in Settings → AI (Narrator's, the first time there is one).</summary>
+    internal static void Speak(AiSettings settings, string text, string on = "")
+    {
+        Logging.Log.Here.Info($"{(Muted ? "Muted" : "Saying")}: {text}");
+        if (!settings.NarratorVoiceTaken && settings.Voice != Off && Narrator() != null)
+        {
+            settings.NarratorVoiceTaken = true;
+            settings.Voice = "";
+            settings.Save();
+        }
+        Say(text, settings.Voice, on);
     }
 
     private static dynamic? Token(string name)

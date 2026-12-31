@@ -48,6 +48,10 @@ public static class AppAudio
     public static string? MicrophoneOutput { get => microphoneOutput; set => microphoneOutput = value; }
     private static volatile string? microphoneOutput;
 
+    /// <summary>The recording device Audio → Noise takes the microphone from while it's on (its endpoint id); null: none. (Since Core 0.82.)</summary>
+    public static string? MicrophoneFrom { get => microphoneFrom; set => microphoneFrom = value; }
+    private static volatile string? microphoneFrom;
+
     /// <summary>While you talk to the app (since Core 0.81): Audio → Noise sends silence on, so nobody else hears it, and the
     /// app hears you by <see cref="MicrophoneHeard"/> instead.</summary>
     public static bool MicrophonePrivate { get => microphonePrivate; set => microphonePrivate = value; }
@@ -106,6 +110,22 @@ public static class AppAudio
 
     /// <summary>The winmm number of the app's output (for SAPI's SpMMAudioOut.DeviceId), or -1 for Windows' default.</summary>
     public static int WaveOut => WaveNumber(Output, false);
+
+    /// <summary>The same for another playback device; -1 as well when it isn't there. (Since Core 0.82.)</summary>
+    public static int WaveOutOf(string id) => WaveNumber(id, false);
+
+    /// <summary>Windows' default device, or its default for calls (headphones, often): its endpoint id, or null. (Since Core 0.82.)</summary>
+    public static string? Default(bool input, bool communications)
+    {
+        var e = CoreAudio.Enumerator();
+        try
+        {
+            if (e.GetDefaultAudioEndpoint(input ? CoreAudio.eCapture : CoreAudio.eRender, communications ? 2 : 0, out var d) != 0 || d == null) return null;
+            try { return d.GetId(out string id) == 0 ? id : null; }
+            finally { Marshal.ReleaseComObject(d); }
+        }
+        finally { Marshal.ReleaseComObject(e); }
+    }
 
     /// <summary>The winmm number of the app's input, or -1 for Windows' default.</summary>
     public static int WaveIn => WaveNumber(Input, true);

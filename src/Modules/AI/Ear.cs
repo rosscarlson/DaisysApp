@@ -29,6 +29,15 @@ internal sealed class Ear : IDisposable
     /// <summary>50 ms or so of sound, from the source in use.</summary>
     public event Action<byte[]>? Heard;
 
+    /// <summary>Your voice is coming from Audio → Noise (on a sound thread, once each time the sound is kept): the device itself isn't needed.</summary>
+    public event Action? Direct;
+    private bool told;
+
+    public bool IsDirect { get { lock (sync) return Clearly; } }
+
+    /// <summary>(Loud enough to be you, not a quiet moment in which the two can't be told apart.)</summary>
+    private bool Clearly => from == noise && noise.Lately > 0.003 && Environment.TickCount64 - noise.Last < 500;
+
     /// <summary>How loud it is now, 0–1.</summary>
     public double Level => disposed ? 0 : Math.Min(1, Math.Sqrt(Math.Max(device.Now, noise.Now) * 4)); // (speech is about 0.02–0.2 RMS: the root spreads it over the range)
 
@@ -57,6 +66,7 @@ internal sealed class Ear : IDisposable
             device.Trim(before);
             noise.Trim(before);
             keeping = true;
+            told = false;
         }
     }
 
@@ -91,7 +101,7 @@ internal sealed class Ear : IDisposable
     private void Add(Source s, byte[] part)
     {
         if (part.Length == 0) return;
-        bool use;
+        bool use, direct;
         lock (sync)
         {
             s.Last = Environment.TickCount64;
@@ -103,7 +113,10 @@ internal sealed class Ear : IDisposable
             var other = from == device ? noise : device;
             if (s == other && (s == noise ? s.Lately * 2 >= device.Lately : s.Last - noise.Last > 500 || s.Lately > 0.001 && s.Lately > noise.Lately * 4)) from = s;
             use = s == from;
+            direct = keeping && !told && Clearly;
+            told |= direct;
         }
+        if (direct) Direct?.Invoke();
         if (use && !disposed) Heard?.Invoke(part);
     }
 

@@ -31,6 +31,8 @@ internal sealed class DiAssistant : IDisposable
         "A picture there is ![name](https address of the image file itself) on a line of its own, and only one you found. " +
         "When they ask for something on their clipboard (copy it, so they can paste it), and only then, end with <clip>exactly what to paste</clip>: plain text with no Markdown, quotes or introduction (a table: a line per row, a tab between columns), " +
         "or just ![name](address) for a picture. The app puts it there and shows it, so say in the sentence that it's on their clipboard, don't use a command for it, and don't repeat it on the board. " +
+        "When they ask you to paste, type or fill in something where they are (\"paste that system name for me\"), end with <paste>exactly that</paste> instead, by the same rules, usually only the name or value itself; " +
+        "leave it empty (<paste></paste>) to paste what they have on their clipboard already. The app presses Ctrl+V in the window they're in, and nothing else; the sentence is then just \"Pasted.\", with no board. " +
         "Write nothing between steps and nothing after these parts. " +
         "Their words come from a speech recognizer and can be misheard, names above all: take the likeliest meaning in the context so far. If you can't tell what they meant, ask in one short sentence. " +
         "Look things up on the web when the answer could have changed, with WebSearch and WebFetch (they need no approval), never with a command. Use your other tools when they ask for something that needs them; they have to approve each one, so use few.";
@@ -64,6 +66,15 @@ internal sealed class DiAssistant : IDisposable
     private bool opening;
     private DateTime openedAt;
     private string deaf = "";
+    /// <summary>The window you were in when you asked aloud, and whether you asked for something to be pasted.</summary>
+    private nint window, into;
+    private bool pasteAsked;
+    /// <summary>Who else could hear you, as it was last said on the whiteboard.</summary>
+    private string heardBy = "";
+    /// <summary>How big the session is: the tokens the AI last read, its model, and its account's usage if it isn't Claude Code's own.</summary>
+    private long context;
+    private string model = "";
+    private PlanUsage.Elsewhere? elsewhere;
     /// <summary>The last tool allowed, until it's done.</summary>
     private ToolCard? running;
 
@@ -115,9 +126,10 @@ internal sealed class DiAssistant : IDisposable
             ShowHistory(file);
         }
         else Remember();
-        board.Written += (words, images) => { byVoice = false; Ask(words, images); };
+        board.Written += (words, images) => { byVoice = pasteAsked = false; into = 0; Ask(words, images); };
         board.NewSession += () => NewSession("");
         board.Compact += Compact;
+        usage.Changed += ShowSize;
         timer.Tick += (_, _) => Tick();
         upkeep.Tick += (_, _) => Upkeep();
         // (started now, so the first question doesn't wait for them)
@@ -126,6 +138,8 @@ internal sealed class DiAssistant : IDisposable
         if (SpeechModel.Fits) GetModel();
         SetListening();
         board.Status = Status;
+        context = settings.Di.Context;
+        ShowSize();
     }
 
     private SessionInfo Fresh()
@@ -144,6 +158,7 @@ internal sealed class DiAssistant : IDisposable
     {
         settings.Di.Session = info;
         settings.Di.Touched = false;
+        settings.Di.Context = context = 0;
         settings.Save();
     }
 
@@ -208,6 +223,7 @@ internal sealed class DiAssistant : IDisposable
         }
         Voice.Hush();
         (this.named, this.unasked, confirmed) = (named, unasked, false);
+        window = DiPaste.Here;
         int number = ++listening;
         double pause = settings.Di.Pause;
         try
@@ -256,6 +272,7 @@ internal sealed class DiAssistant : IDisposable
         }
         finally { if (!disposed) Wait(); }
         if (disposed) return;
+        TellWhoHears();
         heard = heard.Trim();
         if (named && heard.Length > 0)
         {
@@ -265,9 +282,26 @@ internal sealed class DiAssistant : IDisposable
             // only the name: now what you want
             if (heard.Length == 0) { State = DiState.Ready; if (ended) Talk(named: false, unasked: true); else Rest(); return; }
         }
-        if (heard.Length > 0) { byVoice = true; Heard(heard); return; }
+        if (heard.Length > 0)
+        {
+            byVoice = true;
+            into = window;
+            // (a yes to "shall I paste it?" is one too)
+            pasteAsked = DiPaste.Asked(heard) || pasteAsked && YesNo(heard) == true;
+            Heard(heard);
+            return;
+        }
         if (send && dictation.Silent) { Fail(F("No sound from {0}", dictation.Device)); return; }
         Rest(send ? F("No words heard from {0}", dictation.Device) : note);
+    }
+
+    /// <summary>A program that could still hear you, named on the whiteboard (once, until it's another).</summary>
+    private void TellWhoHears()
+    {
+        string by = string.Join(", ", Quiet.StillHear.Select(h => F("{0} ({1})", h.Program, h.Device)).Distinct());
+        if (by == heardBy) return;
+        heardBy = by;
+        if (by.Length > 0) board.Note(F("Still heard you: {0}. DI hears you by that device, so it can't be muted. Turn on Audio → Noise, and record its output there.", by), icon: "⚠");
     }
 
     // ---------------------------------------------------------------- by itself: its name, and when you've stopped talking
@@ -465,6 +499,7 @@ internal sealed class DiAssistant : IDisposable
         text.Clear();
         info = Fresh();
         Remember();
+        ShowSize();
         Logging.Log.Here.Info("DI: new session");
         board.Note(T("New session"), icon: "\u2726");
         if (!Ensure()) return;
@@ -587,6 +622,11 @@ internal sealed class DiAssistant : IDisposable
                 case "rate_limit_event" when info.Provider.Length == 0 && (ClaudeAccounts.Of(settings, info.Account) is not { } on || ClaudeAccounts.IsClaudeCodes(on)):
                     usage.FromRateLimit(Obj(e, "rate_limit_info"));
                     break;
+                case "rate_limit_event" when info.Provider.Length == 0:
+                    elsewhere = PlanUsage.Merge(elsewhere, Obj(e, "rate_limit_info"), info.Account);
+                    ShowSize();
+                    break;
+                case "system" when Str(e, "subtype") == "init": model = Str(e, "model") ?? model; break;
                 case "user" when running != null && Obj(Obj(e, "message"), "content") is { ValueKind: JsonValueKind.Array } results:
                     foreach (var b in results.EnumerateArray())
                         if (Str(b, "type") == "tool_result" && Str(b, "tool_use_id") == running?.Id) Ran(Str(b, "content") ?? "", Obj(b, "is_error").ValueKind == JsonValueKind.True);
@@ -602,12 +642,14 @@ internal sealed class DiAssistant : IDisposable
         switch (Str(ev, "type"))
         {
             case "message_start":
+                Size(Obj(Obj(ev, "message"), "usage"));
                 text.Clear();
                 // (a question asked just as the last answer ended is a turn of its own)
                 if (!busy) { busy = true; said = false; }
                 step = "";
                 Working(DiState.Thinking);
                 break;
+            case "message_delta": Size(Obj(ev, "usage")); break;
             case "content_block_start" when Str(Obj(ev, "content_block"), "type") == "tool_use":
                 string tool = Str(Obj(ev, "content_block"), "name") ?? "";
                 if (tool is "WebSearch" or "WebFetch") { Working(DiState.Searching); break; }
@@ -623,6 +665,43 @@ internal sealed class DiAssistant : IDisposable
                 if (!said && text.ToString() is var so && Regex.Match(so, "<(board|clip)>", RegexOptions.IgnoreCase) is { Success: true, Index: > 0 and var at }) Say(so[..at]);
                 break;
         }
+    }
+
+    // ---------------------------------------------------------------- how big the session is
+
+    private static long Num(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64() : 0;
+
+    private void Size(JsonElement used)
+    {
+        long n = Num(used, "input_tokens") + Num(used, "cache_read_input_tokens") + Num(used, "cache_creation_input_tokens");
+        // (the summing up of a long conversation reads all of it: what's left is said when that's done)
+        if (n <= 0 || compacting) return;
+        context = n;
+        ShowSize();
+    }
+
+    /// <summary>On the whiteboard: how full the AI's context is, and how much of your plan is used.</summary>
+    private void ShowSize()
+    {
+        if (disposed) return;
+        settings.Di.Context = context;
+        long limit = agent?.ContextWindow is int known ? known : model.Contains("1m", StringComparison.OrdinalIgnoreCase) || context > 200_000 ? 1_000_000 : 200_000;
+        string size = F("{0} of {1} tokens ({2:P0})", Palette.Tokens(context), Palette.Tokens(limit), (double)context / limit);
+        bool main = ClaudeAccounts.Of(settings, info.Account) is not { } on || ClaudeAccounts.IsClaudeCodes(on);
+        var (session, week) = info.Provider.Length > 0 ? (null, null) : main ? (usage.Session, usage.Week) : (elsewhere?.Session, elsewhere?.Week);
+        var plan = new List<string>();
+        var tip = new List<string>
+        {
+            F("The conversation: {0:N0} of the {1:N0} tokens the AI can hold. Compact or New Session makes room.", context, limit),
+            F("Answers: {0} · read {1} · written {2}", info.Turns, Palette.Tokens(info.InputTokens + info.CacheReadTokens + info.CacheWriteTokens), Palette.Tokens(info.OutputTokens)),
+        };
+        foreach (var (name, w) in new[] { (T("5 h"), session), (T("Week"), week) })
+            if (w != null)
+            {
+                plan.Add(F("{0} {1:P0}", name, w.Used));
+                if (w.Resets is { } at) tip.Add(F("{0}: {1:P0} of your plan, resets {2:ddd} {2:t}", name, w.Used, at));
+            }
+        board.Size(size, string.Join(" · ", plan), string.Join("\n", tip), (double)context / limit);
     }
 
     /// <summary>A tool that isn't the web's was used: the session may hold things of yours from here on.</summary>
@@ -680,7 +759,7 @@ internal sealed class DiAssistant : IDisposable
                 me?.Answer(id, false, input, "The user answered aloud instead: \"" + words + "\"");
                 Answered();
             });
-            Shell.Speech.Say?.Invoke(first is { Length: > 0 and < MostSpoken } ? first : T("I have a question for you."));
+            Voice.Speak(settings, first is { Length: > 0 and < MostSpoken } ? first : T("I have a question for you."), settings.Di.VoiceOn);
         }
         else
         {
@@ -700,7 +779,7 @@ internal sealed class DiAssistant : IDisposable
                 Answered();
                 me?.Send(words);
             });
-            Shell.Speech.Say?.Invoke(F("May I use {0}?", tool));
+            Voice.Speak(settings, F("May I use {0}?", tool), settings.Di.VoiceOn);
         }
         Logging.Log.Here.Info($"DI: asks to use {tool}");
         board.Ask(card);
@@ -725,7 +804,8 @@ internal sealed class DiAssistant : IDisposable
 
     private void Compacted(JsonElement meta)
     {
-        long N(string name) => meta.ValueKind == JsonValueKind.Object && meta.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64() : 0;
+        long N(string name) => Num(meta, name);
+        if (N("post_tokens") > 0) { context = N("post_tokens"); ShowSize(); }
         board.Note(N("post_tokens") > 0 ? F("The conversation was compacted (summarised): {0} → {1} tokens of context.", Palette.Tokens(N("pre_tokens")), Palette.Tokens(N("post_tokens")))
             : T("The conversation was compacted (summarised) to make room."), icon: "✂");
         // (by itself, in the middle of an answer: nothing to say)
@@ -737,6 +817,14 @@ internal sealed class DiAssistant : IDisposable
         if (!busy) return;
         busy = false;
         step = "";
+        var used = Obj(e, "usage");
+        info.InputTokens += Num(used, "input_tokens");
+        info.OutputTokens += Num(used, "output_tokens");
+        info.CacheReadTokens += Num(used, "cache_read_input_tokens");
+        info.CacheWriteTokens += Num(used, "cache_creation_input_tokens");
+        info.Turns++;
+        ShowSize();
+        settings.Save();
         string answer = text.Length > 0 ? text.ToString() : Str(e, "result") ?? "";
         text.Clear();
         bool error = Obj(e, "is_error").ValueKind == JsonValueKind.True || (Str(e, "subtype") ?? "success") != "success";
@@ -760,26 +848,45 @@ internal sealed class DiAssistant : IDisposable
         string? clip = ClipIn(answer);
         var (spoken, shown, more) = Split(answer);
         board.Reply(shown, more, pictures: !settings.Di.Touched);
-        if (clip != null) _ = CopyAsync(clip);
+        if (PasteIn(answer) is { } paste) { said = true; _ = PasteAsync(paste, spoken); }
+        else if (clip != null) _ = CopyAsync(clip);
         if (!said) Say(spoken.Length > 0 ? spoken : shown.Length > 0 ? T("It's on the whiteboard.") : "");
         if (State is not (DiState.Listening or DiState.Hearing or DiState.Speaking)) Rest();
         if (compactNext) { compactNext = false; Compact(); }
     }
 
-    private const string Clip = @"<clip>[ \t]*\r?\n?(.*?)\s*</clip>";
-
     /// <summary>What an answer puts on the clipboard (a code block's marks round it left out), or null.</summary>
-    internal static string? ClipIn(string answer)
+    internal static string? ClipIn(string answer) => Tagged(answer, "clip") is { Length: > 0 } clip ? clip : null;
+
+    /// <summary>What an answer pastes where you are ("": what's on the clipboard already), or null.</summary>
+    internal static string? PasteIn(string answer) => Tagged(answer, "paste");
+
+    private static string? Tagged(string answer, string tag)
     {
         // (only a whole one: not what an answer that was cut off had of it)
-        var m = Regex.Match(answer, Clip, RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        var m = Regex.Match(answer, $@"<{tag}>[ \t]*\r?\n?(.*?)\s*</{tag}>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
         if (!m.Success) return null;
         string clip = m.Groups[1].Value.Replace("\r\n", "\n");
         if (Regex.Match(clip, @"^\s*```[^\n]*\n(.*?)\n?```\s*$", RegexOptions.Singleline) is { Success: true } code) clip = code.Groups[1].Value;
-        return clip.Trim().Length > 0 ? clip : null;
+        return clip.Trim().Length > 0 ? clip : "";
     }
 
-    private async Task CopyAsync(string clip)
+    /// <summary>Copies it (unless it's there already) and pastes it into the window you asked from; said once it's known.</summary>
+    private async Task PasteAsync(string what, string spoken)
+    {
+        nint there = into;
+        bool may = pasteAsked, pasted = false;
+        if (what.Length > 0 && !await CopyAsync(DiPaste.Clean(what))) return;
+        try { pasted = may && await DiPaste.PasteAsync(there); }
+        catch (Exception ex) { Logging.Log.Here.Warn($"DI: pasting: {ex.Message}"); }
+        Logging.Log.Here.Info($"DI: {(pasted ? "pasted" : may ? "not pasted: another window, or a key held" : "not pasted: it wasn't asked for")}");
+        if (disposed) return;
+        string how = pasted ? spoken.Length > 0 ? spoken : T("Pasted.") : may ? T("I couldn't paste it there. It's on your clipboard.") : T("It's on your clipboard.");
+        if (!pasted) board.Note(how);
+        if (!busy) Say(how);
+    }
+
+    private async Task<bool> CopyAsync(string clip)
     {
         bool done = false;
         try
@@ -790,6 +897,7 @@ internal sealed class DiAssistant : IDisposable
         catch (Exception ex) { Logging.Log.Here.Warn($"DI: to the clipboard: {ex.Message}"); }
         Logging.Log.Here.Info($"DI: {(done ? "on" : "couldn't be put on")} the clipboard ({clip.Length} characters)");
         if (!done && !disposed) Fail(T("It couldn't be put on the clipboard."));
+        return done;
     }
 
     /// <summary>What went on the clipboard, as the whiteboard shows it (so you see what you'll paste).</summary>
@@ -807,8 +915,8 @@ internal sealed class DiAssistant : IDisposable
     /// </summary>
     internal static (string Spoken, string Shown, bool More) Split(string answer)
     {
-        string? clip = ClipIn(answer);
-        answer = Regex.Replace(answer, @"<clip>.*?(</clip>|\z)", "", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        string? clip = PasteIn(answer) is { Length: > 0 } paste ? paste : ClipIn(answer);
+        answer = Regex.Replace(answer, @"<(clip|paste)>.*?(</\1>|\z)", "", RegexOptions.Singleline | RegexOptions.IgnoreCase);
         var m = Regex.Match(answer, @"<board>(.*?)(</board>|\z)", RegexOptions.Singleline | RegexOptions.IgnoreCase);
         string board = m.Success ? m.Groups[1].Value.Trim() : "";
         string rest = (m.Success ? answer.Remove(m.Index, m.Length) : answer).Replace("</board>", "", StringComparison.OrdinalIgnoreCase).Trim();
@@ -838,7 +946,7 @@ internal sealed class DiAssistant : IDisposable
         // (you're talking again: what's on the whiteboard is enough)
         if (State is DiState.Listening or DiState.Hearing) return;
         if (words.Length == 0) { Rest(); return; }
-        Shell.Speech.Say?.Invoke(words);
+        Voice.Speak(settings, words, settings.Di.VoiceOn);
         saysName = words.Contains("dais", StringComparison.OrdinalIgnoreCase);
         saidAt = DateTime.UtcNow;
         if (settings.VoiceMuted || settings.Voice == Voice.Off) Rest(); else Set(DiState.Speaking);
@@ -893,6 +1001,7 @@ internal sealed class DiAssistant : IDisposable
         timer.Stop();
         upkeep.Stop();
         SpeechModel.Changed -= ModelChanged;
+        usage.Changed -= ShowSize;
         dictation.Dispose();
         ear?.Dispose();
         ear = null;

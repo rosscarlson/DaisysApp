@@ -34,6 +34,13 @@ public sealed class DiSettings : IWidgetPlace
     /// <summary>After an answer to something spoken, it listens a few seconds for more.</summary>
     public bool FollowUp { get; set; }
 
+    /// <summary>Where it speaks: Windows' default device for calls, "" the app's output, or a device's id (and its name, for when it isn't connected).</summary>
+    public string VoiceOn { get; set; } = Voice.Calls;
+    public string VoiceOnName { get; set; } = "";
+
+    /// <summary>The tokens in its session's context, as last seen.</summary>
+    public long Context { get; set; }
+
     /// <summary>The whiteboard's window: left, top, width, height.</summary>
     public double[]? BoardBounds { get; set; }
     public bool BoardTopmost { get; set; } = true;
@@ -147,6 +154,10 @@ internal sealed class Di
         Row(T("Sensitivity"), sensitivity);
         Row(T("Stop After a Pause"), Ui.Choice(new[] { (T("Off"), 0.0) }.Concat(new[] { 1, 1.5, 2, 3 }.Select(s => (F("{0} s", s), s))), d.Pause, v => { d.Pause = v; Changed(); }));
         Row(T("Listen After an Answer"), Box(d.FollowUp, T("For 5 seconds, when you asked aloud"), v => d.FollowUp = v));
+        var places = new List<(string, string)> { (T("Default communications device"), Voice.Calls), (T("The app's output"), "") };
+        places.AddRange(Shared.Audio.AppAudio.Devices(false).Select(x => (x.Name, x.Id)));
+        if (places.All(p => p.Item2 != d.VoiceOn)) places.Add((F("{0} (not connected)", d.VoiceOnName), d.VoiceOn));
+        Row(T("Voice Plays On"), Ui.Choice(places, d.VoiceOn, v => { (d.VoiceOn, d.VoiceOnName) = (v, places.First(p => p.Item2 == v).Item1); settings.Save(); }, 300));
         to.Children.Add(grid);
     }
 

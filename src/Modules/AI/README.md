@@ -578,13 +578,17 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
 - **The clipboard:** ask for something on it ("put that on my clipboard", "copy just the address") and paste it: text, a
   table (tabs between the columns, so Excel fills its cells) or a picture. It needs no OK, happens only when you ask, and the
   whiteboard shows what went there (📋). It can't read what's on it: paste that in the whiteboard's box.
+- **Pasting** (since 4.35.1n): in a field waiting for text, say "paste that system name for me", or "paste what's on my clipboard". It goes on the clipboard and DI presses
+  Ctrl+V in the window you were in when you spoke, and nothing else: no Enter. If you've moved to another window or hold Ctrl, Alt, Shift or Windows,
+  it stays on the clipboard and DI says so. Only what you ask aloud with a word for it (paste, type, insert, fill in…) is pasted.
 - **Its tools** are a tab's (files, commands, your MCP servers; no agents of its own, so it's quick), and it asks before using one, whatever *Allow everything*
   says, since a word can be misheard: aloud, and on the whiteboard with **Allow**, **Allow all this session** and **Deny**. Click
   one, or talk: "yes", "no", or what you'd like instead. Only the web needs no OK, and once the session has used
   something else, opening a page does too and new pictures come as links (an address could carry something of yours away).
 - **The whiteboard** is the conversation as a chat: what you said and each full answer, with tables, lists, links and
   pictures (up to 15 MB, from https addresses). Select and copy as anywhere; **Copy** takes the selection or the last reply, as formatted and
-  plain text; right-click for **Copy Line** (without its bullet), **Copy Link**, **Copy Picture** or **Copy Reply**. The line under it
+  plain text; right-click for **Copy Line** (without its bullet), **Copy Link**, **Copy Picture** or **Copy Reply**. At the top, in the middle: how many
+  tokens of the AI's context the session fills (amber from 70%, red from 90%) and your plan's usage; its tooltip has the rest. The line under the chat
   says what DI is doing, for how long, and which microphone it hears. In the box below, write or paste text and pictures (Ctrl+Enter
   sends). It opens by itself for the first answer, one with more than was read out, a question or a problem, without
   taking the focus.
@@ -596,13 +600,15 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
   controller buttons: **Talk / Mute** (one button for both), **Push to Talk**, **Push to Mute**, and **Show / Hide
   Whiteboard**. They're in Settings → Shortcuts as well, and work only while DI is open. Under them: **Listen for "Hey Daisy"**, its
   **Sensitivity** (Low: fewer false alarms), **Stop After a Pause** (Off: only a click or key stops it, but after "Hey Daisy" 1.5 seconds do) and
-  **Listen After an Answer** (5 seconds for you to go on; only when you asked aloud and the voice is on).
+  **Listen After an Answer** (5 seconds for you to go on; only when you asked aloud and the voice is on), and **Voice Plays On**: Windows' default
+  communications device to start with (headphones, often), the app's output, or any other device.
 - **The speakers are muted while it listens** (`Quiet.cs`; 🎤 too), so the microphone hears only you: Windows' default playback
   device, that one mute, back as it was when it stops. No other device or program is touched (since 4.35.1j), and it's left alone if
   Audio → Noise sends your microphone there. If the app ends in the middle, it's unmuted at the next start.
-- **Nobody else hears you meanwhile** (since 4.35.1l): [Audio → Noise](../AudioTools/Noise/README.md) sends silence on, and other programs
-  recording DI's input (Settings → General → Audio), such as Discord, are muted there, not Voicemeeter. DI hears you straight from Noise. Without
-  Noise, a program that records a different device than DI's still hears you.
+- **Nobody else hears you meanwhile** (since 4.35.1n): [Audio → Noise](../AudioTools/Noise/README.md) sends silence on, DI hears you straight from it, and every
+  recording device another program uses, such as Discord's, is muted until you're done (whole devices: Windows can't mute one program's). Not
+  muted: what Noise or Voicemeeter records, and, when your voice doesn't come through Noise, DI's own input. A program recording one of those still
+  hears you, and the whiteboard names it (⚠): turn Noise on, and record its output there.
 - **Speech** is understood on this PC, as [🎤](#sessions)'s is, by the same speech model (the whiteboard counts its download the
   first time), from Settings → General → Audio → Input; DI is told that names may be misheard. The voice is Settings → AI's;
   with 🔇 on, the answer only shows.
@@ -851,6 +857,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 | `Attachments.cs` | Files dropped on the box: the line and the paths the AI gets, sent to another PC and kept there |
 | `Di/DiWidget.cs` | [DI](#di): opened and closed (`Di`), its settings and shortcuts, the widget's face (`DiFace`) |
 | `Di/DiAssistant.cs` | DI's talk: listening, what's an order to DI itself (new session, compact, stop, yes, no), its session with the AI, what it's told, permissions, the answer split into what's said and what's shown |
+| `Di/DiPaste.cs` | Ctrl+V into the window you asked from |
 | `Di/DiFlower.cs` | The crystal daisy, drawn and moved by what DI is doing |
 | `Di/DiBoard.cs` | The whiteboard: the conversation as a chat, pictures, copying, the box, its window |
 | `Ear.cs` | The microphone at 16 kHz: the app's input and Audio → Noise's, the louder used; its last seconds, its level |
