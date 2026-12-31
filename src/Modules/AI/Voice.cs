@@ -98,7 +98,7 @@ public static class Voice
                 // (asynchronously, so the mute can cut it off: 1 is SVSFlagsAsync, 2 SVSFPurgeBeforeSpeak, 16 SVSFIsNotXML)
                 Talking = true;
                 sp.Speak(text, 1 | 16);
-                while (!sp.WaitUntilDone(100))
+                while (!sp.WaitUntilDone(30))
                     if (Muted || said != hush) { sp.Speak("", 2); break; }
             }
             catch (Exception ex) { Logging.Log.Here.Warn($"Speaking: {ex.Message}"); }

@@ -80,6 +80,13 @@ internal sealed class Ear : IDisposable
         }
     }
 
+    /// <summary>The last <paramref name="seconds"/>, kept or not (up to 4).</summary>
+    public byte[] Last(double seconds)
+    {
+        byte[] all = SoFar().Sound;
+        return all[^Math.Min(all.Length, (int)(seconds * Rate) * 2)..];
+    }
+
     /// <summary>What was kept; nothing more is.</summary>
     public (byte[] Sound, bool Clean) Take()
     {

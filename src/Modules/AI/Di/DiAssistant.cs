@@ -62,7 +62,12 @@ internal sealed class DiAssistant : IDisposable
     private int listening;
     private bool named, confirmed, unasked;
     /// <summary>The last question was spoken; what's being read out has the name in it.</summary>
-    private bool byVoice, saysName;
+    private bool byVoice, saysName, saysStop;
+    /// <summary>Something is being read out (listened to for "stop"), which one it is, and whether the wake word cut it off.</summary>
+    private bool speaking, cut;
+    private int speech;
+    /// <summary>The conversation was summed up; DI's settings are teaching it another name.</summary>
+    private bool summed, paused;
     private bool opening;
     private DateTime openedAt;
     private string deaf = "";
@@ -99,7 +104,7 @@ internal sealed class DiAssistant : IDisposable
                 DiState.Asking => T("Waiting for your answer"),
                 DiState.Error => problem,
                 _ => SpeechModel.Percent is { } p ? F("Getting the speech model: {0}%", p) : problem.Length > 0 ? problem
-                    : !settings.Di.Wake ? T("Ready") : deaf.Length > 0 ? F("Can't listen: {0}", deaf) : T("Ready: say “Hey Daisy”"),
+                    : !settings.Di.Wake ? T("Ready") : deaf.Length > 0 ? F("Can't listen: {0}", deaf) : F("Ready: say “{0}”", settings.Di.WakeWord),
             };
             return State is DiState.Ready or DiState.Error or DiState.Speaking or DiState.Asking ? doing : doing + "  " + Palette.Time((DateTime.UtcNow - since).TotalSeconds);
         }
@@ -140,6 +145,7 @@ internal sealed class DiAssistant : IDisposable
         board.Status = Status;
         context = settings.Di.Context;
         ShowSize();
+        ShowCompact();
     }
 
     private SessionInfo Fresh()
@@ -157,7 +163,7 @@ internal sealed class DiAssistant : IDisposable
     private void Remember()
     {
         settings.Di.Session = info;
-        settings.Di.Touched = false;
+        settings.Di.Touched = settings.Di.Compacted = false;
         settings.Di.Context = context = 0;
         settings.Save();
     }
@@ -207,11 +213,11 @@ internal sealed class DiAssistant : IDisposable
     /// <summary>Starts listening (what's being said stops).</summary>
     public void Talk() => Talk(false, false);
 
-    /// <param name="named">"Hey Daisy" started it: it's in the sound already.</param>
+    /// <param name="named">The wake word started it: it's in the sound already.</param>
     /// <param name="unasked">DI started it, for an answer to what it said: if you don't, nothing happens.</param>
     private void Talk(bool named, bool unasked)
     {
-        if (disposed || dictation.Running || State == DiState.Hearing) return;
+        if (disposed || paused || dictation.Running || State == DiState.Hearing) return;
         // (still being fetched: the whiteboard says how far; one that failed starts again)
         if (SpeechModel.Fits && !SpeechModel.Ready)
         {
@@ -221,7 +227,8 @@ internal sealed class DiAssistant : IDisposable
             GetModel();
             return;
         }
-        Voice.Hush();
+        cut = named && speaking;
+        Quieten();
         (this.named, this.unasked, confirmed) = (named, unasked, false);
         window = DiPaste.Here;
         int number = ++listening;
@@ -276,7 +283,7 @@ internal sealed class DiAssistant : IDisposable
         heard = heard.Trim();
         if (named && heard.Length > 0)
         {
-            if (AfterName(heard) is { } rest) heard = rest;
+            if (WakeWord.After(heard, settings.Di) is { } rest) heard = rest;
             // (another language than the speech model's: Windows' recognizer may not know the name)
             else if (!confirmed && SpeechModel.Fits) { NotNamed(); return; }
             // only the name: now what you want
@@ -314,7 +321,7 @@ internal sealed class DiAssistant : IDisposable
         if ((d.Wake || d.Pause > 0 || d.FollowUp) && listener == null)
         {
             var l = listener = new Listener();
-            l.Woke += () => ui.BeginInvoke(() => { if (listener == l) Named(); });
+            l.Woke += kind => ui.BeginInvoke(() => { if (listener == l) { if (kind == WakeWord.Name) Named(); else ToldToStop(sure: kind == WakeWord.NameStop); } });
             l.Done += (number, said) => ui.BeginInvoke(() => { if (listener == l) Ended(number, said); });
             l.Failed += why => ui.BeginInvoke(() => { if (listener == l) { deaf = why; Tell(); } });
         }
@@ -329,7 +336,20 @@ internal sealed class DiAssistant : IDisposable
     /// <summary>Nothing being said: it listens for its name, or for nothing.</summary>
     private void Wait()
     {
-        if (settings.Di.Wake) listener?.WaitForName(settings.Di.Sensitivity); else listener?.Off();
+        if (!settings.Di.Wake || paused) { listener?.Off(); return; }
+        try { listener?.WaitForName(WakeWord.Keywords(settings.Di, speaking), fresh: speaking); }
+        catch (Exception ex) { Logging.Log.Here.Warn($"DI: its wake word: {ex.Message}"); deaf = ex.Message; }
+    }
+
+    /// <summary>Nothing listened for while its settings learn how you say its name.</summary>
+    public void Pause(bool on)
+    {
+        if (disposed) return;
+        paused = on;
+        if (on && dictation.Running) _ = FinishAsync(send: false);
+        if (on) Quieten();
+        if (!dictation.Running) Wait();
+        if (on && State == DiState.Speaking) Rest();
     }
 
     /// <summary>The microphone open while it waits for its name: again if it went away or another was picked, and let go of when it doesn't.</summary>
@@ -367,11 +387,61 @@ internal sealed class DiAssistant : IDisposable
 
     private void Named()
     {
-        if (disposed || !settings.Di.Wake || dictation.Running || State == DiState.Hearing) return;
+        if (disposed || paused || !settings.Di.Wake || dictation.Running || State == DiState.Hearing) return;
         // (its own voice)
-        if (State == DiState.Speaking && saysName) return;
+        if (speaking && saysName) return;
         Logging.Log.Here.Info("DI: its name was heard");
         Talk(named: true, unasked: false);
+    }
+
+    /// <summary>"Daisy, stop", or only "stop", while it speaks: it's silent at once, and nothing else changes.</summary>
+    /// <param name="sure">The name was in it; else the good speech model is asked whether that was all you said.</param>
+    private async void ToldToStop(bool sure)
+    {
+        bool Could() => !disposed && !paused && speaking && !dictation.Running && State != DiState.Hearing && !(saysStop && (!sure || saysName));
+        if (!Could()) return;
+        if (!sure && SpeechModel.Fits)
+        {
+            if (ear is not { } e || !SpeechModel.Ready) return;
+            int now = speech;
+            string heard;
+            try { heard = await SpeechModel.Recognize(e.Last(1.6)); }
+            catch (Exception ex) { Logging.Log.Here.Warn($"DI: checking \"stop\": {ex.Message}"); return; }
+            if (now != speech || !Could() || !IsStop(heard)) return;
+        }
+        Logging.Log.Here.Info("DI: told to stop talking");
+        Quieten();
+        Wait();
+        Rest();
+    }
+
+    /// <summary>"Stop" on its own, or with a name (however it was written down) before it.</summary>
+    private bool IsStop(string heard) => OrderIn(WakeWord.After(heard, settings.Di, start: true) ?? heard, out _) == Order.Stop
+        || Regex.IsMatch(heard, @"^\W*(?!.*(?:n['’]t|\bnot|\bto|\bthe)\b)(?:[\w'’]+\W+){1,2}stop(?:ped|s)?\W*$", RegexOptions.IgnoreCase);
+
+    /// <summary>The voice off, now.</summary>
+    private void Quieten()
+    {
+        Voice.Hush();
+        speech++;
+        speaking = false;
+    }
+
+    /// <summary>Reads it out, listening for "stop" meanwhile.</summary>
+    private async void Speak(string words)
+    {
+        Voice.Speak(settings, words, settings.Di.VoiceOn);
+        if (settings.VoiceMuted || settings.Voice == Voice.Off) return;
+        int now = ++speech;
+        speaking = true;
+        saysName = WakeWord.Among(words, settings.Di);
+        saysStop = Regex.IsMatch(words, @"\bstop", RegexOptions.IgnoreCase);
+        if (!dictation.Running) Wait();
+        // (it takes a moment to start)
+        for (int i = 0; now == speech && !disposed && (i < 15 || Voice.Talking); i++) await Task.Delay(100);
+        if (now != speech || disposed) return;
+        speaking = false;
+        if (!dictation.Running) Wait();
     }
 
     /// <summary>The good speech model asked whether the name was really said; if not, it stops listening at once.</summary>
@@ -382,8 +452,19 @@ internal sealed class DiAssistant : IDisposable
         {
             await Task.Delay(250); // (the end of the name)
             if (number != listening) return;
-            bool said = AfterName(await dictation.SoFarAsync()) != null;
+            string? after = WakeWord.After(await dictation.SoFarAsync(), settings.Di);
             if (disposed || number != listening) return;
+            // (an unusual name is clearer to it with more of what comes after)
+            if (after == null && !WakeWord.IsUsual(settings.Di))
+            {
+                await Task.Delay(700);
+                if (disposed || number != listening || !dictation.Running) return;
+                after = WakeWord.After(await dictation.SoFarAsync(), settings.Di);
+                if (disposed || number != listening) return;
+            }
+            bool said = after != null;
+            // (a short question said in one go with the name may be over already: it would wait for you to start)
+            if (after?.Length > 0 && dictation.Running && State == DiState.Listening) listener?.Listen(number, settings.Di.Pause > 0 ? settings.Di.Pause : DiSettings.UsualPause, start: 5, skip: -1);
             confirmed = said;
             if (!said && dictation.Running && State == DiState.Listening) { dictation.Cancel(); Wait(); NotNamed(); }
         }
@@ -401,17 +482,6 @@ internal sealed class DiAssistant : IDisposable
     {
         if (disposed || number != listening || !dictation.Running || State != DiState.Listening) return;
         _ = FinishAsync(send: said || !named && !unasked, ended: true);
-    }
-
-    /// <summary>What was said after "Hey Daisy" (what came before isn't for DI); null if it isn't in it.</summary>
-    internal static string? AfterName(string heard)
-    {
-        const RegexOptions any = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
-        var m = Regex.Match(heard, @"\b(?:hey|hay|hi|okay|ok|a|he)[\s,.!]+(?:dais(?:y|ey|ie|ies|e)|daz[ey]y?|days[iy]e?)\b[\s,.!?;:\u2026-]*", any);
-        if (!m.Success) m = Regex.Match(heard, @"^\W*dais(?:y|ey|ie)\b[\s,.!?;:\u2026-]*", any);
-        if (!m.Success) return null;
-        string rest = heard[(m.Index + m.Length)..].Trim();
-        return rest.Length > 0 ? char.ToUpper(rest[0]) + rest[1..] : "";
     }
 
     /// <summary>Once what it said has been read out, it listens for what you say to it, if that's on and you're talking to it.</summary>
@@ -469,6 +539,10 @@ internal sealed class DiAssistant : IDisposable
     private void Heard(string words)
     {
         State = DiState.Thinking;
+        // ("Daisy, compact" after a click)
+        if (OrderIn(words, out _) == Order.None && WakeWord.After(words, settings.Di, start: true) is { Length: > 0 } told && OrderIn(told, out _) != Order.None) words = told;
+        // (it was speaking: that's what stops, and it has)
+        if (cut && OrderIn(words, out _) == Order.Stop) { Rest(); return; }
         if (asking is { } a)
         {
             board.Mine(words);
@@ -488,7 +562,7 @@ internal sealed class DiAssistant : IDisposable
     private void NewSession(string first)
     {
         if (disposed) return;
-        Voice.Hush();
+        Quieten();
         if (agent is { } old) Task.Run(old.Dispose);
         agent = null;
         asking?.Card.Denied(T("New session"));
@@ -500,29 +574,36 @@ internal sealed class DiAssistant : IDisposable
         info = Fresh();
         Remember();
         ShowSize();
+        ShowCompact();
         Logging.Log.Here.Info("DI: new session");
         board.Note(T("New session"), icon: "\u2726");
         if (!Ensure()) return;
         if (first.Length > 0) Ask(first); else Say(T("New session."), keep: false);
     }
 
-    /// <summary>The conversation summarised (/compact), once it's done with what it's on.</summary>
+    /// <summary>The conversation summarised (/compact), once it's done with what it's on. Not a word is said about it: it's on the whiteboard.</summary>
     private void Compact()
     {
         if (compacting) return;
-        if (!info.Started) { Say(T("There's nothing to compact yet."), keep: false); return; }
-        if (busy) { compactNext = true; Rest(); return; }
+        if (!info.Started) { board.Note(T("There's nothing to compact yet.")); Rest(); return; }
+        if (settings.Di.Compacted) { Rest(); return; }
+        if (busy) { compactNext = true; ShowCompact(); Rest(); return; }
         if (!Ensure()) return;
-        busy = compacting = true;
+        busy = compacting = settings.Di.Compacted = true;
+        summed = false;
+        ShowCompact();
         text.Clear();
         agent!.Send("/compact");
         Logging.Log.Here.Info("DI: compacting");
         Set(DiState.Thinking);
     }
 
+    /// <summary>The whiteboard's button: gray from when it's clicked until there's something new to summarise.</summary>
+    private void ShowCompact() => board.CanCompact = info.Started && !compacting && !compactNext && !settings.Di.Compacted;
+
     private void Stop()
     {
-        Voice.Hush();
+        Quieten();
         if (busy) { stopping = true; agent?.Interrupt(); }
         Rest();
     }
@@ -543,7 +624,8 @@ internal sealed class DiAssistant : IDisposable
         string sent = !told && info.Provider.Length > 0 && Provider?.IsAntigravity == true ? Prompt + "\n\nThe first question:\n" + question : question;
         told = true;
         agent!.Send(sent, images);
-        if (!info.Started) { info.Started = true; settings.Save(); }
+        if (!info.Started || settings.Di.Compacted) { info.Started = true; settings.Di.Compacted = false; settings.Save(); }
+        ShowCompact();
         Logging.Log.Here.Info($"DI: asked ({question.Length} characters)");
         Set(DiState.Thinking);
     }
@@ -593,7 +675,9 @@ internal sealed class DiAssistant : IDisposable
         if (disposed || !busy) return;
         asking?.Card.Denied("");
         asking = null;
+        if (compacting) settings.Di.Compacted = false;
         busy = compacting = compactNext = false;
+        ShowCompact();
         Fail(why.Split('\n').LastOrDefault(l => l.Trim().Length > 0)?.Trim() ?? T("Claude Code stopped"));
     }
 
@@ -759,7 +843,7 @@ internal sealed class DiAssistant : IDisposable
                 me?.Answer(id, false, input, "The user answered aloud instead: \"" + words + "\"");
                 Answered();
             });
-            Voice.Speak(settings, first is { Length: > 0 and < MostSpoken } ? first : T("I have a question for you."), settings.Di.VoiceOn);
+            Speak(first is { Length: > 0 and < MostSpoken } ? first : T("I have a question for you."));
         }
         else
         {
@@ -779,7 +863,7 @@ internal sealed class DiAssistant : IDisposable
                 Answered();
                 me?.Send(words);
             });
-            Voice.Speak(settings, F("May I use {0}?", tool), settings.Di.VoiceOn);
+            Speak(F("May I use {0}?", tool));
         }
         Logging.Log.Here.Info($"DI: asks to use {tool}");
         board.Ask(card);
@@ -796,7 +880,7 @@ internal sealed class DiAssistant : IDisposable
     private void Answered()
     {
         asking = null;
-        Voice.Hush();
+        Quieten();
         Rest();
     }
 
@@ -809,7 +893,7 @@ internal sealed class DiAssistant : IDisposable
         board.Note(N("post_tokens") > 0 ? F("The conversation was compacted (summarised): {0} → {1} tokens of context.", Palette.Tokens(N("pre_tokens")), Palette.Tokens(N("post_tokens")))
             : T("The conversation was compacted (summarised) to make room."), icon: "✂");
         // (by itself, in the middle of an answer: nothing to say)
-        if (compacting) said = true;
+        if (compacting) summed = true;
     }
 
     private void Result(JsonElement e)
@@ -828,13 +912,14 @@ internal sealed class DiAssistant : IDisposable
         string answer = text.Length > 0 ? text.ToString() : Str(e, "result") ?? "";
         text.Clear();
         bool error = Obj(e, "is_error").ValueKind == JsonValueKind.True || (Str(e, "subtype") ?? "success") != "success";
-        if (stopping) { stopping = compacting = compactNext = false; board.Note(T("Stopped")); Rest(); return; }
+        if (stopping) { if (compacting && !summed) settings.Di.Compacted = false; stopping = compacting = compactNext = false; ShowCompact(); board.Note(T("Stopped")); Rest(); return; }
         if (compacting)
         {
             compacting = false;
-            if (said) Say(T("Compacted."), keep: false);
-            else { string why = Str(e, "result") is { Length: > 0 } w ? w : T("Compacting the conversation didn't work."); Fail(why); }
+            if (summed) Rest();
+            else { settings.Di.Compacted = false; string why = Str(e, "result") is { Length: > 0 } w ? w : T("Compacting the conversation didn't work."); Fail(why); }
             said = false;
+            ShowCompact();
             return;
         }
         if (error)
@@ -842,6 +927,7 @@ internal sealed class DiAssistant : IDisposable
             string why = Str(e, "result") is { Length: > 0 } r ? r : answer.Length > 0 ? answer : T("Something went wrong");
             Logging.Log.Here.Warn($"DI: {why}");
             compactNext = false;
+            ShowCompact();
             Fail(why);
             return;
         }
@@ -946,8 +1032,7 @@ internal sealed class DiAssistant : IDisposable
         // (you're talking again: what's on the whiteboard is enough)
         if (State is DiState.Listening or DiState.Hearing) return;
         if (words.Length == 0) { Rest(); return; }
-        Voice.Speak(settings, words, settings.Di.VoiceOn);
-        saysName = words.Contains("dais", StringComparison.OrdinalIgnoreCase);
+        Speak(words);
         saidAt = DateTime.UtcNow;
         if (settings.VoiceMuted || settings.Voice == Voice.Off) Rest(); else Set(DiState.Speaking);
     }
@@ -1007,7 +1092,7 @@ internal sealed class DiAssistant : IDisposable
         ear = null;
         listener?.Dispose();
         listener = null;
-        if (State == DiState.Speaking) Voice.Hush();
+        if (speaking) Voice.Hush();
         // (ending claude.exe can wait up to 1.5 s: not on the UI thread)
         if (agent is { } a) Task.Run(a.Dispose);
         agent = null;

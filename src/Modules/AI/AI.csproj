@@ -8,7 +8,7 @@
          Windows' speech recognizer does when Windows isn't in English (Dictation.cs) -->
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
     <PackageReference Include="System.Speech" Version="8.0.0" />
-    <!-- what listens for "Hey Daisy" and for the end of what's said (Listener.cs), unchanged: k2-fsa's keyword-spotting Zipformer
+    <!-- what listens for the wake word and for the end of what's said (Listener.cs), unchanged: k2-fsa's keyword-spotting Zipformer
          (sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01, Apache-2.0) and Silero VAD (MIT) -->
     <None Include="Listen\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -565,16 +565,18 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
 - **Click the flower** to talk (it opens wide and follows your voice). When you've stopped talking for 1.5 seconds, or at another
   click, what you said is asked, the answer is read out in a sentence or two, and all of it is on the whiteboard. Clicking while it
   speaks or works stops the voice and listens again. Listening for 2 minutes stops by itself, and nothing is sent.
-- **Or say "Hey Daisy"** (since 4.35.1m; off until it's ticked behind the gear), and go straight on or wait for the flower to open; also to answer
+- **Or say "Hey Daisy"** (since 4.35.1m; off until it's ticked behind the gear; or [words of your own](#the-wake-word)), and go straight on or wait for the flower to open; also to answer
   DI ("Hey Daisy, yes") or stop it. A small model on this PC listens for it while DI is open, and nothing is kept or sent. Once it hears it, the speech
   model checks that you said it; if not, DI stops listening at once (up to a few seconds later if the speech model wasn't loaded).
   Say nothing for 5 seconds and it stops too. Until the name is heard, others hear it. Loud talk right over it can hide it, and someone or a
   TV talking on near the microphone keeps DI listening: click to stop it.
+- **"Daisy, stop"** (since 4.35.1o), or only "stop", while it's talking: it's silent at once, and nothing else changes (the answer still goes on the whiteboard).
+  It's listened for whenever DI speaks, if the wake word is on. Over speakers its own voice can cover yours: headphones, or say it louder.
 - **The session** goes on, as a tab's does: tell it what you're doing and it keeps to that until you say otherwise, also after
   DI is closed and opened again. It uses the AI, Claude account and model of the session showing when you open it (one on another PC: this
   PC's Claude Code; another AI than last time starts a new session), in an empty folder of its own, with a light effort.
 - **Say, on its own:** "**new session**" (or "start a new session. Today we're…": the rest is asked in it), "**compact**",
-  "**stop**" or "never mind". **New Session** and **Compact** are on the whiteboard too.
+  "**stop**" or "never mind". **New Session** and **Compact** are on the whiteboard too; Compact isn't answered aloud, and stays gray until your next question.
 - **The clipboard:** ask for something on it ("put that on my clipboard", "copy just the address") and paste it: text, a
   table (tabs between the columns, so Excel fills its cells) or a picture. It needs no OK, happens only when you ask, and the
   whiteboard shows what went there (📋). It can't read what's on it: paste that in the whiteboard's box.
@@ -598,7 +600,7 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
   answering and speaking, amber asking you something, red and drooping when something went wrong, clear and still at rest.
 - **While the pointer is over it**, the button at the bottom left opens the whiteboard and the gear at the right sets its shortcuts, keys or
   controller buttons: **Talk / Mute** (one button for both), **Push to Talk**, **Push to Mute**, and **Show / Hide
-  Whiteboard**. They're in Settings → Shortcuts as well, and work only while DI is open. Under them: **Listen for "Hey Daisy"**, its
+  Whiteboard**. They're in Settings → Shortcuts as well, and work only while DI is open. Under them: **Listen for the Wake Word**, the **[Wake Word](#the-wake-word)**, its
   **Sensitivity** (Low: fewer false alarms), **Stop After a Pause** (Off: only a click or key stops it, but after "Hey Daisy" 1.5 seconds do) and
   **Listen After an Answer** (5 seconds for you to go on; only when you asked aloud and the voice is on), and **Voice Plays On**: Windows' default
   communications device to start with (headphones, often), the app's output, or any other device.
@@ -612,6 +614,14 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
 - **Speech** is understood on this PC, as [🎤](#sessions)'s is, by the same speech model (the whiteboard counts its download the
   first time), from Settings → General → Audio → Input; DI is told that names may be misheard. The voice is Settings → AI's;
   with 🔇 on, the answer only shows.
+
+### The wake word
+
+Since 4.35.1o any words of at least 4 letters (the gear → **Wake Word**, up to 40 characters); two or more, with a name in them, are the safest from other talk.
+Ordinary words and names work as typed. **Train…** is for one DI often misses, usually a name that isn't said as it's written: say it five times, and
+DI keeps how its two models write down what they hear (not the sound). In tests with computer voices "Hey Xanthe" was never heard as typed, and nearly always
+once trained. A cough or someone else talking doesn't count ("Once more"). Another wake word forgets the training. The name in it is also
+what goes before "stop".
 
 ## Your plan's usage
 
@@ -861,7 +871,8 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 | `Di/DiFlower.cs` | The crystal daisy, drawn and moved by what DI is doing |
 | `Di/DiBoard.cs` | The whiteboard: the conversation as a chat, pictures, copying, the box, its window |
 | `Ear.cs` | The microphone at 16 kHz: the app's input and Audio → Noise's, the louder used; its last seconds, its level |
-| `Listener.cs`, `Listen/` | "Hey Daisy", and hearing that you've stopped talking: a process of its own (`ListenTask`) and its models |
+| `WakeWord.cs`, `WakeTraining.cs` | The wake word: in the listening model's pieces, found in what was recognized, and learned from you saying it |
+| `Listener.cs`, `Listen/` | The wake word and "stop", and hearing that you've stopped talking: a process of its own (`ListenTask`) and its models |
 | `Dictation.cs` | Hold to talk (and DI): what `Ear` hears, recorded, then recognized by the speech model, or by Windows (System.Speech dictation) when it isn't in English |
 | `Quiet.cs` | The speakers (Windows' default playback device) muted while the app listens, the microphone kept from other programs, and put back |
 | `SpeechModel.cs` | The speech model: its download, and its process (`SpeechTask`, a second copy of the app, over a pipe), loaded when needed and ended when unused |

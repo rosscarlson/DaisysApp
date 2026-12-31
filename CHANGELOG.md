@@ -3,6 +3,14 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1o** (local)
+- **AI → DI: "Daisy, stop"** while it's talking (or just "stop") silences it at once, without the wake word. Only the voice stops: the answer
+  still goes on the whiteboard. It works while the wake word is on.
+- **The wake word is yours to pick** (the gear → **Wake Word**): "Computer", "Okay Jarvis"… **Train…** has you say it 5 times, for a name that isn't
+  said as it's written: DI learns how you say it.
+- **Compact** says nothing any more, and its button is gray from the click until your next question.
+- A short question said quickly in one go with the wake word is no longer dropped.
+
 **4.35.1n** (local)
 - **AI → DI and 🎤: friends no longer hear what you say to it.** Windows can't mute one program's recording, only the whole device, so
   muting Discord on DI's input was undone each time. Now the devices others record are muted whole, DI's input too when your voice comes

@@ -34,6 +34,7 @@ internal sealed class DiBoard
     private readonly StackPanel size = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0), Background = Brushes.Transparent };
     private readonly TextBlock sizeText = new() { FontSize = 12.5, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock planText = new() { FontSize = 12, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Button compact;
     private Window? window;
     private FrameworkElement? asked;
     private bool closed, shownOnce;
@@ -52,10 +53,11 @@ internal sealed class DiBoard
             b.Focusable = false;
             return b;
         }
+        compact = Tool("\uE73F", T("Compact"), T("Summarise the conversation so far to free up the context (/compact)"), () => Compact?.Invoke());
         var left = new StackPanel { Orientation = Orientation.Horizontal, Children =
         {
             Tool("\uE710", T("New Session"), T("Forget this conversation and start another (or say it)"), () => NewSession?.Invoke()),
-            Tool("\uE73F", T("Compact"), T("Summarise the conversation so far to free up the context (/compact)"), () => Compact?.Invoke()),
+            compact,
         } };
         var pin = Ui.Chip(T("On top"), settings.Di.BoardTopmost, T("Stay on top of other windows"));
         pin.Focusable = false;
@@ -114,6 +116,9 @@ internal sealed class DiBoard
 
     /// <summary>What it's doing, under the conversation.</summary>
     public string Status { set { if (status.Text != value) status.Text = value; } }
+
+    /// <summary>There's something to summarise.</summary>
+    public bool CanCompact { set => compact.IsEnabled = value; }
 
     /// <param name="full">How full its context is, 0–1: amber from 70%, red from 90%.</param>
     public void Size(string tokens, string plan, string tip, double full)

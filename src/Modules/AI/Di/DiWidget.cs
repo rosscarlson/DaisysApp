@@ -24,10 +24,14 @@ public sealed class DiSettings : IWidgetPlace
     public string? MuteKey { get; set; }
     public string? BoardKey { get; set; }
 
-    /// <summary>It listens for "Hey Daisy" while it's open (since 4.35.1m).</summary>
+    /// <summary>It listens for its wake word while it's open (since 4.35.1m).</summary>
     public bool Wake { get; set; }
     /// <summary>How easily it hears that: 0 (sure of it) or 1.</summary>
     public int Sensitivity { get; set; } = 1;
+    /// <summary>What wakes it (since 4.35.1o), and what the two models hear when you say it, once it's been learned (<see cref="WakeTraining"/>).</summary>
+    public string WakeWord { get; set; } = AI.WakeWord.Usual;
+    public List<string> WakePieces { get; set; } = new();
+    public List<string> WakeHeard { get; set; } = new();
     public const double UsualPause = 1.5;
     /// <summary>Silence that ends what you say, in seconds; 0: only a click or key does.</summary>
     public double Pause { get; set; } = UsualPause;
@@ -40,6 +44,9 @@ public sealed class DiSettings : IWidgetPlace
 
     /// <summary>The tokens in its session's context, as last seen.</summary>
     public long Context { get; set; }
+
+    /// <summary>Nothing was asked since it was compacted.</summary>
+    public bool Compacted { get; set; }
 
     /// <summary>The whiteboard's window: left, top, width, height.</summary>
     public double[]? BoardBounds { get; set; }
@@ -150,7 +157,8 @@ internal sealed class Di
         }
         var sensitivity = Ui.Choice(new[] { (T("Low"), 0), (T("Normal"), 1) }, d.Sensitivity, v => { d.Sensitivity = v; Changed(); });
         sensitivity.IsEnabled = d.Wake;
-        Row(T("Listen for “Hey Daisy”"), Box(d.Wake, T("While DI is open; the sound stays on this PC"), v => sensitivity.IsEnabled = d.Wake = v));
+        Row(T("Listen for the Wake Word"), Box(d.Wake, T("While DI is open; the sound stays on this PC"), v => sensitivity.IsEnabled = d.Wake = v));
+        Row(T("Wake Word"), WakeRow(Changed));
         Row(T("Sensitivity"), sensitivity);
         Row(T("Stop After a Pause"), Ui.Choice(new[] { (T("Off"), 0.0) }.Concat(new[] { 1, 1.5, 2, 3 }.Select(s => (F("{0} s", s), s))), d.Pause, v => { d.Pause = v; Changed(); }));
         Row(T("Listen After an Answer"), Box(d.FollowUp, T("For 5 seconds, when you asked aloud"), v => d.FollowUp = v));
@@ -159,6 +167,47 @@ internal sealed class Di
         if (places.All(p => p.Item2 != d.VoiceOn)) places.Add((F("{0} (not connected)", d.VoiceOnName), d.VoiceOn));
         Row(T("Voice Plays On"), Ui.Choice(places, d.VoiceOn, v => { (d.VoiceOn, d.VoiceOnName) = (v, places.First(p => p.Item2 == v).Item1); settings.Save(); }, 300));
         to.Children.Add(grid);
+    }
+
+    /// <summary>The wake word, and a button to teach DI how you say it.</summary>
+    private StackPanel WakeRow(Action changed)
+    {
+        var d = settings.Di;
+        var box = new TextBox { Text = d.WakeWord, Width = 170, MaxLength = 40, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(box, T("Wake Word"));
+        var state = Ui.Secondary();
+        state.Margin = new Thickness(10, 0, 0, 0);
+        state.VerticalAlignment = VerticalAlignment.Center;
+        void Show(string? wrong = null) => state.Text = wrong ?? (d.WakePieces.Count > 0 ? T("Trained") : "");
+        bool Keep()
+        {
+            if (box.Text.Trim() == d.WakeWord) { Show(); return true; }
+            if (WakeWord.Clean(box.Text) is not { } word) { Show(T("Too short")); return false; }
+            box.Text = word;
+            if (word == d.WakeWord) { Show(); return true; }
+            d.WakeWord = word;
+            d.WakePieces.Clear();
+            d.WakeHeard.Clear();
+            Logging.Log.Here.Info("DI: another wake word");
+            Show();
+            changed();
+            return true;
+        }
+        box.LostKeyboardFocus += (_, _) => Keep();
+        box.PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; Keep(); } };
+        // (the window closed with the cursor still in it)
+        box.Unloaded += (_, _) => Keep();
+        var train = Ui.Button(T("Train…"), () =>
+        {
+            if (!Keep()) return;
+            assistant?.Pause(true);
+            try { if (new WakeTraining(settings, box).Run()) changed(); }
+            finally { assistant?.Pause(false); }
+            Show();
+        }, T("Say it 5 times so DI learns how you say it. For a name it often misses."));
+        train.Margin = new Thickness(8, 0, 0, 0);
+        Show();
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { box, train, state } };
     }
 
     public void Close() => widget?.Close();
