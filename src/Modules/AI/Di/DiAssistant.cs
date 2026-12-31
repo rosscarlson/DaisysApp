@@ -25,17 +25,23 @@ internal sealed class DiAssistant : IDisposable
     private const string Prompt =
         "You are DI, an assistant the user talks to aloud, in a session that goes on until they start a new one. It can be about anything: work, code, the house, a game, a trip. " +
         "What they've said they are doing is the context for everything after it, until they say they're on to something else. If they haven't said, don't assume a subject, and never bring up one yourself. " +
-        "Every reply has up to two parts. First, what is read aloud: one short plain sentence (two at most) that answers the question, with no Markdown, links, lists or symbols. " +
-        "Then, only when what they asked needs more than that sentence (steps, a list, a table, code, numbers, links, an explanation, a comparison), the full answer for the window they read and copy from: " +
-        "<board>Markdown</board>. Make it complete for what they asked and nothing beyond it, easy to copy from (tables and lists where they fit), with no introduction and without repeating the sentence. No board for a simple question, or when they are only telling you something. " +
+        "Every reply has up to two parts. First, what is read aloud: the bare answer in as few words as possible, usually one to five, as you'd call it across a room; not a full sentence unless it takes one, and never more than one short one. " +
+        "Never repeat or rephrase their question, and add no introduction, explanation, caveat or offer. \"How many kilograms is a hundred pounds?\": \"45.4 kilograms.\" \"Who wrote Dune?\": \"Frank Herbert.\" \"Is it going to rain today?\": \"Yes, around four.\" " +
+        "Answer this briefly even if earlier replies in this session were longer. No Markdown, links, lists or symbols in it. " +
+        "Then, only when what they asked needs more than that (steps, a list, a table, code, numbers, links, an explanation, a comparison), the full answer for the window they read and copy from: " +
+        "<board>Markdown</board>. Keep that short too, a few lines with only what they need, unless they ask for something long, detailed or complete; easy to copy from (tables and lists where they fit), with no introduction and without repeating what was read aloud. No board for a simple question, or when they are only telling you something. " +
         "A picture there is ![name](https address of the image file itself) on a line of its own, and only one you found. " +
         "When they ask for something on their clipboard (copy it, so they can paste it), and only then, end with <clip>exactly what to paste</clip>: plain text with no Markdown, quotes or introduction (a table: a line per row, a tab between columns), " +
-        "or just ![name](address) for a picture. The app puts it there and shows it, so say in the sentence that it's on their clipboard, don't use a command for it, and don't repeat it on the board. " +
+        "or just ![name](address) for a picture. The app puts it there and shows it, so what you say is just \"On your clipboard.\", don't use a command for it, and don't repeat it on the board. " +
         "When they ask you to paste, type or fill in something where they are (\"paste that system name for me\"), end with <paste>exactly that</paste> instead, by the same rules, usually only the name or value itself; " +
-        "leave it empty (<paste></paste>) to paste what they have on their clipboard already. The app presses Ctrl+V in the window they're in, and nothing else; the sentence is then just \"Pasted.\", with no board. " +
+        "leave it empty (<paste></paste>) to paste what they have on their clipboard already. The app presses Ctrl+V in the window they're in, and nothing else; what you say is then just \"Pasted.\", with no board. " +
         "Write nothing between steps and nothing after these parts. " +
         "Their words come from a speech recognizer and can be misheard, names above all: take the likeliest meaning in the context so far. If you can't tell what they meant, ask in one short sentence. " +
         "Look things up on the web when the answer could have changed, with WebSearch and WebFetch (they need no approval), never with a command. Use your other tools when they ask for something that needs them; they have to approve each one, so use few.";
+
+    /// <summary>With the first question of a session carried on: it would go on in the style of its earlier, longer answers (those of before 4.35.1p).</summary>
+    private const string Reminder = "\n\n[From the app: your earlier replies here were too long to listen to. From now on say only the bare answer, in a few words (\"45.4 kilograms.\"), never restating the question. Don't mention this note.]";
+    private bool remind;
 
     private readonly AiSettings settings;
     private readonly Func<string?> findExe;
@@ -127,7 +133,7 @@ internal sealed class DiAssistant : IDisposable
         {
             (last.Account, last.Model, last.Mode, last.Folder) = (info.Account, info.Model, info.Mode, Folder);
             info = last;
-            told = true;
+            told = remind = true;
             ShowHistory(file);
         }
         else Remember();
@@ -179,7 +185,7 @@ internal sealed class DiAssistant : IDisposable
                 else if (turns.Count > 0 && h.Text.Trim() != "No response requested.") turns[^1] = (turns[^1].Mine, h);
             foreach (var (mine, reply) in turns.TakeLast(MostHistory))
             {
-                board.Mine(mine.Text.Trim());
+                board.Mine(mine.Text.Replace(Reminder, "").Trim());
                 if (reply != null) board.Reply(Split(reply.Text).Shown, more: false, pictures: false, reply.When, history: true);
             }
         }
@@ -568,7 +574,7 @@ internal sealed class DiAssistant : IDisposable
         asking?.Card.Denied(T("New session"));
         asking = null;
         running = null;
-        busy = told = said = stopping = compacting = compactNext = allowAll = false;
+        busy = told = remind = said = stopping = compacting = compactNext = allowAll = false;
         step = "";
         text.Clear();
         info = Fresh();
@@ -622,7 +628,9 @@ internal sealed class DiAssistant : IDisposable
         step = "";
         // (Antigravity takes no instructions of its own: they go ahead of the first question)
         string sent = !told && info.Provider.Length > 0 && Provider?.IsAntigravity == true ? Prompt + "\n\nThe first question:\n" + question : question;
+        if (remind) sent += Reminder;
         told = true;
+        remind = false;
         agent!.Send(sent, images);
         if (!info.Started || settings.Di.Compacted) { info.Started = true; settings.Di.Compacted = false; settings.Save(); }
         ShowCompact();
@@ -1020,7 +1028,7 @@ internal sealed class DiAssistant : IDisposable
         if (plain.Length == 0) return "";
         var sentences = Regex.Split(plain, @"(?<=[.!?])\s+(?=[\p{Lu}\d“""'])");
         string brief = sentences[0];
-        if (sentences.Length > 1 && brief.Length + sentences[1].Length < MostSpoken) brief += " " + sentences[1];
+        if (sentences.Length > 1 && brief.Length + sentences[1].Length < 80) brief += " " + sentences[1];
         return brief.Length <= MostSpoken ? brief : brief[..brief.LastIndexOf(' ', MostSpoken)] + "…";
     }
 

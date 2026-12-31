@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1p** (local)
+- **AI → DI says only the answer:** "45.4 kilograms", not your question back in a sentence. The whiteboard has more when it's needed, a few lines
+  unless you ask for a long answer.
+
 **4.35.1o** (local)
 - **AI → DI: "Daisy, stop"** while it's talking (or just "stop") silences it at once, without the wake word. Only the voice stops: the answer
   still goes on the whiteboard. It works while the wake word is on.

@@ -563,7 +563,7 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
 🗜 and Search) opens and closes it; it never opens by itself.
 
 - **Click the flower** to talk (it opens wide and follows your voice). When you've stopped talking for 1.5 seconds, or at another
-  click, what you said is asked, the answer is read out in a sentence or two, and all of it is on the whiteboard. Clicking while it
+  click, what you said is asked, the answer is read out in a few words ("45.4 kilograms"), and what needs more is on the whiteboard, short unless you ask for a long one. Clicking while it
   speaks or works stops the voice and listens again. Listening for 2 minutes stops by itself, and nothing is sent.
 - **Or say "Hey Daisy"** (since 4.35.1m; off until it's ticked behind the gear; or [words of your own](#the-wake-word)), and go straight on or wait for the flower to open; also to answer
   DI ("Hey Daisy, yes") or stop it. A small model on this PC listens for it while DI is open, and nothing is kept or sent. Once it hears it, the speech

@@ -2,6 +2,7 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.35.1p (DI says only the answer):** a few days of questions: too short anywhere, or creeping back to sentences in a long session?
 - **4.35.1o ("Daisy, stop"; own wake word; Compact):** GAMER11: a long answer in the headphones, then "Daisy, stop": how fast, and does it ever stop by itself;
   the same over the speakers. Gear → Wake Word: another one, untrained and after Train…; does it miss, or wake by other talk. Compact: gray until
   the next question, no voice. Checked with computer voices and a made-up microphone; not with a real voice.

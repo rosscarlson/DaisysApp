@@ -70,6 +70,8 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
   more spellings) ~85–100%; 0 false in 0.8 h. **`CreateStream(words)` adds the keywords file's own**: it's something nobody says, else the old
   name still wakes. While DI speaks (`speaking`), `NAME_STOP` acts at once, bare `STOP` only if Parakeet reads just that in the last 1.6 s. The user:
   only the voice stops; Compact isn't answered aloud. Harness `wake\h`: `words`, `learn`, `stop`; voices `cwtts.py` (sherpa-onnx 1.13.8 in `old`: 2.x can't).
+- **A few words aloud (4.35.1p; the user: "45.4", never the question restated; the text may be slightly longer):** the prompt's examples do it in a new session;
+  a carried-on one kept its old style until its first question got `Reminder` too. Check: `%TEMP%\da-di-probe\brief.py`.
 - **Private mic (4.35.1l; the user: friends shouldn't hear them talk to DI):** Core 0.81 `AppAudio.MicrophonePrivate` (Noise's gain to 0) and
   `MicrophoneHeard` → `Dictation.Feed` (16 kHz); the louder of it and the device's recording is recognized (DI's input is B3, after Noise).
   **4.35.1n: on Windows 11 a capture session's mute IS the device's** (every session and the endpoint, any device, shared or not: harness `quiet who`), so
