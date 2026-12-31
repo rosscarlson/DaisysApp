@@ -24,6 +24,16 @@ public sealed class DiSettings : IWidgetPlace
     public string? MuteKey { get; set; }
     public string? BoardKey { get; set; }
 
+    /// <summary>It listens for "Hey Daisy" while it's open (since 4.35.1m).</summary>
+    public bool Wake { get; set; }
+    /// <summary>How easily it hears that: 0 (sure of it) or 1.</summary>
+    public int Sensitivity { get; set; } = 1;
+    public const double UsualPause = 1.5;
+    /// <summary>Silence that ends what you say, in seconds; 0: only a click or key does.</summary>
+    public double Pause { get; set; } = UsualPause;
+    /// <summary>After an answer to something spoken, it listens a few seconds for more.</summary>
+    public bool FollowUp { get; set; }
+
     /// <summary>The whiteboard's window: left, top, width, height.</summary>
     public double[]? BoardBounds { get; set; }
     public bool BoardTopmost { get; set; } = true;
@@ -90,8 +100,9 @@ internal sealed class Di
         face.Whiteboard += () => board?.Open(activate: true);
         face.Settings += () =>
         {
-            var keys = new HotkeyWindow("DI", hotkeys, w);
-            keys.ShowDialog();
+            var window = new HotkeyWindow("DI", hotkeys, w);
+            AddListening(window.Extra);
+            window.ShowDialog();
         };
         w.Body = face;
         w.Closed += (_, _) => { if (widget == w) Closed(); };
@@ -100,6 +111,43 @@ internal sealed class Di
         w.Show();
         Logging.Log.Here.Info("DI opened");
         OpenChanged?.Invoke();
+    }
+
+    /// <summary>What it listens for by itself, under the shortcuts.</summary>
+    private void AddListening(StackPanel to)
+    {
+        var d = settings.Di;
+        void Changed() { settings.Save(); assistant?.SetListening(); }
+        var grid = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        void Row(string name, FrameworkElement what)
+        {
+            int row = grid.RowDefinitions.Count;
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var label = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 10) };
+            what.HorizontalAlignment = HorizontalAlignment.Left;
+            what.Margin = new Thickness(0, 0, 0, 10);
+            AutomationProperties.SetName(what, name);
+            Grid.SetRow(label, row);
+            Grid.SetRow(what, row);
+            Grid.SetColumn(what, 1);
+            grid.Children.Add(label);
+            grid.Children.Add(what);
+        }
+        CheckBox Box(bool on, string tip, Action<bool> set)
+        {
+            var box = new CheckBox { IsChecked = on, ToolTip = tip, VerticalAlignment = VerticalAlignment.Center };
+            Ui.OnToggle(box, v => { set(v); Changed(); });
+            return box;
+        }
+        var sensitivity = Ui.Choice(new[] { (T("Low"), 0), (T("Normal"), 1) }, d.Sensitivity, v => { d.Sensitivity = v; Changed(); });
+        sensitivity.IsEnabled = d.Wake;
+        Row(T("Listen for “Hey Daisy”"), Box(d.Wake, T("While DI is open; the sound stays on this PC"), v => sensitivity.IsEnabled = d.Wake = v));
+        Row(T("Sensitivity"), sensitivity);
+        Row(T("Stop After a Pause"), Ui.Choice(new[] { (T("Off"), 0.0) }.Concat(new[] { 1, 1.5, 2, 3 }.Select(s => (F("{0} s", s), s))), d.Pause, v => { d.Pause = v; Changed(); }));
+        Row(T("Listen After an Answer"), Box(d.FollowUp, T("For 5 seconds, when you asked aloud"), v => d.FollowUp = v));
+        to.Children.Add(grid);
     }
 
     public void Close() => widget?.Close();
@@ -182,7 +230,7 @@ internal sealed class DiFace : Grid
             b.Click += (_, _) => click();
             return b;
         }
-        gear = Small("\uE713", T("Shortcuts"), HorizontalAlignment.Right, () => Settings?.Invoke());
+        gear = Small("\uE713", T("Settings"), HorizontalAlignment.Right, () => Settings?.Invoke());
         board = Small("\uE8BD", T("Whiteboard"), HorizontalAlignment.Left, () => Whiteboard?.Invoke());
         Children.Add(glass);
         Children.Add(flower);

@@ -3,6 +3,13 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1m** (local)
+- **AI → DI: say "Hey Daisy"** instead of clicking, once **Listen for "Hey Daisy"** is on (the gear; off to start with), while DI is open.
+  Go straight on ("Hey Daisy, what's…") or wait for the flower to open. It's heard by a small model on this PC, checked by the
+  good one: if you didn't say it, DI stops listening within a second or so and sends nothing.
+- **DI stops listening by itself** when you've stopped talking for 1.5 seconds (**Stop After a Pause**: Off, or 1 to 3 seconds), so a click
+  is enough too. **Listen After an Answer** (off) gives you 5 seconds to go on without the name.
+
 **4.35.1l** (local)
 - **Audio → Noise: your voice no longer drops in and out while a game or music plays.** It now subtracts what the speakers play
   (left and right, each by its own way to the mic) instead of turning the mic down while it hears it. In tests with a game as

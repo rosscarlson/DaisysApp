@@ -218,13 +218,18 @@ public sealed class SpeechTask : IModuleTask
         return 0;
     }
 
-    private static OfflineRecognizer Open(string folder)
+    /// <summary>The module's own ONNX Runtime, loaded first: Windows has an older one in System32 that would be found by its name.</summary>
+    internal static void LoadNative()
     {
-        // the module's own ONNX Runtime, loaded first: Windows has an older one in System32 that would be found by its name
         string native = Path.Combine(Path.GetDirectoryName(typeof(SpeechTask).Assembly.Location)!, "runtimes", "win-x64", "native");
         NativeLibrary.Load(Path.Combine(native, "onnxruntime.dll"));
         nint api = NativeLibrary.Load(Path.Combine(native, "sherpa-onnx-c-api.dll"));
         NativeLibrary.SetDllImportResolver(typeof(OfflineRecognizer).Assembly, (name, _, _) => name.StartsWith("sherpa-onnx-c-api") ? api : 0);
+    }
+
+    private static OfflineRecognizer Open(string folder)
+    {
+        LoadNative();
         var c = new OfflineRecognizerConfig();
         c.FeatConfig.SampleRate = Rate;
         c.FeatConfig.FeatureDim = 80;

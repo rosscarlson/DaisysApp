@@ -562,9 +562,14 @@ Since 4.35.1c (`Di/`). **DI** ("Daisy's Intelligence") is a session you talk to,
 daisy on the desktop to click, answers read aloud, and a whiteboard with the whole conversation. The **🌼** button (between
 🗜 and Search) opens and closes it; it never opens by itself.
 
-- **Click the flower** to talk (it opens wide and follows your voice), and again to stop: what you said is asked, the answer
-  is read out in a sentence or two, and all of it is on the whiteboard. Clicking while it speaks or works stops the voice and
-  listens again. Listening for 2 minutes stops by itself, and nothing is sent.
+- **Click the flower** to talk (it opens wide and follows your voice). When you've stopped talking for 1.5 seconds, or at another
+  click, what you said is asked, the answer is read out in a sentence or two, and all of it is on the whiteboard. Clicking while it
+  speaks or works stops the voice and listens again. Listening for 2 minutes stops by itself, and nothing is sent.
+- **Or say "Hey Daisy"** (since 4.35.1m; off until it's ticked behind the gear), and go straight on or wait for the flower to open; also to answer
+  DI ("Hey Daisy, yes") or stop it. A small model on this PC listens for it while DI is open, and nothing is kept or sent. Once it hears it, the speech
+  model checks that you said it; if not, DI stops listening at once (up to a few seconds later if the speech model wasn't loaded).
+  Say nothing for 5 seconds and it stops too. Until the name is heard, others hear it. Loud talk right over it can hide it, and someone or a
+  TV talking on near the microphone keeps DI listening: click to stop it.
 - **The session** goes on, as a tab's does: tell it what you're doing and it keeps to that until you say otherwise, also after
   DI is closed and opened again. It uses the AI, Claude account and model of the session showing when you open it (one on another PC: this
   PC's Claude Code; another AI than last time starts a new session), in an empty folder of its own, with a light effort.
@@ -589,7 +594,9 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
   answering and speaking, amber asking you something, red and drooping when something went wrong, clear and still at rest.
 - **While the pointer is over it**, the button at the bottom left opens the whiteboard and the gear at the right sets its shortcuts, keys or
   controller buttons: **Talk / Mute** (one button for both), **Push to Talk**, **Push to Mute**, and **Show / Hide
-  Whiteboard**. They're in Settings → Shortcuts as well, and work only while DI is open.
+  Whiteboard**. They're in Settings → Shortcuts as well, and work only while DI is open. Under them: **Listen for "Hey Daisy"**, its
+  **Sensitivity** (Low: fewer false alarms), **Stop After a Pause** (Off: only a click or key stops it, but after "Hey Daisy" 1.5 seconds do) and
+  **Listen After an Answer** (5 seconds for you to go on; only when you asked aloud and the voice is on).
 - **The speakers are muted while it listens** (`Quiet.cs`; 🎤 too), so the microphone hears only you: Windows' default playback
   device, that one mute, back as it was when it stops. No other device or program is touched (since 4.35.1j), and it's left alone if
   Audio → Noise sends your microphone there. If the app ends in the middle, it's unmuted at the next start.
@@ -846,7 +853,9 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 | `Di/DiAssistant.cs` | DI's talk: listening, what's an order to DI itself (new session, compact, stop, yes, no), its session with the AI, what it's told, permissions, the answer split into what's said and what's shown |
 | `Di/DiFlower.cs` | The crystal daisy, drawn and moved by what DI is doing |
 | `Di/DiBoard.cs` | The whiteboard: the conversation as a chat, pictures, copying, the box, its window |
-| `Dictation.cs` | Hold to talk (and DI): the app's input recorded (Core's `AppAudio`), its level and name, then recognized by the speech model, or by Windows (System.Speech dictation) when it isn't in English |
+| `Ear.cs` | The microphone at 16 kHz: the app's input and Audio → Noise's, the louder used; its last seconds, its level |
+| `Listener.cs`, `Listen/` | "Hey Daisy", and hearing that you've stopped talking: a process of its own (`ListenTask`) and its models |
+| `Dictation.cs` | Hold to talk (and DI): what `Ear` hears, recorded, then recognized by the speech model, or by Windows (System.Speech dictation) when it isn't in English |
 | `Quiet.cs` | The speakers (Windows' default playback device) muted while the app listens, the microphone kept from other programs, and put back |
 | `SpeechModel.cs` | The speech model: its download, and its process (`SpeechTask`, a second copy of the app, over a pipe), loaded when needed and ended when unused |
 | `RequestLog.cs` | REQUESTS.md: each request sent appended by the app, under the day's date |

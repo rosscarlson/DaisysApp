@@ -59,6 +59,12 @@ Claude Code reads this file only when it works in this folder. Keep it under abo
   everything (misheard words). `Touched` (a tool but the web used): WebFetch asks and pictures aren't fetched, else an address could
   carry data out. `OrderIn` matches a whole utterance only. The widget is pre-sized (`Di.Place`), else Core makes it click-through.
   Harness `%TEMP%\da-di-probe\diharness` (each argument is something said; REOPEN).
+- **"Hey Daisy" and stopping by itself (4.35.1m):** sherpa-onnx's keyword spotter (any phrase, in BPE pieces: nothing trained) and Silero VAD in
+  `ListenTask`. Measured, keep: 10 paths, score 1.0, threshold 0.03, 11 spellings; a **fresh stream at each start of speech** with 0.5 s before
+  it (with 1.2 s of silence ahead it missed 28%). 97% of 68 computer-voice calls, 0 false in ~2 h of LibriSpeech; a "High" setting caught no more, 4× the
+  near-misses. The zh-en model: 75%. `Check` has Parakeet read the last 2 s ("Hey Daisy" every time when clean) and drops it if it's not there. Pipes hold
+  nothing: read and write side by side. The wrapper garbles ▁ in `KeywordsBuf` (a file is fine). Harness `%TEMP%\da-di-probe\wake`
+  (`h`: `listen`, `di`): **never on PLEX's real microphone** (a film in the room was asked to Claude): it picks a silent input.
 - **Private mic (4.35.1l; the user: friends shouldn't hear them talk to DI):** Core 0.81 `AppAudio.MicrophonePrivate` (Noise's gain to 0) and
   `MicrophoneHeard` → `Dictation.Feed` (16 kHz); the louder of it and the device's recording is recognized (DI's input is B3, after Noise).
   Others' capture sessions on the app's input muted too (ids in `Sounds`). Muting Voicemeeter's session muted the whole microphone: skipped,

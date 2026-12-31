@@ -51,6 +51,19 @@ internal sealed class DiAssistant : IDisposable
     private string problem = "", step = "";
     /// <summary>What it's asking you now: answered by its card's buttons, or aloud.</summary>
     private (ToolCard Card, Action<string> Aloud)? asking;
+
+    /// <summary>The microphone, open all the time while DI waits for its name, else only while you talk.</summary>
+    private Ear? ear;
+    private Listener? listener;
+    private readonly DispatcherTimer upkeep = new() { Interval = TimeSpan.FromSeconds(3) };
+    /// <summary>What this listening is: its number, whether the name started it (and it was heard again in the words), and whether DI started it itself.</summary>
+    private int listening;
+    private bool named, confirmed, unasked;
+    /// <summary>The last question was spoken; what's being read out has the name in it.</summary>
+    private bool byVoice, saysName;
+    private bool opening;
+    private DateTime openedAt;
+    private string deaf = "";
     /// <summary>The last tool allowed, until it's done.</summary>
     private ToolCard? running;
 
@@ -74,7 +87,8 @@ internal sealed class DiAssistant : IDisposable
                 DiState.Speaking => T("Speaking"),
                 DiState.Asking => T("Waiting for your answer"),
                 DiState.Error => problem,
-                _ => SpeechModel.Percent is { } p ? F("Getting the speech model: {0}%", p) : problem.Length > 0 ? problem : T("Ready"),
+                _ => SpeechModel.Percent is { } p ? F("Getting the speech model: {0}%", p) : problem.Length > 0 ? problem
+                    : !settings.Di.Wake ? T("Ready") : deaf.Length > 0 ? F("Can't listen: {0}", deaf) : T("Ready: say “Hey Daisy”"),
             };
             return State is DiState.Ready or DiState.Error or DiState.Speaking or DiState.Asking ? doing : doing + "  " + Palette.Time((DateTime.UtcNow - since).TotalSeconds);
         }
@@ -101,14 +115,16 @@ internal sealed class DiAssistant : IDisposable
             ShowHistory(file);
         }
         else Remember();
-        board.Written += (words, images) => Ask(words, images);
+        board.Written += (words, images) => { byVoice = false; Ask(words, images); };
         board.NewSession += () => NewSession("");
         board.Compact += Compact;
         timer.Tick += (_, _) => Tick();
+        upkeep.Tick += (_, _) => Upkeep();
         // (started now, so the first question doesn't wait for them)
         Ensure();
         SpeechModel.Changed += ModelChanged;
         if (SpeechModel.Fits) GetModel();
+        SetListening();
         board.Status = Status;
     }
 
@@ -174,7 +190,11 @@ internal sealed class DiAssistant : IDisposable
     }
 
     /// <summary>Starts listening (what's being said stops).</summary>
-    public void Talk()
+    public void Talk() => Talk(false, false);
+
+    /// <param name="named">"Hey Daisy" started it: it's in the sound already.</param>
+    /// <param name="unasked">DI started it, for an answer to what it said: if you don't, nothing happens.</param>
+    private void Talk(bool named, bool unasked)
     {
         if (disposed || dictation.Running || State == DiState.Hearing) return;
         // (still being fetched: the whiteboard says how far; one that failed starts again)
@@ -187,7 +207,21 @@ internal sealed class DiAssistant : IDisposable
             return;
         }
         Voice.Hush();
-        try { dictation.Start(); }
+        (this.named, this.unasked, confirmed) = (named, unasked, false);
+        int number = ++listening;
+        double pause = settings.Di.Pause;
+        try
+        {
+            // (from the name on: it takes a second or so to be recognized, and you may have gone straight on)
+            var hears = dictation.Start(ear, named ? 2.2 : 0);
+            if (listener != null)
+            {
+                if (hears != ear) hears.Heard += listener.Sound;
+                if (pause <= 0 && (named || unasked)) pause = DiSettings.UsualPause;
+                if (pause > 0) listener.Listen(number, pause, start: named || unasked ? 5 : 15, skip: named ? 0.5 : 0);
+                else listener.Off();
+            }
+        }
         catch (Exception ex)
         {
             Logging.Log.Here.Warn($"DI: listening: {ex.Message}");
@@ -195,17 +229,24 @@ internal sealed class DiAssistant : IDisposable
             return;
         }
         Set(DiState.Listening);
+        if (named) Check(number);
     }
 
     /// <summary>Stops listening: what was said is asked.</summary>
     public async void Mute() => await FinishAsync(send: true);
 
-    private async Task FinishAsync(bool send)
+    /// <param name="note">Why it isn't sent.</param>
+    /// <param name="ended">You've stopped talking already.</param>
+    private async Task FinishAsync(bool send, string note = "", bool ended = false)
     {
         if (!dictation.Running || State == DiState.Hearing) return;
         Set(DiState.Hearing);
         string heard = "";
-        try { heard = send ? await dictation.FinishAsync() : ""; }
+        try
+        {
+            if (send) heard = await dictation.FinishAsync(ended);
+            else dictation.Cancel();
+        }
         catch (Exception ex)
         {
             Logging.Log.Here.Warn($"DI: dictation: {ex}");
@@ -213,11 +254,145 @@ internal sealed class DiAssistant : IDisposable
             if (!disposed) Fail(F("Can't listen: {0}", ex.Message));
             return;
         }
-        finally { if (!send) dictation.Dispose(); }
+        finally { if (!disposed) Wait(); }
         if (disposed) return;
-        if (heard.Trim().Length > 0) { Heard(heard.Trim()); return; }
+        heard = heard.Trim();
+        if (named && heard.Length > 0)
+        {
+            if (AfterName(heard) is { } rest) heard = rest;
+            // (another language than the speech model's: Windows' recognizer may not know the name)
+            else if (!confirmed && SpeechModel.Fits) { NotNamed(); return; }
+            // only the name: now what you want
+            if (heard.Length == 0) { State = DiState.Ready; if (ended) Talk(named: false, unasked: true); else Rest(); return; }
+        }
+        if (heard.Length > 0) { byVoice = true; Heard(heard); return; }
         if (send && dictation.Silent) { Fail(F("No sound from {0}", dictation.Device)); return; }
-        Rest(send ? F("No words heard from {0}", dictation.Device) : T("Stopped listening: 2 minutes"));
+        Rest(send ? F("No words heard from {0}", dictation.Device) : note);
+    }
+
+    // ---------------------------------------------------------------- by itself: its name, and when you've stopped talking
+
+    /// <summary>What it listens for by itself, as it's set (at the start, and when that changes).</summary>
+    public void SetListening()
+    {
+        if (disposed) return;
+        var d = settings.Di;
+        if ((d.Wake || d.Pause > 0 || d.FollowUp) && listener == null)
+        {
+            var l = listener = new Listener();
+            l.Woke += () => ui.BeginInvoke(() => { if (listener == l) Named(); });
+            l.Done += (number, said) => ui.BeginInvoke(() => { if (listener == l) Ended(number, said); });
+            l.Failed += why => ui.BeginInvoke(() => { if (listener == l) { deaf = why; Tell(); } });
+        }
+        deaf = "";
+        openedAt = default;
+        if (d.Wake) upkeep.Start(); else upkeep.Stop();
+        Upkeep();
+        if (!dictation.Running) Wait();
+        Tell();
+    }
+
+    /// <summary>Nothing being said: it listens for its name, or for nothing.</summary>
+    private void Wait()
+    {
+        if (settings.Di.Wake) listener?.WaitForName(settings.Di.Sensitivity); else listener?.Off();
+    }
+
+    /// <summary>The microphone open while it waits for its name: again if it went away or another was picked, and let go of when it doesn't.</summary>
+    private async void Upkeep()
+    {
+        if (disposed || opening || dictation.Running) return;
+        if (ear is { } old && (!settings.Di.Wake || old.Stalled || old.Input != Shared.Audio.AppAudio.Settings.Input))
+        {
+            ear = null;
+            old.Dispose();
+            openedAt = default;
+        }
+        // (one that can't be opened: every half a minute)
+        if (ear != null || !settings.Di.Wake || DateTime.UtcNow - openedAt < TimeSpan.FromSeconds(30)) return;
+        opening = true;
+        openedAt = DateTime.UtcNow;
+        string was = deaf;
+        try
+        {
+            // (opening one can take a second)
+            var e = await Task.Run(() => new Ear());
+            if (disposed || !settings.Di.Wake) { e.Dispose(); return; }
+            e.Heard += part => listener?.Sound(part);
+            ear = e;
+            deaf = "";
+        }
+        catch (Exception ex)
+        {
+            if (deaf != ex.Message) Logging.Log.Here.Warn($"DI: listening for its name: {ex.Message}");
+            deaf = ex.Message;
+        }
+        finally { opening = false; }
+        if (deaf != was) Tell();
+    }
+
+    private void Named()
+    {
+        if (disposed || !settings.Di.Wake || dictation.Running || State == DiState.Hearing) return;
+        // (its own voice)
+        if (State == DiState.Speaking && saysName) return;
+        Logging.Log.Here.Info("DI: its name was heard");
+        Talk(named: true, unasked: false);
+    }
+
+    /// <summary>The good speech model asked whether the name was really said; if not, it stops listening at once.</summary>
+    private async void Check(int number)
+    {
+        if (!SpeechModel.Fits) return;
+        try
+        {
+            await Task.Delay(250); // (the end of the name)
+            if (number != listening) return;
+            bool said = AfterName(await dictation.SoFarAsync()) != null;
+            if (disposed || number != listening) return;
+            confirmed = said;
+            if (!said && dictation.Running && State == DiState.Listening) { dictation.Cancel(); Wait(); NotNamed(); }
+        }
+        catch (Exception ex) { Logging.Log.Here.Warn($"DI: checking its name: {ex.Message}"); } // (checked again in all that's said)
+    }
+
+    private void NotNamed()
+    {
+        Logging.Log.Here.Info("DI: that wasn't its name");
+        Rest();
+    }
+
+    /// <summary>You've stopped talking, or didn't start.</summary>
+    private void Ended(int number, bool said)
+    {
+        if (disposed || number != listening || !dictation.Running || State != DiState.Listening) return;
+        _ = FinishAsync(send: said || !named && !unasked, ended: true);
+    }
+
+    /// <summary>What was said after "Hey Daisy" (what came before isn't for DI); null if it isn't in it.</summary>
+    internal static string? AfterName(string heard)
+    {
+        const RegexOptions any = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        var m = Regex.Match(heard, @"\b(?:hey|hay|hi|okay|ok|a|he)[\s,.!]+(?:dais(?:y|ey|ie|ies|e)|daz[ey]y?|days[iy]e?)\b[\s,.!?;:\u2026-]*", any);
+        if (!m.Success) m = Regex.Match(heard, @"^\W*dais(?:y|ey|ie)\b[\s,.!?;:\u2026-]*", any);
+        if (!m.Success) return null;
+        string rest = heard[(m.Index + m.Length)..].Trim();
+        return rest.Length > 0 ? char.ToUpper(rest[0]) + rest[1..] : "";
+    }
+
+    /// <summary>Once what it said has been read out, it listens for what you say to it, if that's on and you're talking to it.</summary>
+    private void FollowUp()
+    {
+        if (settings.Di.FollowUp && byVoice && !busy | asking != null && !dictation.Running && State is DiState.Ready or DiState.Asking) Talk(named: false, unasked: true);
+    }
+
+    /// <summary>The same for a question it asks (which shows as such, not as speaking).</summary>
+    private async void FollowQuestion(ToolCard card)
+    {
+        if (!settings.Di.FollowUp || !byVoice || settings.VoiceMuted || settings.Voice == Voice.Off) return;
+        await Task.Delay(1500);
+        while (Voice.Talking && !disposed) await Task.Delay(100);
+        if (!disposed && asking?.Card == card) FollowUp();
     }
 
     // ---------------------------------------------------------------- what's said to DI itself
@@ -529,6 +704,7 @@ internal sealed class DiAssistant : IDisposable
         }
         Logging.Log.Here.Info($"DI: asks to use {tool}");
         board.Ask(card);
+        FollowQuestion(card);
         if (State is not (DiState.Listening or DiState.Hearing)) Set(DiState.Asking);
     }
 
@@ -663,6 +839,7 @@ internal sealed class DiAssistant : IDisposable
         if (State is DiState.Listening or DiState.Hearing) return;
         if (words.Length == 0) { Rest(); return; }
         Shell.Speech.Say?.Invoke(words);
+        saysName = words.Contains("dais", StringComparison.OrdinalIgnoreCase);
         saidAt = DateTime.UtcNow;
         if (settings.VoiceMuted || settings.Voice == Voice.Off) Rest(); else Set(DiState.Speaking);
     }
@@ -703,9 +880,9 @@ internal sealed class DiAssistant : IDisposable
 
     private void Tick()
     {
-        if (State == DiState.Listening && DateTime.UtcNow - since > LongestListen) { _ = FinishAsync(send: false); return; }
+        if (State == DiState.Listening && DateTime.UtcNow - since > LongestListen) { _ = FinishAsync(send: false, T("Stopped listening: 2 minutes")); return; }
         // (said: once the voice has started and stopped, or never started)
-        if (State == DiState.Speaking && !Voice.Talking && DateTime.UtcNow - saidAt > TimeSpan.FromSeconds(1.5)) { Rest(); return; }
+        if (State == DiState.Speaking && !Voice.Talking && DateTime.UtcNow - saidAt > TimeSpan.FromSeconds(1.5)) { Rest(); FollowUp(); return; }
         Tell();
     }
 
@@ -714,8 +891,13 @@ internal sealed class DiAssistant : IDisposable
         if (disposed) return;
         disposed = true;
         timer.Stop();
+        upkeep.Stop();
         SpeechModel.Changed -= ModelChanged;
         dictation.Dispose();
+        ear?.Dispose();
+        ear = null;
+        listener?.Dispose();
+        listener = null;
         if (State == DiState.Speaking) Voice.Hush();
         // (ending claude.exe can wait up to 1.5 s: not on the UI thread)
         if (agent is { } a) Task.Run(a.Dispose);
