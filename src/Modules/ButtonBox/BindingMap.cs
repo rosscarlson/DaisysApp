@@ -10,7 +10,11 @@ namespace DaisysApp.Applets.ButtonBox;
 /// else the other module's shortcut it's linked to, else what it sends ("J1 B5", a key); "—" for nothing.</summary>
 internal static class Binding
 {
-    public static string Short(J2KAction a) => a.Kind == ActionKind.Joystick ? F("J{0} B{1}", a.Joystick ?? 1, a.JoyButton) : BoxEngine.Describe(a);
+    public static string Short(J2KAction a, BoxProfile? p = null) =>
+        a.Kind == ActionKind.Joystick ? F("J{0} B{1}", a.Joystick ?? 1, a.JoyButton)
+        // (4.35.1q) a Show screen binding: the screen's name
+        : p != null && p.ScreenOf(a) is var s and >= 0 ? "▣ " + p.ScreenName(s)
+        : BoxEngine.Describe(a, p);
 
     public static string Text(BoxProfile p, BoxInput i)
     {
@@ -18,7 +22,7 @@ internal static class Binding
         if (p.LinkedName(i.Id) is { } linked) return "⇢ " + linked;
         bool has = p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty;
         if (has && !string.IsNullOrWhiteSpace(a!.Description)) return a.Description.Trim();
-        return has ? Short(a!) : "—";
+        return has ? Short(a!, p) : "—";
     }
 
     /// <summary>(4.34.0v) For the binding map: only its Description (or a linked shortcut's name), else "—".</summary>
@@ -26,6 +30,8 @@ internal static class Binding
     {
         if (p.LinkedName(i.Id) is { } linked) return linked;
         if (p.Inputs.TryGetValue(i.Id, out var a) && !a.IsEmpty && !string.IsNullOrWhiteSpace(a.Description)) return a.Description.Trim();
+        // (4.35.1q) a Show screen binding: the screen's name
+        if (p.ScreenOf(a) is var s and >= 0) return p.ScreenName(s);
         return "—";
     }
 

@@ -48,45 +48,6 @@ internal static class TouchPage
         return new Rect(gap + cell % cols * (w + gap), top + cell / cols * (h + gap), w, h);
     }
 
-    /// <summary>Page <paramref name="index"/> of a profile: one of its pages of buttons.</summary>
-    public static TouchPicture Buttons(BoxProfile p, int index)
-    {
-        var s = p.Screens[index];
-        var zones = new List<(char, string, Rect)>();
-        BitmapSource Draw(bool lit) => Render(d =>
-        {
-            Header(d, PageNames(p)[index]);
-            int cells = Math.Clamp(s.Columns, 1, 8) * Math.Clamp(s.Rows, 1, 6);
-            for (int c = 0; c < cells; c++)
-            {
-                var r = CellArea(s, c);
-                if (!s.Buttons.TryGetValue(c, out var b) || (string.IsNullOrWhiteSpace(b.Name) && b.Icon == null && b.Action is null or { IsEmpty: true }))
-                {
-                    d.DrawRoundedRectangle(Brush(Empty), null, r, 10, 10);
-                    continue;
-                }
-                if (!lit) zones.Add(('c', c.ToString(CultureInfo.InvariantCulture), r));
-                ButtonTile(d, r, b, lit);
-            }
-            Strip(d, PageNames(p), index, lit, lit ? null : zones);
-        });
-        return new TouchPicture(Draw(false), Draw(true), zones);
-    }
-
-    /// <summary>The pages' names (each page's own, or "Page 2"): at a page's top left and on the strip.</summary>
-    public static List<string> PageNames(BoxProfile p) => Enumerable.Range(0, BoxProfile.PageCount).Select(i => i < p.Screens.Count && !string.IsNullOrWhiteSpace(p.Screens[i].Name) ? p.Screens[i].Name.Trim() : F("Page {0}", i + 1)).ToList();
-
-    /// <summary>(4.33.0k) Push button b's page n: its own name, or "Page 2" (its first) / "Page 2.3" (its third).</summary>
-    public static string PageName(BoxProfile p, int b, int n)
-    {
-        if (n <= 0) return PageNames(p)[b];
-        var s = p.Page(b, n);
-        return !string.IsNullOrWhiteSpace(s.Name) ? s.Name.Trim() : DefaultName(b, n);
-    }
-
-    /// <summary>(4.33.0k) "Page 2", or "Page 2.3" for button 2's third page.</summary>
-    public static string DefaultName(int b, int n) => n <= 0 ? F("Page {0}", b + 1) : F("Page {0}.{1}", b + 1, n + 1);
-
     private static void ButtonTile(DrawingContext d, Rect r, TouchButton b, bool lit)
     {
         d.DrawRoundedRectangle(Brush(lit ? Acc : Tile), new Pen(Brush(lit ? Acc : Navy), 1.5), Inset(r, 0.75), 10, 10);

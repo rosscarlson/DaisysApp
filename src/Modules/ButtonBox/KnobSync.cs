@@ -16,7 +16,7 @@ namespace DaisysApp.Applets.ButtonBox;
 internal sealed class KnobSync : IDisposable
 {
     /// <summary>The firmware in the module's folder (<c>Firmware\knob.bin</c>, the ButtonBox repo's <c>firmware/knob</c>).</summary>
-    public const string BundledFirmware = "2.0";
+    public const string BundledFirmware = "2.1";
 
     private static readonly Logging.Logger log = Logging.Log.Here;
 
@@ -49,6 +49,10 @@ internal sealed class KnobSync : IDisposable
 
     /// <summary>A function's action to do (a press, or a click of a dial's turn).</summary>
     public event Action<J2KAction>? Run;
+
+    /// <summary>(firmware 2.1) A swipe across the knob's screen: 1 (left: the next of the box's screens) or -1 (right:
+    /// the one before), on the UI thread.</summary>
+    public event Action<int>? Swiped;
 
     public KnobSync(ButtonBoxSettings settings)
     {
@@ -188,6 +192,10 @@ internal sealed class KnobSync : IDisposable
             case "showing" when f.Length > 2 && int.TryParse(f[2], out int page):
                 var now = (f[1] == "1", page);
                 if (Showing != now) { Showing = now; ShowingChanged?.Invoke(); }
+                break;
+            case "swipe" when f.Length > 1:
+                log.Info($"Knob: swipe {f[1]}");
+                Swiped?.Invoke(f[1] == "left" ? 1 : -1);
                 break;
             case "fn" when i >= 0 && i < Functions.Count:
                 log.Info($"Knob: {Functions[i].Name}");
