@@ -588,7 +588,7 @@ them only in the pits: "—").
 ## The tracks it comes with
 
 Since 4.18.9 Forza Horizon 4, 5 and 6's tracks are the app's only (`Tracks.json`, Export's file from the developer's
-rig, built in; since 4.36.0 with FH6's Event Lab Yoshimura Circuit; since 4.25.0 the rig's starts and laps), the same on every PC. At each start a game's tracks are made the file's
+rig, built in; since 4.36.0 with FH6's Event Lab Yoshimura Circuit, since 4.36.1 its The Marathon; since 4.25.0 the rig's starts and laps), the same on every PC. At each start a game's tracks are made the file's
 (name, map, start, where its event is entered, type), each found by when it was found, then its name, then its start
 (within 1 m, or 50 m with a lap as long), its laps and races kept; one renamed, moved or deleted is put back; one the
 file hasn't got is taken off (its laps then "Unknown track"). A file track with no race yet keeps the start and lap

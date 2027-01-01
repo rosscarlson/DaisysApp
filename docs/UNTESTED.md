@@ -2,6 +2,7 @@
 
 The full list of what is waiting on the user to try or report, newest first, moved out of the root CLAUDE.md on 2026-10-26 (it isn't loaded by itself; read it when a release's follow-up comes up).
 
+- **4.36.1 (The Marathon, FH6):** race it after updating: Current Location says its name on the grid, its race is kept.
 - **4.36.0 (Yoshimura Circuit, FH6 Event Lab):** race it after updating: Current Location says its name on the grid, its laps and race are kept.
 - **4.35.1s (the webcam starts again):** GAMER11: Webcam on and shown in Discord, restart Daisy's App: it's back by itself, and Discord shows it. Checked on PLEX
   with the real camera filter loaded by another program and by ffmpeg, the app's side killed and stopped; not with Discord.

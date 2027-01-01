@@ -6,6 +6,8 @@ Read only when working in this folder. Current state and lessons; history is in 
 
 - FH6 Event Lab, by MISTERX74; grid (2553, 811, 8055), a 4.85 km lap, 3 laps. Start and road from the rig's race log
   `2026-12-31 20.55.59.csv` (lap 2); 21.24.01's road is the same. Nearest known road overlaps 17%.
+- 4.36.1 (same night): **The Marathon**, FH6's (FH5 has one of the same name): a 47 km sprint, grid (4731, 143, -6040),
+  from `2026-12-31 22.18.57.csv`; the height from `22.17.13.frames` (the log has none).
 - FH6 tracks still can't be added in the app (`TrackManager.Editable` is FH4 and FH5): each new Event Lab track needs a
   release. Its log is kept, so add it from there.
 

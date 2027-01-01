@@ -3,6 +3,10 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.36.1**
+- **SimEffects → Analysis (FH6):** **The Marathon** (a 47 km sprint) is one of the app's tracks: its races are recorded,
+  by name, from now on.
+
 **4.36.0**
 - **SimEffects → Analysis (FH6):** the Event Lab track **Yoshimura Circuit** (by MISTERX74) is one of the app's tracks:
   its races are recorded, by name, from now on (they were on "none of the app's tracks", so no lap was kept).
