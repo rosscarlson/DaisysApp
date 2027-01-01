@@ -208,6 +208,7 @@
   "Keep it for": "Keep it for",
   "Open the folder": "Open the folder",
   "About 350 KB an hour of play, as CSV files (one folder per game, a file a month) that open in Excel.": "About 350 KB an hour of play, as CSV files (one folder per game, a file a month) that open in Excel.",
+  "Video Recording": "Video Recording",
   "{0} fps": "{0} fps",
   "The same as what's recorded": "The same as what's recorded",
   "{0}p (scaled down to fit)": "{0}p (scaled down to fit)",
@@ -253,6 +254,7 @@
   "Record": "Record",
   "A monitor": "A monitor",
   "A region": "A region",
+  "App": "App",
   "Monitor": "Monitor",
   "Select…": "Select…",
   "Program": "Program",
@@ -271,7 +273,6 @@
   "Benchmarks…": "Benchmarks…",
   "Every benchmark: reports, and comparing runs": "Every benchmark: reports, and comparing runs",
   "The start / stop shortcut, and how long a run lasts": "The start / stop shortcut, and how long a run lasts",
-  "App": "App",
   "Display": "Display",
   "Almost there: sign out of Windows and back in (or restart), then click Try again. Windows only gives the permission to new sign-ins.": "Almost there: sign out of Windows and back in (or restart), then click Try again. Windows only gives the permission to new sign-ins.",
   "To count frames, Windows needs to let Daisy's App read its graphics events (the way PresentMon and the NVIDIA app's FrameView do). That takes administrator rights, or membership of the \"Performance Log Users\" group. Allow adds you to that group (Windows asks first), once; after that the app never needs to run as administrator.": "To count frames, Windows needs to let Daisy's App read its graphics events (the way PresentMon and the NVIDIA app's FrameView do). That takes administrator rights, or membership of the \"Performance Log Users\" group. Allow adds you to that group (Windows asks first), once; after that the app never needs to run as administrator.",
@@ -384,6 +385,7 @@
   "The sound couldn't start: {0}": "The sound couldn't start: {0}",
   "The area to show is too small (or off the screen).": "The area to show is too small (or off the screen).",
   "The virtual webcam is already in use by another copy of Daisy's App.": "The virtual webcam is already in use by another copy of Daisy's App.",
+  "The virtual webcam couldn't be created.": "The virtual webcam couldn't be created.",
   "{0}×{1}, {2} fps": "{0}×{1}, {2} fps",
   "The virtual webcam failed: {0}": "The virtual webcam failed: {0}",
   "The program shown on the virtual webcam closed.": "The program shown on the virtual webcam closed.",
@@ -496,6 +498,5 @@
   "Mini Mirror – adjust the region": "Mini Mirror – adjust the region",
   "Mini Mirror – confirm the region": "Mini Mirror – confirm the region",
   "Switch between rectangle and circle (R / C)": "Switch between rectangle and circle (R / C)",
-  "Confirm": "Confirm",
-  "Video Recording": "Video Recording"
+  "Confirm": "Confirm"
 }

@@ -165,6 +165,7 @@ internal sealed class VirtualCamera : IDisposable
         ID3D11Texture2D? target = null, staging = null;
         ID3D11RenderTargetView? targetView = null;
         IntPtr camera = IntPtr.Zero;
+        CameraTakeover? takeover = null;
         bool started = false;
         try
         {
@@ -177,11 +178,23 @@ internal sealed class VirtualCamera : IDisposable
             if (request.Cameras.Count > 0) cameras = new CameraOverlay(device, request.Cameras, request.CameraHidden);
 
             var (w, h) = Size(crop);
+            Softcam.Load();
+            for (int tries = 1; camera == IntPtr.Zero && takeover == null; tries++)
+            {
+                camera = Softcam.create(w, h, 0); // we pace the frames ourselves
+                if (camera != IntPtr.Zero) break;
+                // (a program that has the camera open keeps the last one there)
+                takeover = CameraTakeover.Open(out bool taken);
+                if (taken) throw new RecorderException(T("The virtual webcam is already in use by another copy of Daisy's App."));
+                if (takeover == null && tries >= 3) throw new RecorderException(T("The virtual webcam couldn't be created."));
+            }
+            if (takeover != null)
+            {
+                log.Info($"A program still has the last virtual webcam open: carrying on in it, {takeover.Width}x{takeover.Height} (wanted {w}x{h})");
+                (w, h) = (takeover.Width, takeover.Height);
+            }
             try { mutedFrame = MutedFrame.Render(w, h); }
             catch (Exception ex) { log.Warn("The muted picture couldn't be drawn; muted shows black", ex); mutedFrame = new byte[w * h * 3]; }
-            Softcam.Load();
-            camera = Softcam.create(w, h, 0); // we pace the frames ourselves
-            if (camera == IntPtr.Zero) throw new RecorderException(T("The virtual webcam is already in use by another copy of Daisy's App."));
             target = device.CreateTexture2D(new Texture2DDescription
             {
                 Width = (uint)w, Height = (uint)h, MipLevels = 1, ArraySize = 1, Format = Format.B8G8R8A8_UNorm,
@@ -198,7 +211,7 @@ internal sealed class VirtualCamera : IDisposable
             IsRunning = true;
             started = true;
             ready.Set();
-            Loop(request, monitor, recrop, crop, device, context, capture, converter, cameras, targetView, staging, camera, w, h);
+            Loop(request, monitor, recrop, crop, device, context, capture, converter, cameras, targetView, staging, camera, takeover, w, h);
         }
         catch (Exception ex)
         {
@@ -211,6 +224,7 @@ internal sealed class VirtualCamera : IDisposable
         {
             if (!started) ready.Set();
             if (camera != IntPtr.Zero) Softcam.delete(camera);
+            takeover?.Dispose();
             staging?.Dispose();
             targetView?.Dispose();
             target?.Dispose();
@@ -236,8 +250,14 @@ internal sealed class VirtualCamera : IDisposable
 
     private unsafe void Loop(RecordingRequest request, MonitorInfo monitor, Func<PixelRect> recrop, PixelRect crop,
         ID3D11Device device, ID3D11DeviceContext context, ScreenCapture capture,
-        FrameConverter converter, CameraOverlay? cameras, ID3D11RenderTargetView targetView, ID3D11Texture2D staging, IntPtr camera, int w, int h)
+        FrameConverter converter, CameraOverlay? cameras, ID3D11RenderTargetView targetView, ID3D11Texture2D staging, IntPtr camera, CameraTakeover? takeover, int w, int h)
     {
+        void Send(IntPtr picture)
+        {
+            if (takeover != null) { takeover.Send(picture); InUse = takeover.Connected; return; }
+            Softcam.send(camera, picture);
+            InUse = Softcam.connected(camera);
+        }
         var bgr = new byte[w * h * 3];
         long freq = Stopwatch.Frequency, t0 = Stopwatch.GetTimestamp();
         long frame = 0, nextFollow = 0, nextWhite = 0;
@@ -279,8 +299,7 @@ internal sealed class VirtualCamera : IDisposable
 
                 if (muted && mutedFrame is { } still && still.Length == w * h * 3)
                 {
-                    fixed (byte* p = still) Softcam.send(camera, (IntPtr)p);
-                    InUse = Softcam.connected(camera);
+                    fixed (byte* p = still) Send((IntPtr)p);
                 }
                 else if (converter.HasSource)
                 {
@@ -306,8 +325,7 @@ internal sealed class VirtualCamera : IDisposable
                                 }
                         }
                         finally { context.Unmap(staging, 0); }
-                        fixed (byte* p = bgr) Softcam.send(camera, (IntPtr)p);
-                        InUse = Softcam.connected(camera);
+                        fixed (byte* p = bgr) Send((IntPtr)p);
                     }
                 }
                 frame++;

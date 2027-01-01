@@ -3,6 +3,11 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1s** (local)
+- **Video → Webcam starts again** when Discord or a browser still has the last one open. It said "already in use by another copy of Daisy's App"
+  with no other copy there, mostly after the app had restarted for an update, until that program was closed. Now it carries on in the same
+  camera, and says so only when another copy really is sending.
+
 **4.35.1r** (local)
 - **AI → DI: end a request with "reply silently"** and it says nothing: the answer is on the whiteboard, the clipboard or pasted, as you asked.
 

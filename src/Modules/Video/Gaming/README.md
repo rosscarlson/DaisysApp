@@ -114,6 +114,9 @@ Since 3.7.0, the tray menu's **Recording → Start the virtual webcam** and its 
 **After a restart:** a virtual webcam that was running when the app closed (or restarted, or updated) starts again by
 itself, without sound (since 3.7.0). Stopping it by hand, or it failing, means it stays off next time.
 
+**Still open in another program:** if Discord or a browser kept the last webcam open when it ended, it carries on in that one, in the size it had
+(another shape is stretched to it) until that program lets go of it. (Since 4.35.1s.)
+
 **In the title bar:** while the virtual webcam runs, a green **Webcam** bubble shows after the app's name and version;
 red, **Webcam muted**, while it's muted, and **Webcam: screen only** with the cameras off. Untick **Show Webcam in the
 title bar while it's running** in the shortcuts window (below) to leave it out.
@@ -321,6 +324,7 @@ This folder is the **Overlay** and **Recording** sub-tabs (one service, two page
 | `WindowCapture.cs` | Record overlays off: one window's own picture (Windows.Graphics.Capture, through its COM interfaces), put where it is on a monitor-sized picture |
 | `Recorder.cs`, `FrameConverter.cs`, `Encoders.cs`, `AudioTrack.cs`, `RecordingImpact.cs` | Recording: desktop duplication, the GPU's crop / scale / pointer / cameras, Media Foundation's encoders, the sound tracks, what a recording costs |
 | `CameraFeed.cs`, `CameraOverlay.cs`, `CameraPlacement.cs`, `CameraLayoutWindow.cs` | Webcams over the picture, and placing them |
+| `CameraTakeover.cs` | The virtual webcam carried on in the one another program still has open |
 | `VirtualCamera.cs`, `WebcamStartWindow.cs`, `MutedFrame.cs`, `AudioRelay.cs` | The virtual webcam (softcam), its start window, its muted picture, and its sound to a virtual cable |
 | `OutputAspect.cs`, `RegionSelector.cs`, `Native.cs` | The picture's shape, choosing a region, monitors and windows |
 | `Benchmark.cs`, `BenchmarksWindow.cs`, `BenchmarkSettingsWindow.cs` | Benchmarks and their reports |

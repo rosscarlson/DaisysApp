@@ -4,6 +4,8 @@ Past work on this part of Daisy's App (Claude Code reads this file only when it 
 
 ## Latest
 
+- **4.35.1s:** "already in use by another copy" with no copy: softcam's `scCreateCamera` fails while its shared memory exists, and a program that only *loaded* the filter (Discord)
+  keeps it. `CameraTakeover` carries on in it if its heartbeat is still for 0.6 s (the size stays: receivers sized their buffers by it). Harness `%TEMP%\da-cam` (`t.sh`, `t6.sh`).
 - **4.27.2 (asked 2026-12-01: Record overlays off also hid them from Discord's stream; keep them for Discord, out of
   the file only):** 4.21.11's `WDA_EXCLUDEFROMCAPTURE` dropped (`ScreenRecordings.UpdateOverlays` never hides now;
   `KeepOut`'s own Hide-from-capture still works). `WindowCapture.cs`: Windows.Graphics.Capture by raw COM vtables (no
