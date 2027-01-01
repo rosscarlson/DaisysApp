@@ -139,7 +139,9 @@ internal sealed class KnobLink : IDisposable
                         heard = Environment.TickCount64;
                         if (line is "pick" or "fn" or "turn" or "home" || line.StartsWith("pick ") || line.StartsWith("fn ") || line.StartsWith("turn ")
                             // (4.34.0zg) firmware 2.0's page turned to (4.34.0zf missed it here)
-                            || line.StartsWith("showing "))
+                            || line.StartsWith("showing ")
+                            // (firmware 2.1) a swipe across the screen: the box's screens stepped
+                            || line.StartsWith("swipe "))
                             Post(() => Received?.Invoke(line));
                     }
                     if (!wire.Open) throw new IOException("closed");

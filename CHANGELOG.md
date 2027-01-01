@@ -3,6 +3,14 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1q** (local)
+- **Gaming → ButtonBox: the screens are one list**, in your order (click the screen on the face: **Screens**; drag to move,
+  **+** to add). **Next screen** / **Previous screen** go through it, after the last the first.
+- **The 4 push buttons are ordinary inputs:** any binding. **Show screen** (the ButtonBox choice, then the screen) jumps to one;
+  pressed again, the next. Your buttons' pages were put in the list in order and each button set to show its first, so they
+  work as before.
+- **Swipe left / right on the round knob's screen** for the next / previous screen (knob firmware 2.1: gear → Knob → Download).
+
 **4.35.1p** (local)
 - **AI → DI says only the answer:** "45.4 kilograms", not your question back in a sentence. The whiteboard has more when it's needed, a few lines
   unless you ask for a long answer.

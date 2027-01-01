@@ -23,9 +23,13 @@ Read only when working in this folder. Keep it short.
   (navy outline or the state's colour), lit `Lit` (dark tint + outline), never solid fills; thin bars on `Track`; cyan
   spaced capitals for labels, white figures, grey secondary. Check with `%TEMP%\bbtest\render2` (`dotnet run [-- ids]`,
   → `sheet.png`; loads the dll and Core from DaisysDev, copy the built ones there).
-- **Pages:** `BoxProfile.MorePages[b]` after `Screens[b]`; a push button steps its pages and wraps (4.34.0zb), twice
-  within 400 ms → first. `ButtonBoxSettings.ShownPages` remembers each profile's page (TouchSync Restore/Remember).
-  The System profile is ordinary since 4.34.0p (still: no joystick, no knob functions, can't be deleted).
+- **Screens (4.35.1q):** one list `BoxProfile.Pages` (each `TouchScreen.Id`); old `Screens`/`MorePages` moved in once by
+  `Normalize` → `MovePages` (empty ones dropped; Button b → `:show:<id>` of its first). Push buttons are ordinary
+  inputs; `BoxEngine.IsScreenCommand` (`:show:`, `:nextpage`, `:prevpage`) runs always (tab in front, off, checking
+  page). `TouchSync.Jump` (pressed again → next; twice <400 ms → its own), `Step` (Next/Previous, knob swipe: firmware
+  2.1 `swipe left|right` → `KnobSync.Swiped`). The box gets everything in picture 0 (`tshow 0`). BindingWindow's
+  `commandTargets` gives Show screen its screen list. `ShownPages[profile] = {index, -1}`. Tried in DaisysDev (migration
+  of old profiles, list, binding window); not on the box/knob. The System profile is ordinary since 4.34.0p.
 - **Links per profile (4.34.0w–y):** values "ButtonBox Knob1Right @Profile" (Core 0.79 `BoxInputs`: `Profile` set by
   `BoxEngine`, `LinksOf(input, profile)`, `Unlink`, `RenameProfile`/`DropProfile`). `BoxProfile.LinkNames` (pencil).
 - **Binding map:** desktop `BindingMapWidget` (Descriptions only) shows while a profile with `BoxProfile.MapOn`

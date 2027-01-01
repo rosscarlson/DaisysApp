@@ -5,8 +5,9 @@ namespace DaisysApp.Applets.ButtonBox;
 /// <summary>
 /// Keeps the box's screen as the profile in use is: its pages of widgets, live (since 4.33.0a, <see cref="Live"/>: only
 /// the page showing is drawn; every profile's, the System one's too since 4.34.0p, its pages of inputs now widgets). A
-/// profile coming into use shows the page it showed last (4.34.0z: kept in settings.ShownPages); a push button under the screen its page (Button 2: page 2), as do
-/// <see cref="Step"/> (Next / Previous page). On the UI thread.
+/// profile coming into use shows the screen it showed last (4.34.0z: kept in settings.ShownPages). Since 4.35.1q the
+/// screens are one list (<see cref="BoxProfile.Pages"/>): a Show screen binding jumps to one (<see cref="Jump"/>), Next /
+/// Previous screen and a swipe on the round knob step from there (<see cref="Step"/>). On the UI thread.
 /// </summary>
 internal sealed class TouchSync
 {
@@ -19,16 +20,13 @@ internal sealed class TouchSync
     private int sentCount = -1, sentFor = -1, sentShown = -1;
     private string? shownFor;
 
-    /// <summary>The page showing on the box (as far as it's known): its push button (0–3).</summary>
+    /// <summary>The screen showing on the box (as far as it's known): its place in the profile's list.</summary>
     public int Shown { get; private set; }
 
-    /// <summary>(4.33.0k) Which of that button's pages (0: its first). The box keeps one picture per button: another of
-    /// its pages is drawn over it.</summary>
-    public int Sub { get; private set; }
-
-    // (4.33.0k) the last push button pressed and when: pressed twice within this, its first page
-    private int lastPage = -1;
-    private long lastPageAt;
+    // (4.35.1q) the Show screen binding used last and when, if nothing's moved the screen since: pressed again, the next
+    // screen (as a push button's next page did); twice within DoublePressMs, its own again
+    private string? jumpedTo;
+    private long jumpedAt;
     private const int DoublePressMs = 400;
 
     /// <summary>A button's action to do.</summary>
@@ -57,8 +55,8 @@ internal sealed class TouchSync
         Live = new LiveScreen(link);
         link.Changed += Push;
         link.Line += Received;
-        // the push buttons under the screen: their pages; on the System profile's switches' and knobs' pages, knob 8
-        // pressed inverts the switch or knob used last (from the link's thread)
+        // on a switches' or knobs' checking page, knob 8 pressed inverts the switch or knob used last (from the link's
+        // thread)
         link.Input += (id, down) =>
         {
             if (!down) { Live.Poke(); return; }
@@ -80,22 +78,6 @@ internal sealed class TouchSync
     private void Pressed(string id)
     {
         if (inUse == null) return;
-        if (id.Length == 7 && id.StartsWith("Button", StringComparison.Ordinal) && id[6] is >= '1' and <= '4')
-        {
-            int page = id[6] - '1';
-            if (page >= Count) return;
-            // (4.33.0k) pressed again: its next page (if there is one); twice quickly: its first
-            long now = Environment.TickCount64;
-            int sub = 0;
-            if (page == Shown)
-                // (4.34.0zb) after its last page: its first again
-                sub = page == lastPage && now - lastPageAt < DoublePressMs ? 0 : (Sub + 1) % Math.Max(1, inUse.PagesOf(page).Count);
-            lastPage = page;
-            lastPageAt = now;
-            Show(page, sub);
-            ShownChanged?.Invoke();
-            return;
-        }
         Describe(id);
         if (!Checking) return;
         // (4.34.0p) a Switches or Knobs widget showing: knob 8's press inverts the switch or knob used last
@@ -131,7 +113,7 @@ internal sealed class TouchSync
             return;
         }
         if (Checking) return;
-        if (BoxEngine.IsPageButton(id) || !inUse.Inputs.TryGetValue(id, out var a) || a.IsEmpty) return;
+        if (!inUse.Inputs.TryGetValue(id, out var a) || a.IsEmpty) return;
         // a box command: said once it's done (Commanded), with the brightness it left
         if (a.Kind == ActionKind.Profile && a.Profile is { Length: > 0 } c && c[0] == ':') return;
         Live.Say(a.Description);
@@ -163,8 +145,11 @@ internal sealed class TouchSync
 
     private readonly SynchronizationContext? ui = SynchronizationContext.Current;
 
-    /// <summary>4 pages (4 push buttons).</summary>
+    /// <summary>The box's 4 pictures (DA draws the screen showing into the first).</summary>
     private int Count => inUse == null ? 0 : BoxProfile.PageCount;
+
+    /// <summary>(4.35.1q) The profile in use's screens.</summary>
+    private int Screens => inUse?.Normalize().Pages.Count ?? 0;
 
     /// <summary>The profiles, the one in use, or what's on a page changed.</summary>
     public void Update(IEnumerable<BoxProfile> profiles)
@@ -173,33 +158,51 @@ internal sealed class TouchSync
         Push();
     }
 
-    /// <summary>Shows push button i's page n on the box (the one being changed in the tab).</summary>
-    public void Show(int i, int n = 0)
+    /// <summary>Shows screen i on the box (the one being changed in the tab, or moved to).</summary>
+    public void Show(int i)
     {
-        if (i < 0 || i >= Count) return;
+        if (i < 0 || i >= Screens) return;
+        if (i != Shown) jumpedTo = null;
         Shown = i;
-        Sub = Math.Max(0, n);
-        if (link.Port != null && sentShown != i) { link.Send(new[] { $"tshow {i}" }); sentShown = i; }
+        if (link.Port != null && sentShown != 0) { link.Send(new[] { "tshow 0" }); sentShown = 0; }
         SetLive();
         Remember();
+    }
+
+    /// <summary>(4.35.1q) A Show screen binding: that screen (by its id); pressed again, the next one; twice quickly, its
+    /// own again.</summary>
+    public void Jump(string id)
+    {
+        if (inUse == null) return;
+        int i = inUse.Normalize().Pages.FindIndex(s => s.Id == id);
+        if (i < 0) return;
+        long now = Environment.TickCount64;
+        bool again = jumpedTo == id && now - jumpedAt >= DoublePressMs;
+        if (again) i = (Shown + 1) % Screens;
+        Show(i);
+        jumpedTo = id;
+        jumpedAt = now;
+        log.Debug(() => $"Touchscreen: screen {Shown + 1}");
+        ShownChanged?.Invoke();
     }
 
     /// <summary>(4.34.0z) The page the profile in use showed last (its first if none, or it's gone).</summary>
     private void Restore()
     {
-        Shown = Sub = 0;
-        if (inUse == null || !settings.ShownPages.TryGetValue(inUse.Name, out var at) || at is not { Length: 2 }) return;
-        if (at[0] < 0 || at[0] >= BoxProfile.PageCount) return;
+        Shown = 0;
+        jumpedTo = null;
+        // (4.35.1q: its place in the list; before, a push button and its page)
+        if (inUse == null || !settings.ShownPages.TryGetValue(inUse.Name, out var at) || at is not { Length: > 0 }) return;
+        if (at[0] < 0 || at[0] >= Screens) return;
         Shown = at[0];
-        Sub = Math.Clamp(at[1], 0, inUse.PagesOf(at[0]).Count - 1);
     }
 
     /// <summary>(4.34.0z) Keeps the page showing as the profile in use's (saved when it changed).</summary>
     private void Remember()
     {
         if (inUse == null) return;
-        if (settings.ShownPages.TryGetValue(inUse.Name, out var at) && at is { Length: 2 } && at[0] == Shown && at[1] == Sub) return;
-        settings.ShownPages[inUse.Name] = new[] { Shown, Sub };
+        if (settings.ShownPages.TryGetValue(inUse.Name, out var at) && at is { Length: 2 } && at[0] == Shown && at[1] == -1) return;
+        settings.ShownPages[inUse.Name] = new[] { Shown, -1 };
         try { settings.Save(); }
         catch (Exception ex) { Logging.ErrorLog.Write("ButtonBox", ex); }
     }
@@ -221,14 +224,13 @@ internal sealed class TouchSync
         if (inUse is { } p)
         {
             p.Normalize();
-            int i = Math.Clamp(Shown, 0, p.Screens.Count - 1);
-            Sub = Math.Clamp(Sub, 0, p.PagesOf(i).Count - 1);
-            var page = p.Page(i, Sub);
+            int i = Shown = Math.Clamp(Shown, 0, p.Pages.Count - 1);
+            var page = p.Pages[i];
             checks = page.Widgets.Select(w => w.Kind).Where(k => BoxInputsWidget.Ids.Contains(k)).Distinct().ToArray();
             // (4.34.0zd) with each input's words for the Bindings widget ("§Knob1Left": its Description or link's)
             var names = new Dictionary<string, string>(p.Names);
             foreach (var input in BoxLayout.Inputs) names[DisplayKey + input.Id] = Binding.Display(p, input);
-            Live.Set(page, i, TouchPage.PageName(p, i, Sub), names);
+            Live.Set(page, 0, p.ScreenName(i), names);
         }
         else { checks = Array.Empty<string>(); Live.Set(null, 0); }
         // what turns the brightness: the first input set to Screen brighter, in the profile (or System's Tools page)
@@ -239,15 +241,13 @@ internal sealed class TouchSync
         if (checking != Checking) { checking = Checking; CheckingChanged?.Invoke(Checking); }
     }
 
-    /// <summary>The next (1) or previous (-1) page (every button's pages in turn, 4.33.0k), round from the last to the first.</summary>
+    /// <summary>The next (1) or previous (-1) screen in the list, round from the last to the first: Next / Previous
+    /// screen, and a swipe across the round knob (4.35.1q).</summary>
     public void Step(int by)
     {
-        if (inUse == null) return;
-        var all = Enumerable.Range(0, Count).SelectMany(b => Enumerable.Range(0, inUse.PagesOf(b).Count).Select(n => (b, n))).ToList();
-        if (all.Count < 2) return;
-        int at = Math.Max(0, all.IndexOf((Shown, Sub)));
-        var (pb, pn) = all[((at + by) % all.Count + all.Count) % all.Count];
-        Show(pb, pn);
+        int n = Screens;
+        if (n < 2) return;
+        Show(((Shown + by) % n + n) % n);
         ShownChanged?.Invoke();
     }
 
@@ -275,8 +275,8 @@ internal sealed class TouchSync
         }
         // a profile coming into use (or a new connection): the page it showed last (4.34.0z; its first before)
         if (shownFor != inUse.Name) { shownFor = inUse.Name; Restore(); }
-        if (Shown >= Count) Shown = Sub = 0;
-        if (sentShown != Shown) { link.Send(new[] { $"tshow {Shown}" }); sentShown = Shown; }
+        if (Shown >= Screens) Shown = 0;
+        if (sentShown != 0) { link.Send(new[] { "tshow 0" }); sentShown = 0; }
         SetLive();
     }
 
@@ -295,15 +295,8 @@ internal sealed class TouchSync
             }
             if (ui != null) ui.Post(_ => Set(), null); else Set();
         }
-        else if (f[0] == "tpage" && f.Length > 1 && int.TryParse(f[1], out int page))
-        {
-            Shown = sentShown = page;
-            Sub = 0;
-            Remember();
-            ShownChanged?.Invoke();
-        }
-        else if (f[0] == "tap" && f.Length > 2 && int.TryParse(f[1], out int pg) && int.TryParse(f[2], out int cell)
-            && inUse is { IsSystem: false } && pg >= 0 && pg < inUse.Screens.Count && inUse.Screens[pg].Buttons.TryGetValue(cell, out var b))
+        else if (f[0] == "tap" && f.Length > 2 && int.TryParse(f[2], out int cell)
+            && inUse is { IsSystem: false } && Shown < inUse.Pages.Count && inUse.Pages[Shown].Buttons.TryGetValue(cell, out var b))
         {
             log.Info($"Touchscreen: {b.Name}");
             if (b.Action is { IsEmpty: false } a) Run?.Invoke(a);

@@ -53,8 +53,12 @@ public sealed class BindingWindow : Window
     /// <param name="commands">The device's own commands, offered beside switching profile under its choice (a "Does"
     /// list: Select profile, then these); one picked is kept as the action's Profile (its Value, which no profile's name
     /// can be).</param>
+    /// <param name="commandTargets">Commands that need one of a list picked too (the button box's Show screen: which
+    /// screen): by the command's Value, the row's label and the items; one picked is kept as the command's Value + the
+    /// item's Value.</param>
     public BindingWindow(string title, J2KAction? action, IEnumerable<string> profileNames, (string Choice, string Label, string Hint)? switchTexts = null, int joysticks = 0,
-        IReadOnlyList<(string Value, string Label)>? commands = null)
+        IReadOnlyList<(string Value, string Label)>? commands = null,
+        IReadOnlyDictionary<string, (string Label, IReadOnlyList<(string Value, string Label)> Items)>? commandTargets = null)
     {
         a = action?.Clone() ?? new J2KAction();
         Title = title;
@@ -193,7 +197,9 @@ public sealed class BindingWindow : Window
         // profile
         var profile = new ComboBox { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var n in profileNames) profile.Items.Add(n);
-        int command = commands?.ToList().FindIndex(c => c.Value == a.Profile) ?? -1;
+        bool Targeted(string value) => commandTargets?.ContainsKey(value) == true;
+        int command = commands?.ToList().FindIndex(c => c.Value == a.Profile
+            || Targeted(c.Value) && a.Profile?.StartsWith(c.Value, StringComparison.Ordinal) == true) ?? -1;
         profile.SelectedItem = command >= 0 ? null : a.Profile;
         if (profile.SelectedIndex < 0 && profile.Items.Count > 0) profile.SelectedIndex = 0;
         var profileRow = Row(switchTexts?.Label ?? T("Switch to"), profile);
@@ -206,15 +212,51 @@ public sealed class BindingWindow : Window
             does.Items.Add(T("Select profile"));
             foreach (var c in commands) does.Items.Add(c.Label);
             does.SelectedIndex = command + 1;
+            // (a command that needs one of a list: that list, under it)
+            var target = new ComboBox { MinWidth = 220, HorizontalAlignment = HorizontalAlignment.Left };
+            var targetLabel = new TextBlock { Width = 130, VerticalAlignment = VerticalAlignment.Center };
+            var targetRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            DockPanel.SetDock(targetLabel, Dock.Left);
+            targetRow.Children.Add(targetLabel);
+            targetRow.Children.Add(target);
+            IReadOnlyList<(string Value, string Label)> targets = Array.Empty<(string, string)>();
+            string? filledFor = null;
+            string? kept = command >= 0 && Targeted(commands[command].Value) ? a.Profile![commands[command].Value.Length..] : null;
+            bool filling = false;
             void ShowDoes()
             {
                 bool pick = does.SelectedIndex <= 0;
                 profileRow.Visibility = profileHint.Visibility = pick ? Visibility.Visible : Visibility.Collapsed;
-                a.Profile = pick ? profile.SelectedItem as string : commands[does.SelectedIndex - 1].Value;
+                string? value = pick ? null : commands[does.SelectedIndex - 1].Value;
+                bool targeted = value != null && Targeted(value);
+                targetRow.Visibility = targeted ? Visibility.Visible : Visibility.Collapsed;
+                if (targeted && filledFor != value)
+                {
+                    filledFor = value;
+                    var (label, items) = commandTargets![value!];
+                    targetLabel.Text = label;
+                    targets = items;
+                    filling = true;
+                    target.Items.Clear();
+                    foreach (var t in items) target.Items.Add(t.Label);
+                    int at = items.ToList().FindIndex(t => t.Value == kept);
+                    target.SelectedIndex = at >= 0 ? at : items.Count > 0 ? 0 : -1;
+                    filling = false;
+                }
+                a.Profile = pick ? profile.SelectedItem as string
+                    : targeted ? (target.SelectedIndex >= 0 ? value + targets[target.SelectedIndex].Value : null)
+                    : value;
             }
             does.SelectionChanged += (_, _) => ShowDoes();
+            target.SelectionChanged += (_, _) =>
+            {
+                if (filling) return;
+                if (target.SelectedIndex >= 0) kept = targets[target.SelectedIndex].Value;
+                ShowDoes();
+            };
             profile.SelectionChanged += (_, _) => { if (does.SelectedIndex <= 0) a.Profile = profile.SelectedItem as string; };
             profilePanel.Children.Add(Row(T("Does"), does));
+            profilePanel.Children.Add(targetRow);
             ShowDoes();
         }
         else

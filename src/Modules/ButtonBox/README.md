@@ -15,8 +15,8 @@ The box's face is drawn as it's built, top to bottom:
 
 | Row | Controls | Inputs |
 |---|---|---|
-| Screen | 4 pages of widgets per profile (the System profile: Tools, then All inputs, Switches, Knobs) | |
-| 4 big holes | Pages 1–4, push buttons under the screen | Each shows its pages of the screen (pressed again: the next; twice quickly: the first; 4.33.0k); clicking one on the face lists its pages to edit |
+| Screen | a list of screens of widgets per profile (the System profile: Tools, then All inputs, Switches, Knobs) | |
+| 4 big holes | Buttons 1–4, push buttons under the screen | **Press**: ordinary inputs since 4.35.1q (each set to Show screen by default) |
 | 2 rows of 4 | Switches 1–8, momentary toggles that spring back to the middle | **Up**, **Down** |
 | 2 rows of 4 | Knobs 1–8, encoders that also press in | **Turn left**, **Turn right** (each click a short press), **Press** |
 | Round | The round knob: picks the profile (below) | |
@@ -44,7 +44,7 @@ see-through and click-through like every widget (right-click it to edit or delet
    one makes it the profile in use (the box and the knob change with it). Under them, the profile: **Profile** (its
    name, here and on the knob: typing a new one renames it), its
    **Games** (program names, or **Select App**), and **All2Joy** beside it (click twice): every switch and knob a
-   button of the box's joystick, in the face's order (1–40), the Page buttons left as the screen's (a new profile
+   button of the box's joystick, in the face's order (1–40), the push buttons left as they are (a new profile
    starts so). The joystick is the box's own USB device, there whenever the box is plugged in (DA only tells it which
    input presses which button, kept on the box). A game starting picks its profile (the setting for that is to move
    elsewhere; it stays on), and once that game stops it's back to **System** (since 4.35.1a; not if you picked a
@@ -85,20 +85,23 @@ box firmware 2.4; nothing is drawn or sent while it's off). The brightness and o
 connects. Dimming needs the screen's LED (backlight) pin on GPIO 44 instead of 3V3 (PWM); off works either way (with
 the LED on GPIO 44 the backlight goes off too).
 
-A new box gets the profile **Default**: every input a button of joystick 1, in the face's order (Page 1–4 = 1–4,
-Switch 1 up / down = 5 / 6 … Knob 8 = 42–44).
+A new box gets the profile **Default**: every switch and knob input a button of joystick 1, in the face's order
+(Switch 1 up / down = 1 / 2 … Knob 8 = 38–40); Button 1 shows its one screen.
 
 ### The screen (widgets)
 
-Since 4.33.0a the 3.5" screen at the top is a **status screen**: each of the profile in use's **4 pages** is a grid
+Since 4.33.0a the 3.5" screen at the top is a **status screen**: each of the profile in use's **screens** is a grid
 (**Grid** 1–4 × 1–4, 2 × 2 by default) with **widgets** on it, each filling the cells it covers: on a 2 × 2 page a
 1 × 1 widget is a quarter of the screen and the 2 × 2 Dashboard all of it; on a 3 × 3 page a 2 × 2 widget takes 4 of
-the 9 cells. The push button under the screen shows its page (the second: page 2); since 4.33.0k each button can have **more
-pages**: pressed again it goes to its next one (staying on the last), pressed twice quickly (400 ms) back to its first.
-The ButtonBox actions **Next page** / **Previous page** go through every button's pages in turn. Click a push button on
-the face for its pages (the panel's title is the page's name, or Page 1, Page 1.2…): click one to change it, drag one by
-its grip to move it, the bin to remove it; **Page name:**, **Show Name**, the pencil (edit this page) and **+** (add a
-page after the last). Click the screen on the box's face to set it up: the page (also shown on the box while it's changed), its **Name** (here only: the page is
+the 9 cells. Since 4.35.1q the screens are **one list**, in your order: the ButtonBox actions **Next screen** / **Previous
+screen** and a **swipe** left / right across the round knob's screen (knob firmware 2.1) go through it, after the last the
+first. **Show screen** (the ButtonBox choice when you set what an input does, then the screen) jumps to one; pressed
+again it goes on to the next, twice quickly (400 ms) back to its own; the steps go on from where it jumped. The push
+buttons are ordinary inputs (any binding; Make Joystick Buttons gives them 41–44): the 4 buttons' pages from before
+were put in the list in order (each button's first, then its more; empty ones left out), each button set to Show its
+first, so they do what they did. Click the screen on the box's face to set it up: **Screens**, the list (click one to
+change it, also shown on the box; drag one by its grip to move it; the bin removes one; **+** adds one after the last;
+the inputs that show each beside it), its **Name** (here only, "Screen 3" if none: the screen is
 all widgets), **Show Name** (off: no name, line or what's pressed across the top, and the widgets have the whole
 screen; since 4.33.0g) and **Grid**. Click an empty cell (dashed) or a widget, then pick the widget with the two
 drop-downs (its group, then the widget; since 4.33.0n): picking one puts it in that cell, in place of what was there.
@@ -136,7 +139,7 @@ right what's being pressed for 2 s (the binding's **Description**, or a linked s
 | iRacing: In-car adjustments (F8) | 2 × 2 | the car's settings that change on track (brake bias first, traction control, ABS, anti-roll bars…) |
 | Brightness | 1 × 1 | the screen's brightness (or Off), a bar, and what turns it (Tools; the System profile's Tools page has it) |
 | Knob brightness | 1 × 1 | the same for the round knob's screen (Tools; 4.33.0f) |
-| All inputs / Switches / Knobs | 2 × 2 | the box's inputs lit while held (red; cyan for a moment when a knob turns), inverted ones marked INV; a page showing one is for checking: the inputs do nothing else, knob 8 inverts (Tools; 4.34.0p) |
+| All inputs / Switches / Knobs | 2 × 2 | the box's inputs lit while held (red; cyan for a moment when a knob turns), inverted ones marked INV; a page showing one is for checking: the inputs do nothing else (Show / Next / Previous screen still work), knob 8 inverts (Tools; 4.34.0p) |
 | Star Citizen: Flight | 2 × 2 | a compass across the top, speed (m/s) and boost, altitude (sea level near a planet, else above the ground) and climb, hydrogen (left edge) and quantum fuel (right), master mode, gear, coupled, G |
 | Star Citizen: Shields & hull | 2 × 2 | the ship with its shields round it (one ring, front / back, or four quarters, each by how full), shields and hull %, the HIT / MISL / PROX / SHLD lights, decoys and noise |
 | Star Citizen: Systems | 2 × 2 | what's powered (power plant, engines, weapons, coolers, life support, gravity, sensors, shield generators and emitters), the ten warning lights (flashing as the game's), doors, lights, fuel |
@@ -247,7 +250,7 @@ each one, or on the port set in the tab. The same USB is the box's joystick (128
 | Box | `bbbox <firmware> joy <n>` | it's the box, with n joysticks |
 | Box | `d <input>` / `u <input>` | an input pressed / let go (`Button1`, `Toggle3Up`, `Knob2Left`, `Knob2Press`…; a knob's click is `d` then `u`) |
 | PC | `map clear`, `map <input> <joystick> <button>` …, `map end` | the profile's joystick buttons, sent on connecting and whenever the profile changes: the box presses those itself and keeps the map (so it works without the app) |
-| PC | `tpages <n>` | the screen's pages (4) |
+| PC | `tpages <n>` | the screen's pictures (4; since 4.35.1q DA draws the screen showing into the first, `tshow 0`) |
 | PC | `timg <i> <bytes>`, `tlit <i> <bytes>` then the bytes | page i, and page i lit: 480 × 320, runs as the knob's |
 | PC | `tzones <i> <kind>,<arg>,<x>,<y>,<w>,<h> …` | page i's buttons (`c`, a cell) and lights (`l`, an input); `p` (a tab, before 4.32.0j) still works |
 | PC | `tshow <i>` | the page to show (2.6: black until it has one) |
@@ -280,6 +283,7 @@ after the knob's `more` (firmware 1.5: its USB port drops what comes faster than
 | Knob | `pick <i>` | page i was pressed |
 | Knob | `showing <0/1> <i>` | (2.0) the page showing changed (0 profiles, 1 functions), turned to or back to the one in use: the tab's knob shows it too; nothing's picked until a press |
 | Knob | `fn <i>`, `turn <i> <-1/1>`, `home` | a function pressed, a dial's click left / right, HOME touched |
+| Knob | `swipe left` / `swipe right` | (2.1) a finger swiped across the screen (50 px or more, mostly sideways): the box's next / previous screen |
 | Knob | `busy` | (to a second copy of the app, while the first still pings) |
 | PC | `ping` every 5 s → `pong` | nothing for 15 s: lost |
 

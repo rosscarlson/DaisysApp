@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using DaisysApp.Settings;
 
@@ -142,52 +142,45 @@ public sealed class BoxProfile
     /// <summary>What the knob does once this profile is in use: a page each, turned through; HOME goes back to the profiles.</summary>
     public List<KnobFunction> KnobFunctions { get; set; } = new();
 
-    /// <summary>The touchscreen's 4 pages of buttons in this profile, one for each push button under the screen (Button 2
-    /// shows page 2; since 4.32.0j). <see cref="Normalize"/> makes it 4.</summary>
+    /// <summary>(4.35.1q) The box's screens, one list in the user's order: Next / Previous screen and a swipe across the
+    /// round knob step through it (round from the last to the first); a Show screen binding (<see cref="ShowCommand"/>,
+    /// any input) jumps to one, and the steps go on from there. <see cref="Normalize"/> keeps at least one.</summary>
+    public List<TouchScreen> Pages { get; set; } = new();
+
+    /// <summary>Before 4.35.1q, the 4 push buttons' first pages (Button 2 showed page 2; since 4.32.0j): moved into
+    /// <see cref="Pages"/> once (kept so older files still read).</summary>
     public List<TouchScreen> Screens { get; set; } = new();
 
+    /// <summary>The box keeps 4 pictures (firmware's "tpages"); DA draws the screen showing into the first.</summary>
     public const int PageCount = 4;
 
-    /// <summary>(4.33.0k) Each push button's pages after its first (<see cref="Screens"/>): pressed again, the next;
-    /// twice quickly, the first again (the System profile's too since 4.34.0p).</summary>
+    /// <summary>(4.33.0k to 4.35.1p) Each push button's pages after its first: moved into <see cref="Pages"/> once.</summary>
     public List<List<TouchScreen>> MorePages { get; set; } = new();
 
-    /// <summary>(4.33.0k) Push button b's pages, its first then the rest.</summary>
-    public List<TouchScreen> PagesOf(int b)
-    {
-        Normalize();
-        var all = new List<TouchScreen> { Screens[b] };
-        all.AddRange(MorePages[b]);
-        return all;
-    }
+    /// <summary>(4.35.1q) The box's command that shows a screen: this + the screen's <see cref="TouchScreen.Id"/>.</summary>
+    public const string ShowCommand = ":show:";
 
-    /// <summary>(4.33.0k) Push button b's pages, in this order (added, removed or moved).</summary>
-    public void SetPages(int b, List<TouchScreen> pages)
-    {
-        Normalize();
-        if (pages.Count == 0) pages = new List<TouchScreen> { new() };
-        Screens[b] = pages[0];
-        MorePages[b] = pages.Skip(1).ToList();
-    }
+    /// <summary>(4.35.1q) The screen a Show screen action jumps to (null: not one, or that screen's gone).</summary>
+    public int ScreenOf(J2KAction? a) =>
+        a is { Kind: ActionKind.Profile, Profile: { } c } && c.StartsWith(ShowCommand, StringComparison.Ordinal)
+            ? Pages.FindIndex(s => s.Id == c[ShowCommand.Length..]) : -1;
 
-    /// <summary>(4.33.0k) Push button b's page n (0: its first), the last one if there are fewer.</summary>
-    public TouchScreen Page(int b, int n)
-    {
-        var all = PagesOf(b);
-        return all[Math.Clamp(n, 0, all.Count - 1)];
-    }
+    /// <summary>(4.35.1q) Screen i's name: its own, or "Screen 3".</summary>
+    public string ScreenName(int i) =>
+        i < 0 || i >= Pages.Count ? T("(removed)") : !string.IsNullOrWhiteSpace(Pages[i].Name) ? Pages[i].Name.Trim() : DefaultScreenName(i);
 
-    /// <summary>4 pages (and each one's more, 4.33.0k); the names given before 4.32.0j ("Buttons", "Page 2": tabs then,
-    /// a header now) cleared.</summary>
+    public static string DefaultScreenName(int i) => F("Screen {0}", i + 1);
+
+    /// <summary>At least one screen, each with an id of its own (the push buttons' pages moved into one list first, once:
+    /// <see cref="MovePages"/>); the names given before 4.32.0j ("Buttons", "Page 2") cleared.</summary>
     public BoxProfile Normalize()
     {
-        while (Screens.Count < PageCount) Screens.Add(new TouchScreen());
-        while (MorePages.Count < PageCount) MorePages.Add(new List<TouchScreen>());
-        for (int i = 0; i < MorePages.Count; i++) MorePages[i] ??= new List<TouchScreen>();
-        foreach (var s in Screens.Concat(MorePages.SelectMany(m => m)))
+        if (Pages.Count == 0) MovePages();
+        if (Pages.Count == 0) Pages.Add(new TouchScreen());
+        var ids = new HashSet<string>();
+        foreach (var s in Pages)
         {
-            int i = Screens.IndexOf(s);
-            if (i >= 0 && (s.Name == "Buttons" || s.Name == $"Page {i + 1}")) s.Name = "";
+            if (string.IsNullOrEmpty(s.Id) || !ids.Add(s.Id)) { s.Id = TouchScreen.NewId(); ids.Add(s.Id); }
             // a page of buttons before 4.33.0a (4 × 3 by default): a status page's 2 × 2
             if (s.Widgets.Count == 0 && (s.Columns > TouchScreen.MaxColumns || s.Rows > TouchScreen.MaxRows || (s.Columns == 4 && s.Rows == 3))) { s.Columns = 2; s.Rows = 2; }
             s.Columns = Math.Clamp(s.Columns, 1, TouchScreen.MaxColumns);
@@ -201,6 +194,39 @@ public sealed class BoxProfile
             }
         }
         return this;
+    }
+
+    /// <summary>(4.35.1q) The 4 push buttons' pages (each button's first, then its more) into one list, in that order;
+    /// empty ones (no widgets, no name) left out. Each push button then shows its first page (pressed again, the next:
+    /// as it did), a Show screen binding like any other input's; one with no page does nothing.</summary>
+    private void MovePages()
+    {
+        for (int b = 0; b < PageCount; b++)
+        {
+            var own = new List<TouchScreen>();
+            if (b < Screens.Count && Screens[b] != null) own.Add(Screens[b]);
+            if (b < MorePages.Count && MorePages[b] != null) own.AddRange(MorePages[b].Where(x => x != null));
+            string? first = null;
+            for (int n = 0; n < own.Count; n++)
+            {
+                var s = own[n];
+                if (s.Name == "Buttons" || s.Name == $"Page {b + 1}") s.Name = "";
+                if (s.Widgets.Count == 0 && string.IsNullOrWhiteSpace(s.Name)) continue;
+                if (string.IsNullOrEmpty(s.Id)) s.Id = TouchScreen.NewId();
+                Pages.Add(s);
+                first ??= s.Id;
+            }
+            string button = "Button" + (b + 1);
+            if (first != null) Inputs[button] = new J2KAction { Kind = ActionKind.Profile, Profile = ShowCommand + first };
+            else Inputs.Remove(button);
+        }
+        if (Pages.Count == 0)
+        {
+            Pages.Add(new TouchScreen());
+            Inputs["Button1"] = new J2KAction { Kind = ActionKind.Profile, Profile = ShowCommand + Pages[0].Id };
+        }
+        Screens = new();
+        MorePages = new();
     }
 
     /// <summary>Before 4.32.0j, the 4 push buttons' names on the touchscreen's strip (by input id); the strip shows the
@@ -221,15 +247,16 @@ public sealed class BoxProfile
 
     /// <summary>
     /// Every switch and knob input as joystick 1's buttons, in the face's order (1–40): what a new box does, and All2Joy
-    /// (4.33.0e). The Page buttons keep what they have (they drive the screen's pages, never a joystick button); before
+    /// (4.33.0e). The push buttons keep what they have (their screens, usually; ordinary inputs since 4.35.1q); before
     /// 4.33.0e they took 1–4 and the rest 5–44.
     /// </summary>
     public void AllJoystick()
     {
-        foreach (var id in Inputs.Keys.Where(k => !BoxEngine.IsPageButton(k)).ToList()) Inputs.Remove(id);
+        static bool Push(string id) => id.StartsWith("Button", StringComparison.Ordinal);
+        foreach (var id in Inputs.Keys.Where(k => !Push(k)).ToList()) Inputs.Remove(id);
         int n = 0;
         foreach (var i in BoxLayout.Inputs)
-            if (!BoxEngine.IsPageButton(i.Id)) Inputs[i.Id] = new J2KAction { Kind = ActionKind.Joystick, Joystick = 1, JoyButton = ++n };
+            if (!Push(i.Id)) Inputs[i.Id] = new J2KAction { Kind = ActionKind.Joystick, Joystick = 1, JoyButton = ++n };
     }
 }
 
@@ -252,7 +279,12 @@ public sealed class TouchScreen
 {
     public const int MaxColumns = 4, MaxRows = 4;
 
-    /// <summary>Optional: its name in the tab ("Page 2" if none).</summary>
+    /// <summary>(4.35.1q) What a Show screen binding names it by (kept when it's renamed or moved).</summary>
+    public string Id { get; set; } = NewId();
+
+    public static string NewId() => Guid.NewGuid().ToString("N")[..8];
+
+    /// <summary>Optional: its name in the tab ("Screen 3" if none).</summary>
     public string Name { get; set; } = "";
     public int Columns { get; set; } = 2;
     public int Rows { get; set; } = 2;
@@ -312,10 +344,12 @@ public static class BoxProfileStore
                         var p = JsonSerializer.Deserialize<BoxProfile>(File.ReadAllText(file), ProfileStore.Options);
                         if (p == null) continue;
                         if (string.IsNullOrWhiteSpace(p.Name)) p.Name = Path.GetFileNameWithoutExtension(file);
-                        p.Normalize();
                         // (4.34.0p) the System profile was kept last whatever its Order: its Order put last, once
                         if (p.IsSystem && p.SystemVersion < 3) wasPinned = p;
-                        if (Upgrade(p)) Save(p);
+                        // (4.35.1q) its pages into one list of screens: saved, so the screens' ids stay
+                        bool changed = Upgrade(p) | p.Pages.Count == 0;
+                        p.Normalize();
+                        if (changed) Save(p);
                         if (list.Any(x => x.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))) continue;
                         list.Add(p);
                     }
@@ -338,8 +372,9 @@ public static class BoxProfileStore
         // the System profile (last when it's made)
         if (!list.Any(p => p.IsSystem))
         {
-            var sys = new BoxProfile { Name = SystemName, Order = list.Max(p => p.Order) + 1, KnobIcon = "cog" }.Normalize();
+            var sys = new BoxProfile { Name = SystemName, Order = list.Max(p => p.Order) + 1, KnobIcon = "cog" };
             Upgrade(sys);
+            sys.Normalize();
             Save(sys);
             list.Add(sys);
         }
@@ -357,7 +392,9 @@ public static class BoxProfileStore
     public static bool Upgrade(BoxProfile p)
     {
         if (!p.IsSystem || p.SystemVersion >= 3) return false;
-        p.Normalize();
+        // (4.35.1q) its pages are one list of screens already: left as they are
+        if (p.Pages.Count > 0) { p.SystemVersion = 3; return true; }
+        while (p.Screens.Count < BoxProfile.PageCount) p.Screens.Add(new TouchScreen());
         if (p.SystemVersion < 1)
         {
             p.Inputs.Clear();

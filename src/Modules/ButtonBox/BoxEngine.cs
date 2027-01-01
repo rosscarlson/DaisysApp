@@ -73,22 +73,30 @@ internal sealed class BoxEngine : IDisposable
     /// Profile (a profile's name can't start with ':').</summary>
     public static (string Value, string Label)[] Commands => new[]
     {
-        (":nextpage", T("Next page")), (":prevpage", T("Previous page")),
+        // (4.35.1q) a screen of the profile's list (the screen then picked in the binding window), the next, the one before
+        (BoxProfile.ShowCommand, T("Show screen")), (":nextpage", T("Next screen")), (":prevpage", T("Previous screen")),
         (":brighter", T("Screen brighter")), (":dimmer", T("Screen dimmer")), (":screen", T("Screen off / on")),
         // (4.33.0f) the round knob's screen
         (":knobbrighter", T("Knob screen brighter")), (":knobdimmer", T("Knob screen dimmer")), (":knobscreen", T("Knob screen off / on")),
     };
 
-    /// <summary>The push buttons under the screen: each shows its page of the touchscreen, outside the System profile
-    /// (since 4.32.0j), and does nothing else there.</summary>
-    public static bool IsPageButton(string id) => id.StartsWith("Button", StringComparison.Ordinal);
+    /// <summary>(4.35.1q) Shows a screen, moves through them: done whatever else is going on (the tab in front, off, a
+    /// checking page), as the push buttons did when they were the screen's alone (before 4.35.1q).</summary>
+    public static bool IsScreenCommand(J2KAction a) => a is { Kind: ActionKind.Profile, Profile: { } c }
+        && (c == ":nextpage" || c == ":prevpage" || c.StartsWith(BoxProfile.ShowCommand, StringComparison.Ordinal));
 
-    /// <summary>Next page (1) or Previous page (-1) on the touchscreen (on the UI thread).</summary>
+    /// <summary>Next screen (1) or Previous screen (-1) (on the UI thread).</summary>
     public event Action<int>? PageStep;
 
-    /// <summary>What an action does, in words: the box's commands by their names, the rest as Button2Key says.</summary>
-    public static string Describe(J2KAction a) =>
-        a.Kind == ActionKind.Profile && Commands.FirstOrDefault(c => c.Value == a.Profile) is { Label: { } label } ? label
+    /// <summary>(4.35.1q) A Show screen binding pressed: the screen's id (on the UI thread).</summary>
+    public event Action<string>? ShowScreen;
+
+    /// <summary>What an action does, in words: the box's commands by their names (Show screen with the screen's, in
+    /// <paramref name="p"/>), the rest as Button2Key says.</summary>
+    public static string Describe(J2KAction a, BoxProfile? p = null) =>
+        a.Kind == ActionKind.Profile && a.Profile is { } c && c.StartsWith(BoxProfile.ShowCommand, StringComparison.Ordinal)
+            ? F("Show screen: {0}", p?.ScreenName(p.ScreenOf(a)) ?? "?")
+        : a.Kind == ActionKind.Profile && Commands.FirstOrDefault(c => c.Value == a.Profile) is { Label: { } label } ? label
         : a.Kind == ActionKind.Profile ? F("Select profile: {0}", a.Profile) : a.Summary();
 
     public BoxEngine(ButtonBoxSettings settings)
@@ -187,7 +195,7 @@ internal sealed class BoxEngine : IDisposable
         if (!checking && Active() is { IsSystem: false } p)
             foreach (var (id, a) in p.Inputs)
                 // (an input linked to another module's shortcut is that's alone: no joystick button)
-                if (a.Kind == ActionKind.Joystick && !a.IsEmpty && !IsPageButton(id) && !Shared.Hotkeys.BoxInputs.Linked(id)) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");
+                if (a.Kind == ActionKind.Joystick && !a.IsEmpty && !Shared.Hotkeys.BoxInputs.Linked(id)) lines.Add($"map {id} {a.Joystick ?? 1} {a.JoyButton}");
         lines.Add("map end");
         return lines;
     }
@@ -196,6 +204,12 @@ internal sealed class BoxEngine : IDisposable
     /// brighter, dimmer, off or on.</summary>
     private void Command(string name)
     {
+        if (name.StartsWith(BoxProfile.ShowCommand, StringComparison.Ordinal))
+        {
+            string id = name[BoxProfile.ShowCommand.Length..];
+            Post(() => ShowScreen?.Invoke(id));
+            return;
+        }
         switch (name)
         {
             case ":nextpage": Post(() => PageStep?.Invoke(1)); return;
@@ -287,11 +301,12 @@ internal sealed class BoxEngine : IDisposable
             // the System profile: the box's own commands even while the tab is in front (they send nothing to other
             // programs); a page with an inputs widget showing: nothing (it's for checking the box; 4.34.0p)
             bool system = p is { IsSystem: true };
-            runs = p != null && settings.Enabled && !checking && (system || on)
-                ? p.Inputs.Where(i => i.Value.Kind != ActionKind.Joystick && !i.Value.IsEmpty && !IsPageButton(i.Key)
-                        && (!system || !paused || i.Value.Kind == ActionKind.Profile && i.Value.Profile is { Length: > 0 } c && c[0] == ':'))
-                    .ToDictionary(i => i.Key, i => new ActionRunner.Input { Action = i.Value })
-                : new();
+            // (4.35.1q) the screen's commands always (the push buttons' screens were never stopped)
+            bool Runs(J2KAction a) => IsScreenCommand(a) || settings.Enabled && !checking
+                && (system ? !paused || a.Kind == ActionKind.Profile && a.Profile is { Length: > 0 } c && c[0] == ':' : on);
+            runs = p == null ? new()
+                : p.Inputs.Where(i => i.Value.Kind != ActionKind.Joystick && !i.Value.IsEmpty && Runs(i.Value))
+                    .ToDictionary(i => i.Key, i => new ActionRunner.Input { Action = i.Value });
             Link.Send(MapLines());
         }
 
