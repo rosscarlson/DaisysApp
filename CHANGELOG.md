@@ -3,6 +3,22 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.36.0**
+- **SimEffects → Analysis (FH6):** the Event Lab track **Yoshimura Circuit** (by MISTERX74) is one of the app's tracks:
+  its races are recorded, by name, from now on (they were on "none of the app's tracks", so no lap was kept).
+- **AI → DI** (the 🌼 button): an assistant to talk to over a game. Click its crystal daisy, or turn on "Hey Daisy" (or a
+  wake word of your own), and ask: it answers aloud in a few words, with the rest on a whiteboard; it keeps the conversation, looks
+  things up, copies and pastes for you, and stops at "Daisy, stop". End a request with "reply silently" for no voice.
+- **AI → DI and 🎤:** speech is understood by a modern model on your PC (downloaded once, 660 MB), and friends in Discord don't
+  hear you talk to it.
+- **Gaming → ButtonBox:** **plugins** (Star Citizen, Elite Dangerous, iRacing, SimEffects, Hardware, Tools, and Voicemeeter
+  with its commands); the screens are one list with Next / Previous screen and a swipe on the round knob (firmware 2.1);
+  the 4 push buttons are ordinary inputs; back to System when a game stops; low food and water flash in Star Citizen.
+- **Button2Key, Button2Key Remote, ButtonBox:** **Press a media key**; keys and mouse reach programs run as administrator
+  (Star Citizen).
+- **Audio → Noise:** your voice no longer drops in and out while a game or music plays; more of the game is gone.
+- **Video → Webcam** starts again when another program still has the last one open.
+
 **4.35.1s** (local)
 - **Video → Webcam starts again** when Discord or a browser still has the last one open. It said "already in use by another copy of Daisy's App"
   with no other copy there, mostly after the app had restarted for an update, until that program was closed. Now it carries on in the same

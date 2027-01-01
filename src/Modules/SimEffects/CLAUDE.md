@@ -2,6 +2,13 @@
 
 Read only when working in this folder. Current state and lessons; history is in git and `CHANGELOG.md`. Keep under ~8 KB.
 
+## 4.36.0: Event Lab Yoshimura Circuit (asked and released 2026-12-31)
+
+- FH6 Event Lab, by MISTERX74; grid (2553, 811, 8055), a 4.85 km lap, 3 laps. Start and road from the rig's race log
+  `2026-12-31 20.55.59.csv` (lap 2); 21.24.01's road is the same. Nearest known road overlaps 17%.
+- FH6 tracks still can't be added in the app (`TrackManager.Editable` is FH4 and FH5): each new Event Lab track needs a
+  release. Its log is kept, so add it from there.
+
 ## FH6 Yukimi Circuit, Time Attack (asked and released 2026-12-06: 4.28.3, 4.28.4)
 
 - 4.28.3: Edamame Circuit's grid races Yukimi Circuit now (renamed, Found kept; its road one lap of the rig's 19.34.35).
