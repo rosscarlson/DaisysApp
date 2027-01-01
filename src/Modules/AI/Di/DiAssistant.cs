@@ -74,6 +74,8 @@ internal sealed class DiAssistant : IDisposable
     private int speech;
     /// <summary>The conversation was summed up; DI's settings are teaching it another name.</summary>
     private bool summed, paused;
+    /// <summary>"Reply silently": nothing is said about this request, it's all on the whiteboard.</summary>
+    private bool silent;
     private bool opening;
     private DateTime openedAt;
     private string deaf = "";
@@ -137,7 +139,7 @@ internal sealed class DiAssistant : IDisposable
             ShowHistory(file);
         }
         else Remember();
-        board.Written += (words, images) => { byVoice = pasteAsked = false; into = 0; Ask(words, images); };
+        board.Written += (words, images) => { byVoice = pasteAsked = false; into = 0; words = Silently(words, out silent); if (words.Length > 0 || images.Count > 0) Ask(words, images); };
         board.NewSession += () => NewSession("");
         board.Compact += Compact;
         usage.Changed += ShowSize;
@@ -436,6 +438,7 @@ internal sealed class DiAssistant : IDisposable
     /// <summary>Reads it out, listening for "stop" meanwhile.</summary>
     private async void Speak(string words)
     {
+        if (silent) return;
         Voice.Speak(settings, words, settings.Di.VoiceOn);
         if (settings.VoiceMuted || settings.Voice == Voice.Off) return;
         int now = ++speech;
@@ -499,7 +502,7 @@ internal sealed class DiAssistant : IDisposable
     /// <summary>The same for a question it asks (which shows as such, not as speaking).</summary>
     private async void FollowQuestion(ToolCard card)
     {
-        if (!settings.Di.FollowUp || !byVoice || settings.VoiceMuted || settings.Voice == Voice.Off) return;
+        if (silent || !settings.Di.FollowUp || !byVoice || settings.VoiceMuted || settings.Voice == Voice.Off) return;
         await Task.Delay(1500);
         while (Voice.Talking && !disposed) await Task.Delay(100);
         if (!disposed && asking?.Card == card) FollowUp();
@@ -542,9 +545,34 @@ internal sealed class DiAssistant : IDisposable
         return null;
     }
 
+    /// <summary>What was said without the "reply silently" it ended (or began) with.</summary>
+    internal static string Silently(string words, out bool silent)
+    {
+        const RegexOptions any = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        // (the speech model often writes "replies silently")
+        const string way = @"(?:(?:repl(?:y|ied|ies)|respond|answer)(?:\s+(?:to\s+)?(?:me|this|that|it))?\s+(?:silent(?:ly|\s+lee)?|in\s+silence|without\s+(?:speaking|talking))|silent(?:ly)?\s+(?:reply|response|answer)|(?:do not|don['’]t)\s+(?:speak|talk|say\s+anything))";
+        const string lead = @"(?:(?:and|but|then|just|please|also)[\s,]+)*";
+        // (not "how do I install it silently?": on its own only as a sentence of its own)
+        string rest = Regex.Replace(words, @"(?:(?:^|[\s,;:-]+)" + lead + way + @"|(?<=[.!?])\s+" + lead + @"silently)(?:[\s,]+please)?[\s.,!?]*$", "", any);
+        if (rest == words) rest = Regex.Replace(words, @"^\W*" + lead + way + @"[\s]*[,.:;!]\s*(?:and\s+)?", "", any);
+        silent = rest != words;
+        return silent ? rest.Trim(' ', ',') : words;
+    }
+
     private void Heard(string words)
     {
         State = DiState.Thinking;
+        words = Silently(words, out bool quiet);
+        // (the answer to a question of its own belongs to what you asked before)
+        silent = quiet || silent && asking != null;
+        if (words.Length == 0)
+        {
+            // (only that: about the answer it's working on)
+            silent = busy;
+            if (asking != null) Quieten();
+            Rest();
+            return;
+        }
         // ("Daisy, compact" after a click)
         if (OrderIn(words, out _) == Order.None && WakeWord.After(words, settings.Di, start: true) is { Length: > 0 } told && OrderIn(told, out _) != Order.None) words = told;
         // (it was speaking: that's what stops, and it has)
@@ -941,7 +969,8 @@ internal sealed class DiAssistant : IDisposable
         }
         string? clip = ClipIn(answer);
         var (spoken, shown, more) = Split(answer);
-        board.Reply(shown, more, pictures: !settings.Di.Touched);
+        // (silent: the whiteboard is the only answer, unless it's pasted where you are)
+        board.Reply(shown, more || silent && PasteIn(answer) == null, pictures: !settings.Di.Touched);
         if (PasteIn(answer) is { } paste) { said = true; _ = PasteAsync(paste, spoken); }
         else if (clip != null) _ = CopyAsync(clip);
         if (!said) Say(spoken.Length > 0 ? spoken : shown.Length > 0 ? T("It's on the whiteboard.") : "");
@@ -976,7 +1005,7 @@ internal sealed class DiAssistant : IDisposable
         Logging.Log.Here.Info($"DI: {(pasted ? "pasted" : may ? "not pasted: another window, or a key held" : "not pasted: it wasn't asked for")}");
         if (disposed) return;
         string how = pasted ? spoken.Length > 0 ? spoken : T("Pasted.") : may ? T("I couldn't paste it there. It's on your clipboard.") : T("It's on your clipboard.");
-        if (!pasted) board.Note(how);
+        if (!pasted) { board.Note(how); if (silent) board.Open(activate: false); }
         if (!busy) Say(how);
     }
 
@@ -1042,7 +1071,7 @@ internal sealed class DiAssistant : IDisposable
         if (words.Length == 0) { Rest(); return; }
         Speak(words);
         saidAt = DateTime.UtcNow;
-        if (settings.VoiceMuted || settings.Voice == Voice.Off) Rest(); else Set(DiState.Speaking);
+        if (silent || settings.VoiceMuted || settings.Voice == Voice.Off) Rest(); else Set(DiState.Speaking);
     }
 
     // ---------------------------------------------------------------- what shows

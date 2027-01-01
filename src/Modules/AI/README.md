@@ -572,6 +572,8 @@ daisy on the desktop to click, answers read aloud, and a whiteboard with the who
   TV talking on near the microphone keeps DI listening: click to stop it.
 - **"Daisy, stop"** (since 4.35.1o), or only "stop", while it's talking: it's silent at once, and nothing else changes (the answer still goes on the whiteboard).
   It's listened for whenever DI speaks, if the wake word is on. Over speakers its own voice can cover yours: headphones, or say it louder.
+- **"…, reply silently"** at the end of what you ask (since 4.35.1r; or "answer silently", "don't speak"): nothing is said about it, its questions to you included. The answer
+  opens on the whiteboard, or goes on the clipboard or where you are if that's what you asked. Only for that request.
 - **The session** goes on, as a tab's does: tell it what you're doing and it keeps to that until you say otherwise, also after
   DI is closed and opened again. It uses the AI, Claude account and model of the session showing when you open it (one on another PC: this
   PC's Claude Code; another AI than last time starts a new session), in an empty folder of its own, with a light effort.

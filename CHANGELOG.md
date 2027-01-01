@@ -3,6 +3,9 @@
 What changed in each release, newest first. (The [README](README.md) describes the app as it is now, and each
 module's guide describes that module.)
 
+**4.35.1r** (local)
+- **AI → DI: end a request with "reply silently"** and it says nothing: the answer is on the whiteboard, the clipboard or pasted, as you asked.
+
 **4.35.1p** (local)
 - **AI → DI says only the answer:** "45.4 kilograms", not your question back in a sentence. The whiteboard has more when it's needed, a few lines
   unless you ask for a long answer.
